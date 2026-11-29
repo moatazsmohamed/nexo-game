@@ -760,7 +760,7 @@ export class Ui {
       return
     }
     if (target.matches('.toggle')) {
-      const key = target.dataset.setting as 'muted' | 'invertY' | 'reducedMotion' | 'hints' | 'narration'
+      const key = target.dataset.setting as 'muted' | 'invertY' | 'reducedMotion' | 'hints' | 'narration' | 'autoQuality'
       this.actions.settings({ [key]: !this.save.data[key] })
       this.refreshSettings()
       this.audio.play('ui')
@@ -1064,6 +1064,7 @@ export class Ui {
         <div class="row"><span data-i18n="settings.quality"></span><div class="seg" data-setting="quality">
           <button data-nav data-value="low" data-i18n="settings.quality.low"></button><button data-nav data-value="medium" data-i18n="settings.quality.medium"></button><button data-nav data-value="high" data-i18n="settings.quality.high"></button>
         </div></div>
+        ${toggle('autoQuality', 'settings.autoQuality')}
         ${toggle('reducedMotion', 'settings.reducedMotion')}
       </fieldset>
     </div>

@@ -3,7 +3,9 @@ import { Audio } from './engine/audio'
 import { I18n } from './engine/i18n'
 import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
+import { QualityGovernor } from './engine/perf'
 import { SaveStore, type SaveData } from './engine/save'
+import type { Quality } from './engine/save'
 import type { Game } from './game/game'
 import { Progress } from './game/progress'
 import { TouchControls } from './ui/touch'
@@ -18,6 +20,10 @@ async function boot(): Promise<void> {
   const audio = new Audio()
   const progress = new Progress(save)
   let game: Game | undefined
+  const governor = new QualityGovernor()
+  /** Resolution multiplier on top of the preset; the governor lowers it before dropping a preset. */
+  let resolutionScale = 1
+  const QUALITY_ORDER: Quality[] = ['low', 'medium', 'high']
   let lockLostAt = 0
   let playAcc = 0
 
@@ -36,6 +42,35 @@ async function boot(): Promise<void> {
     }
   }
 
+  /** Step quality down (or back up) without touching the player's saved choice unless it sticks. */
+  const stepQuality = (dir: 'down' | 'up') => {
+    if (!game) return
+    const index = QUALITY_ORDER.indexOf(save.data.quality)
+    if (dir === 'down') {
+      if (resolutionScale > 0.72) {
+        resolutionScale = Math.max(0.6, resolutionScale - 0.15)
+        game.setResolutionScale(resolutionScale)
+        return
+      }
+      if (index > 0) {
+        resolutionScale = 1
+        save.update({ quality: QUALITY_ORDER[index - 1] })
+        game.setQuality(save.data.quality)
+        ui.refreshSettings()
+      }
+      return
+    }
+    if (index < QUALITY_ORDER.length - 1) {
+      save.update({ quality: QUALITY_ORDER[index + 1] })
+      resolutionScale = 1
+      game.setQuality(save.data.quality)
+      ui.refreshSettings()
+    } else if (resolutionScale < 1) {
+      resolutionScale = Math.min(1, resolutionScale + 0.15)
+      game.setResolutionScale(resolutionScale)
+    }
+  }
+
   const startRun = () => {
     if (!game) return
     audio.unlock()
@@ -46,6 +81,7 @@ async function boot(): Promise<void> {
     ui.welcome()
     loop.resetAccumulator()
     input.lockPointer()
+    governor.reset()
   }
   const pause = () => {
     if (game?.mode !== 'playing') return
@@ -70,11 +106,19 @@ async function boot(): Promise<void> {
       ui.show('title')
       input.unlockPointer()
     },
-    settings: patch => {
+    settings: patchIn => {
+      let patch = patchIn
       const qualityChanged = patch.quality !== undefined && patch.quality !== save.data.quality
+      // Picking a preset by hand means the player wants that preset, not the governor's opinion.
+      if (qualityChanged) patch = { ...patch, autoQuality: false }
       save.update(patch)
       applySettings(save.data)
-      if (qualityChanged) game?.setQuality(save.data.quality)
+      if (qualityChanged) {
+        resolutionScale = 1
+        game?.setQuality(save.data.quality)
+        governor.reset()
+      }
+      if (patch.autoQuality !== undefined) governor.reset()
     },
     closeDialog: () => {
       game?.resume()
@@ -157,7 +201,13 @@ async function boot(): Promise<void> {
       }
       ui.frame(frameSeconds)
       loop.paused = g.mode === 'paused'
+      // Nothing to draw for a tab nobody is looking at; save the battery.
+      if (document.hidden) return
       g.render(alpha, frameSeconds)
+      if (g.mode === 'playing' && save.data.autoQuality) {
+        const step = governor.sample(frameSeconds)
+        if (step) stepQuality(step)
+      }
       if (g.mode === 'playing') {
         ui.updateHud(g.compass(), g.world.islandAt(g.playerPosition), frameSeconds)
         playAcc += frameSeconds

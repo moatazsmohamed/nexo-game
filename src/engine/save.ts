@@ -27,6 +27,8 @@ export type SaveData = {
   sensitivity: number
   invertY: boolean
   quality: Quality
+  /** Let the game step quality down/up by itself when frames are slow. */
+  autoQuality: boolean
   reducedMotion: boolean
   tutorialDone: boolean
   /** UI text scale (1 = default). */
@@ -65,6 +67,7 @@ export function defaultSave(): SaveData {
     sensitivity: 1,
     invertY: false,
     quality: 'high',
+    autoQuality: true,
     reducedMotion: false,
     tutorialDone: false,
     fontScale: 1,
@@ -129,6 +132,7 @@ export function parseSave(raw: string | null): SaveData {
     sensitivity: typeof data.sensitivity === 'number' && data.sensitivity >= 0.2 && data.sensitivity <= 3 ? data.sensitivity : base.sensitivity,
     invertY: data.invertY === true,
     quality: data.quality === 'low' || data.quality === 'medium' || data.quality === 'high' ? data.quality : base.quality,
+    autoQuality: data.autoQuality !== false,
     reducedMotion: data.reducedMotion === true,
     tutorialDone: data.tutorialDone === true,
     fontScale: typeof data.fontScale === 'number' && data.fontScale >= 0.9 && data.fontScale <= 1.5 ? data.fontScale : 1,
@@ -188,6 +192,6 @@ export class SaveStore {
   resetProgress(): void {
     const d = defaultSave()
     const s = this.data
-    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, quality: s.quality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, theme: s.theme, leaderboard: s.leaderboard })
+    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, quality: s.quality, autoQuality: s.autoQuality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, theme: s.theme, leaderboard: s.leaderboard })
   }
 }
