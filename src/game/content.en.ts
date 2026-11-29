@@ -409,6 +409,72 @@ export const ISLANDS: IslandSpec[] = [
       ]),
     ],
   },
+  {
+    id: 'images',
+    name: 'Image Factory',
+    topic: 'Fake photos, fake video and AI',
+    emoji: '🖼️',
+    color: '#b98cff',
+    accent: '#ff9ecb',
+    ground: '#c9b6f2',
+    blurb: 'Photos and videos that look real but are not. Learn the question to ask before you believe or share.',
+    x: 55, z: 18, top: 3, r: 11,
+    summary: 'Fake images and video: AI can make a photo, or a video of someone saying something that never happened. The picture is not the proof; the source is. Ask who published it, where the original story is, and why it is rushing you.',
+    decisions: [
+      d('images-1', 'A photo that looks off', 'A photo of a famous presenter saying something strange, captioned: "See for yourself, nobody will show this on TV."', 'What do you do?', [
+        right('I get suspicious and look for the story at a source I trust', 'Right! A real story appears in more than one place, not in a single photo.'),
+        wrong('I forward it to my friends fast', 'That spreads something that may be fake and makes others believe it.'),
+        wrong('I believe it, photos do not lie', 'A photo is the easiest thing to edit or to generate from scratch with AI.'),
+      ], 'The picture is not the proof; the source is.'),
+      d('images-2', 'A video with a strange voice', 'A video of your teacher saying something odd about the exam, and the voice sounds exactly like them.', 'What do you do?', [
+        right('I ask the teacher or the school before I share it', 'Right! Fake video is easy now, and asking directly settles it in a minute.'),
+        wrong('I share it so everyone knows', 'If it is fake, you are the one spreading a lie about someone.'),
+        wrong('I reply and insult whoever made it', 'Answering with more words grows it. Check first, then report.'),
+      ], 'Video gets faked too; check before you share.'),
+      d('images-3', 'Your friend photo edited', 'Someone in class edited a photo of your friend to make people laugh, and sent it to you.', 'What do you do?', [
+        right('I do not forward it, I tell my friend and stand with them', 'Right! Standing with your friend matters more than a laugh, and a grown-up should know if it grows.'),
+        wrong('I laugh and send it to my other friends', 'Every share makes you part of the harm, and the photo stays online.'),
+        wrong('I stay quiet, I did not make it', 'Staying quiet leaves your friend alone when you could stop it.'),
+      ], 'Sharing makes you part of the harm.'),
+      d('images-4', 'A game wants a photo of your face', 'A new game says: "Send a photo of your face to verify, so you can unlock every level."', 'What do you do?', [
+        right('I send nothing, leave the game and tell a grown-up', 'Right! Your face is personal data, and it is not the price of a game.'),
+        wrong('I send my face so I can play', 'A face photo can be used to impersonate you, and you cannot take it back.'),
+        wrong('I send a grown-up ID photo instead', 'That is someone else data leaving without their permission.'),
+      ], 'Your face and your details are not the price of a game.'),
+    ],
+    bonus: q('A video going round says your school closes tomorrow, and there is nothing on the school site. What do you do?', [
+      right('I wait for the school or a grown-up to confirm before I tell anyone', 'Right! A story missing from the official source is a sign the video is not real.'),
+      wrong('I tell all my friends right away', 'That spreads something unconfirmed, and panic travels faster than the correction.'),
+      wrong('I make a video answering it', 'Answering with another video grows it. Ask the school.'),
+    ]),
+    quiz: [
+      q('Fastest way to check whether a famous photo is real?', [
+        right('Look for the story at another source I trust', 'Right! If it is real it appears in more than one place.'),
+        wrong('Check how many shares it has', 'Lots of shares prove nothing, and often cause the spread.'),
+        wrong('Check whether the photo is sharp', 'Fake photos are often very sharp too.'),
+      ]),
+      q('What is a video that looks real but says something that never happened called?', [
+        right('A fake video made with AI', 'Right! A deepfake uses a real person voice and face.'),
+        wrong('An old video', 'An old video is real, just old. A fake is made now.'),
+        wrong('A blurry video', 'Sharpness is irrelevant; a fake can be sharper than the real thing.'),
+      ]),
+      q('A photo of your friend was edited to make people laugh. Best move?', [
+        right('I do not forward it and I stand with my friend', 'Right! And if it grows, a grown-up needs to know.'),
+        wrong('I laugh and send it to my other friends', 'Every share adds harm and makes you part of it.'),
+        wrong('I delete it from my phone and say nothing', 'Deleting it on your phone does not stop it spreading.'),
+      ]),
+      q('An app asks for a photo of your face "to verify" so you can play. What do you do?', [
+        right('I do not send it, and I leave the app', 'Right! You can report it too.'),
+        wrong('I send it so I can play', 'Your face is personal data, and a game is not worth it.'),
+        wrong('I send a small, unclear photo', 'Any photo of your face can be used.'),
+      ]),
+      q('Why are fake images dangerous?', [
+        right('They make people believe things that are not true', 'Right! And belief travels faster than the correction.'),
+        wrong('Because they look ugly', 'Looks are not the danger; belief is.'),
+        wrong('Because the files are large', 'Size is not the problem.'),
+      ]),
+    ],
+  },
 ]
 
 export const BOSS: Boss = {
@@ -472,6 +538,7 @@ export const BADGES: Badge[] = [
   { id: 'friends-champ', name: 'Kind Heart', desc: 'Finished Kindness Square', emoji: '🤝' },
   { id: 'lab-champ', name: 'Workshop Teacher', desc: 'Finished Update Workshop', emoji: '🧪' },
   { id: 'strangers-champ', name: 'Garden Guardian', desc: 'Finished New Friends Garden', emoji: '🌱' },
+  { id: 'images-champ', name: 'Fake Spotter', desc: 'Finished the Image Factory', emoji: '🖼️' },
   { id: 'challenge-ace', name: 'Trap Hunter', desc: "Scored 10 of 12 in Haku's challenge", emoji: '🕵️' },
   { id: 'boss', name: 'NEXO Hero', desc: 'Defeated Haku', emoji: '🏆' },
 ]
