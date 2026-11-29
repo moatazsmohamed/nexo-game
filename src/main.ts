@@ -183,12 +183,6 @@ async function boot(): Promise<void> {
     },
   })
   applySettings(save.data)
-  if (import.meta.env.DEV) {
-    const [{ registerGameTuning }, { tuning }] = await Promise.all([
-      import('../scripts/manus-tuning/adapter.js'), import('./game/tuning'),
-    ])
-    await registerGameTuning(tuning)
-  }
   const g = game
 
   const loop = new GameLoop({

@@ -7,10 +7,15 @@
 ```bash
 pnpm install
 pnpm dev                 # معاينة على http://localhost:3000
-pnpm build               # نسخة الإنتاج في dist/
+pnpm build               # نسخة الإنتاج في dist/ (من غير أي خدمة خارجية)
+pnpm preview             # معاينة نسخة dist/ على http://localhost:4173
 pnpm test                # اختبارات الوحدة (vitest)
-node scripts/smoke.mjs   # اختبار لعب كامل على المتصفح بعد البناء
+pnpm smoke               # اختبار لعب كامل على المتصفح بعد البناء
 ```
+
+مفيش أي خطوة بناء محتاجة مانوس أو أي تخزين خارجي: الصور كلها في المستودع
+(`public/` و`assets/share/`). لو عايز وسوم المشاركة تطلع برابط كامل، ابنِ بـ
+`PUBLIC_ORIGIN=https://your-domain pnpm build`.
 
 ## العوالم التلاتة
 

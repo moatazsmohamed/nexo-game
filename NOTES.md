@@ -8,3 +8,5 @@
 - الخطوط: Baloo Bhaijaan 2 وNoto Kufi Arabic، والملفات في public/fonts
 - أصول المشاركة: assets/share/og.png وassets/share/favicon.png، والمسودات في art/ (مستبعدة من git)
 - المتبقي: تحديث index.html (preload الخطوط)، تحديث scripts/smoke.mjs، تشغيل dev وفحص smoke، تجهيز sharing (game-sharing.json + POST game/sharing/prepare)، ثم save-threejs.mjs ودفع checkpoint
+
+- ٢٩ نوفمبر ٢٠٢٦: البناء بقى مستقل عن مانوس. صور المشاركة (`assets/share/og.png` و`favicon.png`) بقت في المستودع بنفس بصمة SHA-256 اللي كانت في `assets.lock.json`، وسكربتات مانوس (استرجاع الأصول، بناء المشاركة، جسر التيونينج) اتشالت، و`pnpm build` بقى `tsc + vite build + فحص الحجم + وسوم المشاركة`.
