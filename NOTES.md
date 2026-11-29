@@ -1,6 +1,6 @@
 # NEXO – نِكسو: ملاحظات العمل
 
-- الديمو الأصلي: https://cyberheroes-five.vercel.app/ (أبطال السايبر؛ جزيرة واحدة للتصيّد، Three.js، العامية المصرية، البومة رفيق، الشرير ضبّوب)
+- الديمو الأصلي: https://cyberheroes-five.vercel.app/ (أبطال السايبر؛ جزيرة واحدة للتصيّد، Three.js، العامية المصرية، البومة رفيق، الشرير هاكو)
 - المشروع: /home/ubuntu/cloudguards (Three.js + Rapier + Vite). الاسم الداخلي cloudguards، والعنوان NEXO – نِكسو
 - Blueprint id: gbp_fc1c4f0668adcc466bc437b2، revision 2، الحالة approved
 - شات التصميم المنفصل: https://manus.im/app/U3GWuoKxbF64XjT4xQK7sK (فيه اللوجو والشخصيات والهوية)

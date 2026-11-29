@@ -257,7 +257,7 @@ export class Game {
       this.audio.play('whoosh')
       this.player.teleport(this.player.safe)
       this.cam.reset(this.player.safe)
-      this.hooks.popup('السحاب طري! رجّعناك 😄', this.project(this.player.safe.clone().setY(this.player.safe.y + 1)), 'info')
+      this.hooks.popup('الدرع الطاير لقطك! رجّعناك 😄', this.project(this.player.safe.clone().setY(this.player.safe.y + 1)), 'info')
     }
 
     this.updateTutorial(pos)

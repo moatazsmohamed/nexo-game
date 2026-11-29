@@ -82,7 +82,7 @@ try {
   await page.click('[data-hero="girl"]')
   await page.click('[data-action="hero-go"]')
   if (await page.isHidden('.nick-error')) throw new Error('empty nickname was accepted')
-  await page.fill('.nick-input', 'صقر السحاب')
+  await page.fill('.nick-input', 'صقر نِكسو')
   await page.screenshot({ path: `${out}/04-hero.png` })
   await page.click('[data-action="hero-go"]')
   await page.waitForSelector('[data-screen="hud"].is-active')

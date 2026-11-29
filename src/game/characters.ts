@@ -58,7 +58,7 @@ export class Owl {
 type Letter = { mesh: THREE.Group; fake: boolean; popped: boolean; base: THREE.Vector3; phase: number; text: string }
 
 /**
- * «ضبّوب» boss: a purple smoky cloud over the plaza that throws paper letters. Phase 1 lives in
+ * «هاكو» boss: a purple smoky cloud over the plaza that throws paper letters. Phase 1 lives in
  * the 3D world (pop the fake letters by touching them, avoid the real ones); later phases are UI.
  */
 export class Boss {

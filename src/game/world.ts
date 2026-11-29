@@ -5,7 +5,7 @@ import { ISLANDS, LETTERS_PER_ISLAND, SHIELDS_PER_ISLAND, type IslandSpec } from
 import { Materials, type Role, type Theme } from './themes'
 
 /**
- * Procedural «سحابستان»: a central plaza with the Cloud Tower, five themed islands on cloud
+ * Procedural «جُزُر نِكسو»: a central plaza with the Cloud Tower, five themed islands on cloud
  * bridges, stations (decision mailbox, quiz gate) and collectible spots. Built from primitives
  * with a seeded RNG; every mesh takes a shared role material so themes repaint without rebuilds.
  */

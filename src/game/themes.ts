@@ -53,7 +53,7 @@ const mix = (a: string, b: string, t: number) => '#' + new THREE.Color(a).lerp(n
 export const THEMES: Record<ThemeId, Theme> = {
   story: {
     id: 'story',
-    name: 'سحاب الحواديت',
+    name: 'عالم الحواديت',
     desc: 'جزر دافئة وقت الغروب، هادية وودودة',
     skyTop: '#4f8fe0', horizon: '#ffd9b8', fogNear: 60, fogFar: 190,
     sun: '#fff0d8', sunI: 2.2, hemiSky: '#cfe8ff', hemiGround: '#7a5d48', hemiI: 1.05, exposure: 1,
