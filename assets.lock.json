@@ -9,9 +9,9 @@
   "bundles": {},
   "assets": {
     "assets/share/favicon.png": {
-      "path": "/manus-storage/game/sha256/c91e713b7d8f1dd20a987f161360fd6b6b2b17ec085c1bee7ae74faed1588bd6.png",
-      "sha256": "sha256:c91e713b7d8f1dd20a987f161360fd6b6b2b17ec085c1bee7ae74faed1588bd6",
-      "size": 92422,
+      "path": "/manus-storage/game/sha256/80af69bfb9fa0d62e2dacf1c9990968e4c9fa180338fcd88d228ec324a36a961.png",
+      "sha256": "sha256:80af69bfb9fa0d62e2dacf1c9990968e4c9fa180338fcd88d228ec324a36a961",
+      "size": 96394,
       "assetType": "image",
       "groupId": "share"
     },

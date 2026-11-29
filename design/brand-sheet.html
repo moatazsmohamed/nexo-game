@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: 'Baloo'; src: url('./BalooBhaijaan2-arabic.woff2') format('woff2'); font-weight: 400 800; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #fdf6e8; font-family: 'Baloo', sans-serif; color: #2a2360; padding: 56px 60px 64px; width: 1600px; }
+header { display: flex; align-items: center; gap: 28px; margin-bottom: 36px; }
+header img.mark { width: 132px; height: 132px; border-radius: 34px; box-shadow: 0 8px 0 #2a2360; }
+header h1 { font-size: 62px; line-height: 1.1; letter-spacing: 0.5px; }
+header h1 small { display: block; font-size: 26px; font-weight: 700; color: #7b74b8; margin-top: 8px; }
+header .wordmark { margin-inline-start: auto; width: 620px; border-radius: 24px; }
+h2 { font-size: 34px; margin: 34px 0 18px; display: flex; align-items: center; gap: 12px; }
+h2::before { content: ''; width: 14px; height: 34px; border-radius: 7px; background: #ffc43d; }
+.row { display: grid; gap: 22px; }
+.r2 { grid-template-columns: 1fr 1fr; }
+.r3 { grid-template-columns: repeat(3, 1fr); }
+.card { background: #fff; border: 4px solid #2a2360; border-radius: 26px; overflow: hidden; box-shadow: 0 6px 0 #2a2360; }
+.card img { width: 100%; display: block; aspect-ratio: 16 / 10; object-fit: cover; background: #fff; }
+.card.fit img { object-fit: contain; aspect-ratio: 16 / 7; }
+.card.tall img { aspect-ratio: 3 / 4; }
+.card figcaption { padding: 12px 18px 14px; font-size: 27px; font-weight: 800; display: flex; justify-content: space-between; align-items: baseline; }
+.card figcaption span { font-size: 18px; font-weight: 700; color: #7b74b8; }
+footer { margin-top: 40px; font-size: 22px; color: #7b74b8; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<header>
+  <img class="mark" src="./icon.png" alt="">
+  <h1>NEXO · نِكسو<small>هوية لعبة الأمان الرقمي · نسخة الأسماء الجديدة</small></h1>
+  <img class="wordmark" src="./logo-wide.png" alt="">
+</header>
+
+<h2>الأبطال والرفاق</h2>
+<div class="row r2">
+  <figure class="card fit"><img src="./boy-sheet.png" alt=""><figcaption>البطل <span>صقر نِكسو</span></figcaption></figure>
+  <figure class="card fit"><img src="./girl-sheet.png" alt=""><figcaption>البطلة <span>نجمة نِكسو</span></figcaption></figure>
+</div>
+
+<h2>البومة رفيق</h2>
+<figure class="card"><img src="./rafeeq-sheet.png" alt=""><figcaption>رفيق — الرفيق الطاير <span>يطير جنب الطفل من المستوى ٣</span></figcaption></figure>
+<div class="row r3" style="margin-top:22px">
+  <figure class="card tall"><img src="./rafeeq-story.png" alt=""><figcaption>عالم الحواديت</figcaption></figure>
+  <figure class="card tall"><img src="./rafeeq-neon.png" alt=""><figcaption>مدينة النيون</figcaption></figure>
+  <figure class="card tall"><img src="./rafeeq-paper.png" alt=""><figcaption>سماء الورق المصري</figcaption></figure>
+</div>
+
+<h2>الزعيم هاكو</h2>
+<figure class="card"><img src="./haku-sheet.png" alt=""><figcaption>هاكو — ملك الفخاخ الرقمية <span>زعيم برج نِكسو</span></figcaption></figure>
+<div class="row r3" style="margin-top:22px">
+  <figure class="card tall"><img src="./haku-story.png" alt=""><figcaption>عالم الحواديت</figcaption></figure>
+  <figure class="card tall"><img src="./haku-neon.png" alt=""><figcaption>مدينة النيون</figcaption></figure>
+  <figure class="card tall"><img src="./haku-paper.png" alt=""><figcaption>سماء الورق المصري</figcaption></figure>
+</div>
+
+<footer><span>NEXO – نِكسو</span><span>جُزُر نِكسو · 5 جزر + برج الزعيم</span></footer>
+</body>
+</html>

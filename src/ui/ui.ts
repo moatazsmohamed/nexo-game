@@ -150,7 +150,10 @@ export class Ui {
   }
 
   setBootProgress(progress: number): void {
-    this.q<HTMLElement>('.boot-bar i').style.transform = `scaleX(${Math.max(0.04, Math.min(1, progress))})`
+    const pct = Math.max(0.04, Math.min(1, progress))
+    this.q<HTMLElement>('.boot-bar i').style.transform = `scaleX(${pct})`
+    const num = this.root.querySelector<HTMLElement>('.boot-pct')
+    if (num) num.textContent = this.i18n.n(Math.round(pct * 100)) + '%'
   }
 
   bootFailed(): void {
@@ -914,11 +917,19 @@ export class Ui {
     const logo = `<div class="logo"><img class="logo-mark" src="./ui/logo.png" alt=""><div class="logo-words"><span class="logo-latin" data-i18n="game.latin"></span><h1 class="logo-text" data-i18n="game.title"></h1></div></div>`
     return /* html */ `
 <section class="screen screen-boot is-active" data-screen="boot">
-  <img class="boot-mark" src="./ui/logo.png" alt="">
-  <div class="boot-logo"><span data-i18n="game.latin"></span> · <span data-i18n="game.title"></span></div>
-  <div class="boot-bar"><i></i></div>
-  <div class="boot-label" data-i18n="boot.loading"></div>
-  <button class="btn btn-primary boot-retry is-hidden" data-action="retry-boot"><span data-i18n="boot.retry"></span></button>
+  <div class="boot-sky" aria-hidden="true">
+    <i class="boot-isle isle-a"></i><i class="boot-isle isle-b"></i><i class="boot-isle isle-c"></i>
+    <i class="boot-cloud cloud-a"></i><i class="boot-cloud cloud-b"></i>
+  </div>
+  <div class="boot-card">
+    <div class="boot-badge"><img class="boot-mark" src="./ui/logo.png" alt=""></div>
+    <div class="boot-logo"><span data-i18n="game.latin"></span><b data-i18n="game.title"></b></div>
+    <p class="boot-tagline" data-i18n="game.tagline"></p>
+    <div class="boot-bar"><i></i><span class="boot-pct">0%</span></div>
+    <div class="boot-label" data-i18n="boot.loading"></div>
+    <p class="boot-tip"><b data-i18n="boot.tipLabel"></b><span data-i18n="boot.tip"></span></p>
+    <button class="btn btn-primary boot-retry is-hidden" data-action="retry-boot"><span data-i18n="boot.retry"></span></button>
+  </div>
 </section>
 
 <section class="screen screen-title" data-screen="title">
