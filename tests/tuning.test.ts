@@ -5,7 +5,6 @@ import { tuning } from '../src/game/tuning'
 import { initPhysics, Physics } from '../src/engine/physics'
 import { Player, type PlayerIntent } from '../src/game/player'
 import { FollowCamera } from '../src/game/camera'
-import { createRun } from '../src/game/rules'
 
 const defaults = Object.fromEntries(tuning.controls.map(control => [control.id, control.default]))
 afterEach(() => {
@@ -24,19 +23,19 @@ describe('Three.js tuning', () => {
     tuning.apply({ 'player.walkSpeed': 12, 'player.sprintSpeed': 14 })
     expect(CONFIG.player.walkSpeed).toBe(12)
     expect(CONFIG.player.sprintSpeed).toBe(14)
-    expect(DEFAULT_CONFIG.player.walkSpeed).toBe(7)
+    expect(DEFAULT_CONFIG.player.walkSpeed).toBe(6.5)
     const applied = tuning.read(); tuning.apply({ 'player.walkSpeed': 12 }); expect(tuning.read()).toEqual(applied)
   })
 
   it('keeps next-action and next-run values pending until their own boundary', () => {
-    tuning.apply({ 'player.jumpSpeed': 14, 'player.dashSpeed': 28, 'run.lives': 5 })
+    tuning.apply({ 'player.jumpSpeed': 14, 'player.dashSpeed': 28, 'run.reach': 4 })
     expect(CONFIG.player.jumpSpeed).toBe(DEFAULT_CONFIG.player.jumpSpeed)
-    expect(createRun(1).lives).toBe(3)
+    expect(CONFIG.run.reach).toBe(DEFAULT_CONFIG.run.reach)
     tuning.activate('jump')
     expect(CONFIG.player.jumpSpeed).toBe(14)
     expect(CONFIG.player.dashSpeed).toBe(DEFAULT_CONFIG.player.dashSpeed)
-    expect(tuning.read().requested['run.lives']).toBe(5)
-    tuning.activate('run'); expect(createRun(1).lives).toBe(5)
+    expect(tuning.read().requested['run.reach']).toBe(4)
+    tuning.activate('run'); expect(CONFIG.run.reach).toBe(4)
     expect(CONFIG.player.dashSpeed).toBe(DEFAULT_CONFIG.player.dashSpeed)
   })
 
@@ -90,7 +89,7 @@ describe('Three.js tuning', () => {
 describe('ranked eligibility', () => {
   it('ignores cosmetics and unapplied next-run values, latches live gameplay until a clean new run', () => {
     tuning.activate('run')
-    tuning.apply({ 'camera.fov': 90, 'run.lives': 5 })
+    tuning.apply({ 'camera.fov': 90, 'run.reach': 4 })
     expect(tuning.unranked).toBe(false)
     tuning.apply({ 'player.walkSpeed': 8 })
     expect(tuning.unranked).toBe(true)
@@ -111,7 +110,7 @@ describe('ranked eligibility', () => {
     expect(tuning.unranked).toBe(true)
     tuning.activate('run')
     expect(tuning.unranked).toBe(false)
-    tuning.apply({ 'run.lives': 5 })
+    tuning.apply({ 'run.reach': 4 })
     tuning.activate('run')
     expect(tuning.unranked).toBe(true)
   })

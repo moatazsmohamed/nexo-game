@@ -5,7 +5,7 @@
  * The starter ships no audio files: SFX are synthesized and the music is a generative ambient
  * pad. To use recorded assets, `load(url)` an AudioBuffer and `playBuffer()` it on either bus.
  */
-export type Sfx = 'pickup' | 'jump' | 'land' | 'hurt' | 'ui' | 'win' | 'lose' | 'dash'
+export type Sfx = 'pickup' | 'jump' | 'land' | 'hurt' | 'ui' | 'win' | 'lose' | 'dash' | 'letter' | 'pop' | 'oops' | 'whoosh' | 'correct' | 'wrong' | 'level' | 'badge' | 'boss' | 'open'
 
 export class Audio {
   readonly ctx: AudioContext
@@ -79,6 +79,16 @@ export class Audio {
       case 'ui': tone(660, 700, 0.06, 'triangle', 0.18); break
       case 'dash': tone(500, 180, 0.18, 'sawtooth', 0.1); break
       case 'win': [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.3, 'triangle', 0.25, i * 0.11)); break
+      case 'letter': [988, 1319, 1568].forEach((f, i) => tone(f, f * 1.02, 0.18, 'triangle', 0.25, i * 0.07)); break
+      case 'pop': tone(700, 1400, 0.08, 'square', 0.15); tone(1400, 300, 0.2, 'triangle', 0.2, 0.05); break
+      case 'oops': tone(330, 220, 0.18, 'sine', 0.25); tone(260, 180, 0.22, 'sine', 0.2, 0.14); break
+      case 'whoosh': tone(900, 120, 0.5, 'sine', 0.18); break
+      case 'correct': tone(660, 660, 0.12, 'triangle', 0.25); tone(990, 990, 0.2, 'triangle', 0.25, 0.1); break
+      case 'wrong': tone(240, 200, 0.25, 'triangle', 0.22); break
+      case 'level': [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.22, 'square', 0.12, i * 0.08)); break
+      case 'badge': [784, 988, 1175, 1568].forEach((f, i) => tone(f, f * 1.01, 0.3, 'triangle', 0.22, i * 0.09)); break
+      case 'boss': [196, 185, 175, 165].forEach((f, i) => tone(f, f * 0.97, 0.4, 'sawtooth', 0.12, i * 0.18)); break
+      case 'open': tone(520, 780, 0.16, 'triangle', 0.2); break
       case 'lose': [392, 330, 262].forEach((f, i) => tone(f, f * 0.98, 0.38, 'sine', 0.25, i * 0.16)); break
     }
   }

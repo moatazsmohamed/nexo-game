@@ -1,27 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import en from '../src/i18n/en.json'
-import zh from '../src/i18n/zh-CN.json'
-import { detectLocale, resolveLocale } from '../src/engine/i18n'
+import ar from '../src/i18n/ar.json'
+import { THEMES, THEME_ORDER } from '../src/game/themes'
+import { ISLANDS } from '../src/game/content'
 
-describe('i18n', () => {
-  it('detects Chinese browsers and defaults to English', () => {
-    expect(detectLocale(['zh-CN', 'en'])).toBe('zh-CN')
-    expect(detectLocale(['zh-TW'])).toBe('zh-CN')
-    expect(detectLocale(['ZH'])).toBe('zh-CN')
-    expect(detectLocale(['en-US', 'zh-CN'])).toBe('en')
-    expect(detectLocale([])).toBe('en')
-    expect(detectLocale(undefined)).toBe('en')
+describe('arabic text and themes', () => {
+  it('has non-empty Arabic strings', () => {
+    for (const [key, value] of Object.entries(ar)) expect(value.trim().length, key).toBeGreaterThan(0)
+    expect(ar['game.title']).toBe('نِكسو')
+    expect(ar['game.latin']).toBe('NEXO')
   })
 
-  it('lets a saved choice win over detection', () => {
-    expect(resolveLocale('en', ['zh-CN'])).toBe('en')
-    expect(resolveLocale('zh-CN', ['en-US'])).toBe('zh-CN')
-    expect(resolveLocale('', ['zh-CN'])).toBe('zh-CN')
-  })
-
-  it('has the same keys and placeholders in every language', () => {
-    expect(Object.keys(zh).sort()).toEqual(Object.keys(en).sort())
-    const vars = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort()
-    for (const [key, value] of Object.entries(en)) expect(vars((zh as Record<string, string>)[key]), key).toEqual(vars(value))
+  it('every theme paints every island role and base role', () => {
+    const story = Object.keys(THEMES.story.roles)
+    for (const id of THEME_ORDER) {
+      expect(Object.keys(THEMES[id].roles).sort()).toEqual([...story].sort())
+      for (const isl of ISLANDS) for (const r of ['ground', 'main', 'accent']) expect(THEMES[id].roles[`isl:${isl.id}:${r}`], `${id} ${isl.id} ${r}`).toBeTruthy()
+    }
   })
 })

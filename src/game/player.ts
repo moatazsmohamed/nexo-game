@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { RAPIER, type Physics } from '../engine/physics'
 import { CONFIG } from './config'
 import { tuning } from './tuning'
-import type { MovingPlatform } from './world'
+/** Moving platforms the player can ride (none in this level, kept for the controller). */
+export type MovingPlatform = { body: RAPIER.RigidBody; delta: THREE.Vector3; half: THREE.Vector3 }
 
 export type PlayerIntent = { moveX: number; moveY: number; sprint: boolean; jumpPressed: boolean; jumpHeld: boolean; dashPressed: boolean }
 export type PlayerEvent = { type: 'jump' } | { type: 'land'; impact: number } | { type: 'dash' }
@@ -24,7 +25,7 @@ export class Player {
   facing = 0
   private readonly controller: RAPIER.KinematicCharacterController
   private readonly model = new THREE.Group()
-  private readonly eyes: THREE.Mesh
+  private limbs: THREE.Object3D[] = []
   private readonly shadow: THREE.Mesh
   private coyote = 0
   private jumpBuffer = 0
@@ -51,7 +52,7 @@ export class Player {
     this.safe.copy(spawn)
 
     this.root.position.copy(spawn)
-    this.eyes = this.buildModel()
+    this.setHero('boy')
     this.model.rotation.order = 'YXZ'
     this.root.add(this.model)
     physics.bind(this.body, this.root)
@@ -211,7 +212,9 @@ export class Player {
     this.model.position.y = bob
     this.model.rotation.x = -Math.min(0.28, speed / 40) * (this.dashing ? 1.6 : 1)
     this.model.visible = !invulnerable || Math.floor(time * 16) % 2 === 0
-    ;(this.eyes.material as THREE.MeshStandardMaterial).emissiveIntensity = this.dashing ? 4 : 2.2
+    // Procedural walk cycle: arms and legs swing opposite each other.
+    const swing = this.grounded ? Math.sin(this.runCycle) * Math.min(1, speed / 6) * 0.8 : 0.35
+    this.limbs.forEach((l, i) => (l.rotation.x = (i % 2 === 0 ? -swing : swing) * (i < 2 ? 1 : -1)))
 
     // Blob shadow: always-on depth cue for platforming, even with real shadows disabled.
     if (ground === null) {
@@ -227,46 +230,59 @@ export class Player {
     }
   }
 
-  private buildModel(): THREE.Mesh {
-    const shell = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.45, metalness: 0.05 })
-    const accent = new THREE.MeshStandardMaterial({ color: '#ff7a45', roughness: 0.5 })
-    const dark = new THREE.MeshStandardMaterial({ color: '#23213a', roughness: 0.3, metalness: 0.2 })
-    const eyes = new THREE.MeshStandardMaterial({ color: '#7ef9ff', emissive: '#7ef9ff', emissiveIntensity: 2.2 })
-
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.36, 6, 16), shell)
-    torso.position.y = -0.3
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.06, 8, 24), accent)
-    belt.rotation.x = Math.PI / 2
-    belt.position.y = -0.36
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 16), shell)
-    head.position.y = 0.42
-    const visor = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 12, Math.PI * 0.6, Math.PI * 0.8, Math.PI * 0.3, Math.PI * 0.38), dark)
-    visor.position.set(0, 0.42, -0.07)
-    visor.rotation.y = Math.PI
-    const eyeGeo = new THREE.CapsuleGeometry(0.045, 0.08, 4, 8)
-    const eyeL = new THREE.Mesh(eyeGeo, eyes)
-    const eyeR = new THREE.Mesh(eyeGeo, eyes)
-    eyeL.position.set(-0.12, 0.44, -0.36)
-    eyeR.position.set(0.12, 0.44, -0.36)
-    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.28, 6), dark)
-    antenna.position.set(0.14, 0.9, 0.04)
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshStandardMaterial({ color: '#ff7a45', emissive: '#ff7a45', emissiveIntensity: 1.2 }))
-    tip.position.set(0.14, 1.06, 0.04)
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.2), accent)
-    pack.position.set(0, -0.2, 0.36)
-    const footGeo = new THREE.SphereGeometry(0.16, 12, 8)
-    const footL = new THREE.Mesh(footGeo, dark)
-    const footR = new THREE.Mesh(footGeo, dark)
-    footL.scale.set(1, 0.6, 1.3)
-    footR.scale.set(1, 0.6, 1.3)
-    footL.position.set(-0.17, -0.84, -0.04)
-    footR.position.set(0.17, -0.84, -0.04)
-
-    for (const m of [torso, belt, head, visor, antenna, tip, pack, footL, footR, eyeL, eyeR]) {
-      m.castShadow = true
-      this.model.add(m)
+  /** Rebuild the procedural hero (boy: curly hair + orange scarf; girl: ponytail + yellow scarf). */
+  setHero(hero: 'boy' | 'girl'): void {
+    this.model.clear()
+    const m = (color: string, rough = 0.7) => new THREE.MeshStandardMaterial({ color, roughness: rough })
+    const skin = m('#c98a5e', 0.6)
+    const hair = m('#2a1a12', 0.8)
+    const hoodie = m(hero === 'boy' ? '#1f6f86' : '#6a3fb5')
+    const scarf = m(hero === 'boy' ? '#e0622d' : '#f2c94c')
+    const pants = m(hero === 'boy' ? '#c9a46a' : '#2d2c45')
+    const shoe = m('#f4f1ea', 0.5)
+    const eye = m('#1b1838', 0.3)
+    const glow = new THREE.MeshStandardMaterial({ color: '#7ef9ff', emissive: '#7ef9ff', emissiveIntensity: 2 })
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = this.model) => {
+      const mesh = new THREE.Mesh(geo, mat)
+      mesh.position.set(x, y, z)
+      mesh.castShadow = true
+      parent.add(mesh)
+      return mesh
     }
-    return eyeL
+    add(new THREE.CapsuleGeometry(0.34, 0.34, 6, 14), hoodie, 0, -0.28, 0)
+    add(new THREE.TorusGeometry(0.27, 0.09, 8, 18), scarf, 0, 0.06, 0).rotation.x = Math.PI / 2
+    add(new THREE.BoxGeometry(0.16, 0.06, 0.02), glow, 0, -0.18, -0.35)
+    add(new THREE.SphereGeometry(0.36, 22, 16), skin, 0, 0.42, 0)
+    add(new THREE.SphereGeometry(0.06, 10, 8), eye, -0.13, 0.46, -0.32)
+    add(new THREE.SphereGeometry(0.06, 10, 8), eye, 0.13, 0.46, -0.32)
+    add(new THREE.SphereGeometry(0.07, 8, 6), skin, -0.36, 0.4, 0)
+    add(new THREE.SphereGeometry(0.07, 8, 6), skin, 0.36, 0.4, 0)
+    if (hero === 'boy') {
+      for (let i = 0; i < 9; i += 1) {
+        const a = (i / 9) * Math.PI * 2
+        add(new THREE.IcosahedronGeometry(0.15, 0), hair, Math.cos(a) * 0.24, 0.7 + (i % 2) * 0.05, Math.sin(a) * 0.24 + 0.04)
+      }
+      add(new THREE.SphereGeometry(0.33, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), hair, 0, 0.5, 0.04)
+    } else {
+      add(new THREE.SphereGeometry(0.37, 16, 10, 0, Math.PI * 2, 0, Math.PI / 1.9), hair, 0, 0.47, 0.03)
+      add(new THREE.SphereGeometry(0.13, 10, 8), m('#6a3fb5'), 0, 0.78, 0.22)
+      const tail = add(new THREE.ConeGeometry(0.16, 0.6, 10), hair, 0, 0.55, 0.4)
+      tail.rotation.x = -2.4
+    }
+    this.limbs = []
+    for (const sx of [-1, 1]) {
+      const arm = new THREE.Group()
+      arm.position.set(sx * 0.38, -0.08, 0)
+      add(new THREE.CapsuleGeometry(0.09, 0.3, 4, 8), hoodie, 0, -0.2, 0, arm)
+      add(new THREE.SphereGeometry(0.09, 8, 6), skin, 0, -0.42, 0, arm)
+      this.model.add(arm)
+      const leg = new THREE.Group()
+      leg.position.set(sx * 0.15, -0.6, 0)
+      add(new THREE.CapsuleGeometry(0.1, 0.16, 4, 8), pants, 0, -0.1, 0, leg)
+      add(new THREE.BoxGeometry(0.18, 0.12, 0.3), shoe, 0, -0.26, -0.04, leg)
+      this.model.add(leg)
+      this.limbs.push(arm, leg)
+    }
   }
 }
 

@@ -22,9 +22,9 @@ beforeEach(() => {
   Object.assign(state, {
     input, mode: 'playing', tutorial: 'look', tutorialLook: 0, time: 0,
     physics: { sync() {} }, player: { root: { position: new THREE.Vector3() }, animate() {} },
-    cam: { update: vi.fn() }, run: { invulnerable: 0, timeLeft: 100 },
-    cores: { animate() {} }, drones: { animate() {} }, fx: { update() {} },
-    world: { update() {} }, renderer: { render() {} }, groundBelow: () => null,
+    cam: { update: vi.fn(), camera: {} }, owl: { update() {} }, boss: { animate() {} },
+    shields: { animate() {} }, goldLetters: { animate() {} }, fx: { update() {} },
+    progress: { bossOpen: false }, world: { update() {}, stations: [] }, renderer: { render() {} }, groundBelow: () => null,
     hooks: { hint },
   })
 })

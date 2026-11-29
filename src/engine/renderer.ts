@@ -31,6 +31,7 @@ export class Renderer {
   private preset: Preset
   private scene?: THREE.Scene
   private camera?: THREE.PerspectiveCamera
+  private bloomStrength = 0.35
 
   constructor(readonly canvas: HTMLCanvasElement, quality: Quality) {
     this.preset = QUALITY_PRESETS[quality]
@@ -66,13 +67,18 @@ export class Renderer {
     const size = this.gl.getSize(new THREE.Vector2())
     this.composer = new EffectComposer(this.gl)
     this.composer.addPass(new RenderPass(scene, camera))
-    this.bloom = new UnrealBloomPass(size, 0.45, 0.3, 1.6)
+    this.bloom = new UnrealBloomPass(size, this.bloomStrength, 0.4, 1.2)
     this.composer.addPass(this.bloom)
     this.composer.addPass(new OutputPass())
     this.composer.setSize(size.x, size.y)
     return this.composer
   }
 
+  /** Bloom strength for the active theme (neon glows more). */
+  setBloom(strength: number): void {
+    this.bloomStrength = strength
+    if (this.bloom) this.bloom.strength = strength
+  }
   resize(): void {
     const w = this.canvas.clientWidth || window.innerWidth
     const h = this.canvas.clientHeight || window.innerHeight

@@ -1,87 +1,123 @@
+import { levelInfo } from './rules'
+import { OWL_JOIN_LEVEL } from './content'
 import * as THREE from 'three'
 import type { Audio } from '../engine/audio'
 import type { Input } from '../engine/input'
 import { Physics, RAPIER } from '../engine/physics'
 import type { Renderer } from '../engine/renderer'
-import type { Quality } from '../engine/save'
+import type { Hero, Quality, ThemeId } from '../engine/save'
 import { FollowCamera } from './camera'
+import { Boss, Owl } from './characters'
 import { Collectibles } from './collectibles'
 import { CONFIG } from './config'
-import { tuning } from './tuning'
-import { Drones } from './drones'
+import { ISLANDS } from './content'
 import { Effects } from './fx'
 import { Player, type PlayerEvent } from './player'
-import { collect, createRun, damage, tick, type RunState } from './rules'
-import { World } from './world'
+import type { Progress } from './progress'
+import { THEMES } from './themes'
+import { tuning } from './tuning'
+import { World, type Station } from './world'
 
-export type Mode = 'attract' | 'playing' | 'paused' | 'ended'
-export type Hint = 'move' | 'look' | 'jump' | 'dash' | 'cores'
-export type Compass = { angle: number; distance: number; rise: number }
+export type Mode = 'attract' | 'playing' | 'paused' | 'dialog'
+export type Hint = 'move' | 'look' | 'jump' | 'explore'
+export type TargetKind = 'bridge' | 'decision' | 'quiz' | 'boss' | 'shield' | 'letter' | 'letters-boss'
+export type Compass = { angle: number; distance: number; rise: number; kind: TargetKind; island: number }
 
 export type GameHooks = {
-  popup(text: string, screen: { x: number; y: number }, kind: 'score' | 'hurt'): void
-  hurt(): void
+  popup(text: string, screen: { x: number; y: number }, kind: 'score' | 'hurt' | 'info'): void
+  prompt(station: Station | null): void
+  open(station: Station): void
   hint(hint: Hint | null): void
-  /** The first-run tutorial reached its last step. */
   tutorialDone(): void
-  end(run: RunState): void
+  location(island: number): void
+  bossLetter(fake: boolean, left: number, total: number, text: string): void
+  bossPhaseDone(): void
 }
 
 /**
- * One playable scene: owns world, physics, player, camera, enemies and the run rules, and
- * translates simulation events into audio, particles and UI hooks. `main.ts` drives it from the
- * fixed-step loop; the UI never reaches inside.
+ * One playable scene: world, physics, player, owl, collectibles, boss and stations. Translates
+ * simulation events into progress, audio, particles and UI hooks. `main.ts` drives it.
  */
 export class Game {
   mode: Mode = 'attract'
-  run: RunState
   reducedMotion = false
+  bossPhase = false
   private readonly physics: Physics
-  private readonly world: World
+  readonly world: World
   private readonly player: Player
   private readonly cam: FollowCamera
-  private readonly cores: Collectibles
-  private readonly drones: Drones
+  private readonly shields: Collectibles
+  private readonly goldLetters: Collectibles
+  private readonly owl = new Owl()
+  private readonly owlPerch = new THREE.Vector3()
+  private readonly boss = new Boss()
   private readonly fx = new Effects()
   private simTime = 0
   private time = 0
   private tutorial: Hint | null = null
   private tutorialLook = 0
   private tutorialStart = new THREE.Vector3()
+  private near: Station | null = null
+  private lastIsland = -2
   private readonly down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
 
   constructor(
     private readonly renderer: Renderer,
     private readonly input: Input,
     private readonly audio: Audio,
+    private readonly progress: Progress,
     private readonly hooks: GameHooks,
   ) {
     this.physics = new Physics(CONFIG.player.gravity)
     this.world = new World(this.physics, renderer.shadowMapSize)
-    this.player = new Player(this.physics, this.world.spawn, this.world.movers)
+    this.player = new Player(this.physics, this.world.spawn, [])
     this.cam = new FollowCamera(this.physics, this.player.collider)
-    this.cores = new Collectibles(this.world.coreSpots)
-    this.drones = new Drones(this.physics, this.world.droneRoutes)
-    this.world.scene.add(this.player.root, this.player.shadowMesh, this.cores.group, this.drones.group, this.fx.mesh)
-    this.run = createRun(this.cores.total)
-    this.cam.reset(this.world.spawn, 0.6)
+    this.shields = new Collectibles('shield', this.world.shields, this.world.mats)
+    this.goldLetters = new Collectibles('letter', this.world.letters, this.world.mats)
+    this.world.scene.add(this.player.root, this.player.shadowMesh, this.shields.group, this.goldLetters.group, this.owl.root, this.boss.root, this.fx.mesh)
+    for (const l of this.boss.letters) this.world.scene.add(l.mesh)
+    this.cam.reset(this.world.spawn, 0)
+    this.owlPerch.copy(this.world.spawn).add(new THREE.Vector3(2.2, 0.6, -1.5))
+    this.owl.snap(this.world.spawn)
+    this.restore()
+  }
+
+  get playerPosition(): THREE.Vector3 {
+    return this.player.root.position
   }
 
   get camera(): THREE.PerspectiveCamera {
     return this.cam.camera
   }
 
-  /** Begin (or restart) a run. `tutorial` shows first-time control hints. */
+  /** Sync locks and collectibles with saved progress. */
+  restore(): void {
+    ISLANDS.forEach((_, i) => this.world.setLocked(i, !this.progress.unlocked(i)))
+    this.shields.restore(i => this.progress.island(i).shields)
+    this.goldLetters.restore(i => this.progress.island(i).letters)
+  }
+
+  setTheme(id: ThemeId): void {
+    this.world.applyTheme(THEMES[id])
+    this.renderer.gl.toneMappingExposure = THEMES[id].exposure
+    this.renderer.setBloom(id === 'neon' ? 0.9 : 0.35)
+  }
+
+  setHero(hero: Hero): void {
+    this.player.setHero(hero)
+  }
+
   start(tutorial: boolean): void {
     tuning.activate('run')
-    this.cores.reset()
+    this.restore()
     this.fx.clear()
     this.player.teleport(this.world.spawn)
     this.player.facing = 0
-    this.cam.pitch = 0.42
+    this.cam.pitch = 0.35
     this.cam.reset(this.world.spawn, 0)
-    this.run = { ...createRun(this.cores.total), unranked: tuning.unranked }
+    this.owl.snap(this.world.spawn)
     this.mode = 'playing'
+    this.lastIsland = -2
     this.input.endFrame()
     this.input.takeLook()
     this.tutorial = tutorial ? 'move' : null
@@ -95,7 +131,7 @@ export class Game {
   }
 
   resume(): void {
-    if (this.mode !== 'paused') return
+    if (this.mode !== 'paused' && this.mode !== 'dialog') return
     this.mode = 'playing'
     this.input.endFrame()
     this.input.takeLook()
@@ -103,7 +139,9 @@ export class Game {
 
   toTitle(): void {
     this.mode = 'attract'
+    this.endBoss()
     this.hooks.hint(null)
+    this.hooks.prompt(null)
   }
 
   setQuality(quality: Quality): void {
@@ -113,87 +151,116 @@ export class Game {
     shadow.map?.dispose()
     shadow.map = null
     shadow.mapSize.set(size, size)
-    // Shadow support is compiled into shaders: recompile after toggling shadows at runtime.
     this.world.scene.traverse(obj => {
       const material = (obj as THREE.Mesh).material
       for (const m of Array.isArray(material) ? material : material ? [material] : []) m.needsUpdate = true
     })
   }
 
+  /** Boss phase 1: pop the fake letters in the plaza. */
+  startBoss(): void {
+    this.bossPhase = true
+    this.boss.start()
+    this.audio.play('boss')
+  }
+
+  endBoss(): void {
+    this.bossPhase = false
+    this.boss.stop()
+  }
+
   step(dt: number): void {
     this.simTime += dt
-    // Presses are always consumed so a jump pressed in a menu never fires on resume.
     const jumpPressed = this.input.consume('jump')
     const dashPressed = this.input.consume('dash')
+    const interactPressed = this.input.consume('interact') || this.input.consume('confirm')
     const playing = this.mode === 'playing'
-    const rage = playing && this.run.timeLeft <= CONFIG.drones.rageAt
 
-    this.world.stepMovers(this.simTime)
     const events: PlayerEvent[] = []
     if (playing) {
       this.player.step(
         dt,
-        {
-          moveX: this.input.move.x,
-          moveY: this.input.move.y,
-          sprint: this.input.held('sprint'),
-          jumpPressed,
-          jumpHeld: this.input.held('jump'),
-          dashPressed,
-        },
+        { moveX: this.input.move.x, moveY: this.input.move.y, sprint: this.input.held('sprint'), jumpPressed, jumpHeld: this.input.held('jump'), dashPressed },
         this.cam.yaw,
         events,
       )
     }
-    this.drones.step(dt, rage)
     this.physics.step(dt)
     if (!playing) return
-    this.run.unranked ||= tuning.unranked
 
     const pos = this.player.position
     for (const e of events) this.onPlayerEvent(e, pos)
 
-    for (const at of this.cores.collect(pos, CONFIG.player.radius + 0.75)) {
-      const result = collect(this.run)
-      this.run = result.state
+    const reach = CONFIG.player.radius + 0.85
+    const open = (i: number) => this.progress.unlocked(i)
+    for (const spot of this.shields.collect(pos, reach, open)) {
+      this.progress.collect('shield', spot.island, spot.index)
       this.audio.play('pickup')
-      this.fx.burst(at, '#ffd35c', 26, 7)
-      const combo = this.run.combo > 1 ? `  ×${this.run.combo}` : ''
-      this.hooks.popup(`+${result.points}${combo}`, this.project(at), 'score')
-      if (this.tutorial === 'cores') {
-        this.advanceTutorial(null)
-        this.hooks.tutorialDone()
+      this.fx.burst(spot.pos, '#ffd35c', 22, 6)
+    }
+    for (const spot of this.goldLetters.collect(pos, reach + 0.2, open)) {
+      this.progress.collect('letter', spot.island, spot.index)
+      this.audio.play('letter')
+      this.fx.burst(spot.pos, '#ff9f5c', 40, 8)
+    }
+
+    if (this.bossPhase) {
+      for (const l of this.boss.touch(pos, 1.6)) {
+        const at = l.mesh.position.clone().setY(l.mesh.position.y + 0.6)
+        if (l.fake) {
+          this.audio.play('pop')
+          this.fx.burst(at, '#b58cff', 40, 9)
+        } else {
+          this.audio.play('oops')
+          this.cam.addShake(0.4)
+        }
+        this.hooks.bossLetter(l.fake, this.boss.fakesLeft, this.boss.fakesTotal, l.text)
+        if (l.fake && this.boss.fakesLeft === 0) {
+          this.bossPhase = false
+          this.hooks.bossPhaseDone()
+        }
       }
     }
 
-    const hitFrom = this.drones.hits(pos, CONFIG.player.radius)[0]
-    if (hitFrom) {
-      const result = damage(this.run)
-      if (result.hurt) {
-        this.run = result.state
-        this.player.knockback(hitFrom)
-        this.onHurt(pos)
+    // Nearest station within reach.
+    let near: Station | null = null
+    let best = CONFIG.run.reach
+    for (const s of this.world.stations) {
+      if (s.kind === 'boss' && (!this.progress.bossOpen || this.bossPhase)) continue
+      if (s.island >= 0 && !this.progress.unlocked(s.island)) continue
+      const d = Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z)
+      if (d < best && Math.abs(s.pos.y - pos.y) < 2.5) {
+        best = d
+        near = s
       }
+    }
+    if (near !== this.near) {
+      this.near = near
+      this.owl.alert = !!near
+      this.hooks.prompt(near)
+      if (near) this.audio.play('ui')
+    }
+    if (near && interactPressed) {
+      this.mode = 'dialog'
+      this.hooks.prompt(null)
+      this.near = null
+      this.hooks.open(near)
+    }
+
+    const isl = this.world.islandAt(pos)
+    if (isl !== this.lastIsland) {
+      if (this.lastIsland !== -2 && isl >= 0) this.hooks.location(isl)
+      this.lastIsland = isl
     }
 
     if (pos.y < CONFIG.run.killY) {
-      this.run = damage(this.run, true).state
-      this.onHurt(pos)
-      if (this.run.phase === 'playing') {
-        this.player.teleport(this.player.safe)
-        this.cam.reset(this.player.safe)
-      }
+      this.audio.play('whoosh')
+      this.player.teleport(this.player.safe)
+      this.cam.reset(this.player.safe)
+      this.hooks.popup('السحاب طري! رجّعناك 😄', this.project(this.player.safe.clone().setY(this.player.safe.y + 1)), 'info')
     }
 
-    this.run = tick(this.run, dt)
     this.updateTutorial(pos)
-    if (this.run.phase !== 'playing') {
-      this.mode = 'ended'
-      this.hooks.hint(null)
-      this.audio.play(this.run.phase === 'won' ? 'win' : 'lose')
-      if (this.run.phase === 'won') this.fx.burst(pos.clone().setY(pos.y + 1), '#7ef9ff', 60, 10)
-      this.hooks.end(this.run)
-    }
   }
 
   render(alpha: number, frameSeconds: number): void {
@@ -201,45 +268,62 @@ export class Game {
     this.physics.sync(alpha)
     const target = this.player.root.position
     if (this.mode === 'attract') {
-      // Slow establishing orbit around the archipelago; the title menu sits on the left third.
-      const t = this.time * 0.045 + 0.9
+      const t = this.time * 0.04 + 0.6
       const cam = this.cam.camera
-      cam.position.set(Math.sin(t) * 34, 15 + Math.sin(this.time * 0.2) * 1.5, -8 + Math.cos(t) * 34)
-      cam.lookAt(Math.sin(t + 1.9) * 6, 3, -8 + Math.cos(t + 1.9) * 6)
+      cam.position.set(Math.sin(t) * 62, 24 + Math.sin(this.time * 0.2) * 2, Math.cos(t) * 62)
+      cam.lookAt(0, 2, 0)
     } else {
       const look = this.mode === 'playing' ? this.input.takeLook() : { x: 0, y: 0 }
       if (this.mode === 'playing' && this.tutorial === 'look') {
-        // Measure total movement, so slow input and high refresh rates can complete the hint.
         this.tutorialLook += Math.abs(look.x) + Math.abs(look.y)
         if (this.tutorialLook > 0.05) this.advanceTutorial('jump')
       }
       this.cam.update(target, look, frameSeconds, false, this.reducedMotion)
     }
-    this.player.animate(frameSeconds, this.time, this.run.invulnerable > 0 && this.mode === 'playing', this.groundBelow(target))
-    this.cores.animate(frameSeconds)
-    this.drones.animate(frameSeconds, this.mode === 'playing' && this.run.timeLeft <= CONFIG.drones.rageAt)
+    this.player.animate(frameSeconds, this.time, false, this.groundBelow(target))
+    // رفيق waits on the hub perch until the hero reaches OWL_JOIN_LEVEL, then flies along.
+    if (levelInfo(this.progress.xp).level >= OWL_JOIN_LEVEL) this.owl.update(frameSeconds, target, this.player.facing, this.reducedMotion)
+    else this.owl.update(frameSeconds, this.owlPerch, Math.atan2(target.x - this.owlPerch.x, target.z - this.owlPerch.z), this.reducedMotion)
+    this.shields.animate(frameSeconds, this.reducedMotion)
+    this.goldLetters.animate(frameSeconds, this.reducedMotion)
+    this.boss.animate(frameSeconds, this.cam.camera, this.reducedMotion)
+    for (const s of this.world.stations) s.mesh.visible = s.kind !== 'boss' || this.progress.bossOpen
     this.fx.update(frameSeconds)
-    this.world.update(frameSeconds, target)
+    this.world.update(frameSeconds, target, this.reducedMotion)
     this.renderer.render(this.world.scene, this.cam.camera)
   }
 
-  /** Direction to the nearest remaining core relative to the camera (HUD compass). */
+  /** Where the player should head next, relative to the camera (HUD arrow). */
   compass(): Compass | null {
     const pos = this.player.root.position
-    let best: THREE.Vector3 | undefined
-    let bestD = Infinity
-    for (const c of this.cores.remaining()) {
-      const d = c.distanceToSquared(pos)
-      if (d < bestD) {
-        bestD = d
-        best = c
-      }
-    }
-    if (!best) return null
-    const toCore = Math.atan2(-(best.x - pos.x), -(best.z - pos.z))
-    let angle = toCore - this.cam.yaw
+    const t = this.target(pos)
+    if (!t) return null
+    let angle = Math.atan2(-(t.pos.x - pos.x), -(t.pos.z - pos.z)) - this.cam.yaw
     angle = Math.atan2(Math.sin(angle), Math.cos(angle))
-    return { angle, distance: Math.sqrt(bestD), rise: best.y - pos.y }
+    return { angle, distance: Math.hypot(t.pos.x - pos.x, t.pos.z - pos.z), rise: t.pos.y - pos.y, kind: t.kind, island: t.island }
+  }
+
+  private target(pos: THREE.Vector3): { pos: THREE.Vector3; kind: TargetKind; island: number } | null {
+    if (this.bossPhase) {
+      const l = this.boss.letters.filter(x => x.fake && !x.popped).sort((a, b) => a.mesh.position.distanceTo(pos) - b.mesh.position.distanceTo(pos))[0]
+      return l ? { pos: l.mesh.position, kind: 'letters-boss', island: -1 } : null
+    }
+    const cur = this.progress.current
+    if (cur >= 0) {
+      const here = this.world.islandAt(pos)
+      if (here !== cur) return { pos: this.world.gates[cur], kind: 'bridge', island: cur }
+      const p = this.progress.island(cur)
+      const kind = p.decisions.length < ISLANDS[cur].decisions.length ? 'decision' : 'quiz'
+      const st = this.world.stations.find(s => s.island === cur && s.kind === kind)!
+      return { pos: st.pos, kind, island: cur }
+    }
+    if (this.progress.bossOpen && !this.progress.save.data.bossDone) {
+      const st = this.world.stations.find(s => s.kind === 'boss')!
+      return { pos: st.pos, kind: 'boss', island: -1 }
+    }
+    const rest = [...this.shields.remaining().map(p => ({ p, k: 'shield' as const })), ...this.goldLetters.remaining().map(p => ({ p, k: 'letter' as const }))]
+    rest.sort((a, b) => a.p.distanceToSquared(pos) - b.p.distanceToSquared(pos))
+    return rest[0] ? { pos: rest[0].p, kind: rest[0].k, island: this.world.islandAt(rest[0].p) } : null
   }
 
   private onPlayerEvent(e: PlayerEvent, pos: THREE.Vector3): void {
@@ -247,28 +331,23 @@ export class Game {
     if (e.type === 'jump') {
       this.audio.play('jump')
       this.fx.puff(feet, 0.3)
-      if (this.tutorial === 'jump') this.advanceTutorial('dash')
+      if (this.tutorial === 'jump') this.advanceTutorial('explore')
     } else if (e.type === 'land') {
       this.audio.play('land')
       this.fx.puff(feet, e.impact)
-      if (e.impact > 0.5) this.cam.addShake(e.impact * 0.5)
+      if (e.impact > 0.5) this.cam.addShake(e.impact * 0.4)
     } else if (e.type === 'dash') {
       this.audio.play('dash')
       this.fx.burst(pos, '#7ef9ff', 10, 3)
-      if (this.tutorial === 'dash') this.advanceTutorial('cores')
     }
-  }
-
-  private onHurt(pos: THREE.Vector3): void {
-    this.audio.play('hurt')
-    this.cam.addShake(0.8)
-    this.fx.burst(pos, '#ff4d6d', 30, 8)
-    this.hooks.hurt()
-    this.hooks.popup(`-1`, this.project(pos.clone().setY(pos.y + 1)), 'hurt')
   }
 
   private updateTutorial(pos: THREE.Vector3): void {
     if (this.tutorial === 'move' && pos.distanceTo(this.tutorialStart) > 2.5) this.advanceTutorial(this.input.method === 'touch' ? 'jump' : 'look')
+    if (this.tutorial === 'explore' && this.world.islandAt(pos) >= 0) {
+      this.advanceTutorial(null)
+      this.hooks.tutorialDone()
+    }
   }
 
   private advanceTutorial(next: Hint | null): void {

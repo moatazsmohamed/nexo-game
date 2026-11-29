@@ -4,55 +4,37 @@
  */
 export const DEFAULT_CONFIG = {
   run: {
-    seconds: 150,
-    lives: 3,
-    /** Seconds of invulnerability after a hit. */
-    invulnerable: 1.6,
-    /** Falling below this height costs a life and respawns at the last checkpoint. */
+    /** Falling below this height respawns at the last safe spot (no penalty: kids game). */
     killY: -18,
-  },
-  score: {
-    core: 100,
-    /** Consecutive pickups within `comboWindow` seconds raise the multiplier up to `comboMax`. */
-    comboWindow: 3.5,
-    comboMax: 5,
-    /** Bonus per second left on the clock when every core is collected. */
-    timeBonus: 25,
-    lifeBonus: 500,
+    /** Interaction reach for stations, in metres. */
+    reach: 2.8,
   },
   player: {
     radius: 0.42,
     halfHeight: 0.5,
-    walkSpeed: 7,
-    sprintSpeed: 11,
+    walkSpeed: 6.5,
+    sprintSpeed: 10,
     acceleration: 60,
-    airControl: 0.45,
+    airControl: 0.5,
     jumpSpeed: 10.5,
     gravity: -30,
     /** Extra gravity when the jump button is released early, for variable jump height. */
     lowJumpGravity: -58,
     maxFall: -40,
-    coyoteTime: 0.12,
+    coyoteTime: 0.14,
     jumpBuffer: 0.14,
-    dashSpeed: 22,
+    dashSpeed: 20,
     dashTime: 0.16,
     dashCooldown: 0.9,
     turnSpeed: 14,
   },
   camera: {
-    distance: 6.4,
+    distance: 7,
     height: 2.4,
-    minPitch: -0.35,
+    minPitch: -0.3,
     maxPitch: 1.1,
     follow: 10,
-    fov: 62,
-  },
-  drones: {
-    speed: 3.2,
-    radius: 0.7,
-    /** Drones speed up as the clock runs down. */
-    rageSpeed: 5,
-    rageAt: 45,
+    fov: 60,
   },
 } as const
 

@@ -6,17 +6,26 @@ describe('save', () => {
     expect(parseSave(null)).toEqual(defaultSave())
     expect(parseSave('{nope')).toEqual(defaultSave())
     expect(parseSave('[]')).toEqual(defaultSave())
-    expect(parseSave(JSON.stringify({ version: 99, musicVolume: 0.1 }))).toEqual(defaultSave())
+    expect(parseSave(JSON.stringify({ version: 1, musicVolume: 0.1 }))).toEqual(defaultSave())
   })
 
   it('clamps and validates fields', () => {
-    const s = parseSave(JSON.stringify({ version: 1, musicVolume: 5, sfxVolume: -1, locale: 'fr', quality: 'ultra', sensitivity: 9, playerName: '  a very long player name here ' }))
+    const s = parseSave(JSON.stringify({ version: 2, musicVolume: 5, sfxVolume: -1, quality: 'ultra', sensitivity: 9, theme: 'disco', hero: 'x', fontScale: 4, playerName: '  a very long player name here ', xp: -4 }))
     expect(s.musicVolume).toBe(1)
     expect(s.sfxVolume).toBe(0)
-    expect(s.locale).toBe('')
     expect(s.quality).toBe('high')
     expect(s.sensitivity).toBe(1)
+    expect(s.theme).toBe('story')
+    expect(s.hero).toBe('boy')
+    expect(s.fontScale).toBe(1)
+    expect(s.xp).toBe(0)
     expect(s.playerName).toBe('a very long play')
+  })
+
+  it('parses island progress defensively', () => {
+    const s = parseSave(JSON.stringify({ version: 2, islands: { mail: { shields: [0, 0, 1, -1, 'x'], letters: [2], decisions: ['mail-1'], quizBest: 4, done: true }, bad: 7 } }))
+    expect(s.islands.mail).toEqual({ shields: [0, 1], letters: [2], decisions: ['mail-1'], quizBest: 4, done: true })
+    expect(s.islands.bad).toEqual({ shields: [], letters: [], decisions: [], quizBest: -1, done: false })
   })
 
   it('keeps a bounded, ordered leaderboard', () => {
@@ -24,20 +33,24 @@ describe('save', () => {
     for (let i = 0; i < LEADERBOARD_SIZE + 3; i += 1) board = insertScore(board, { name: `p${i}`, score: i * 10, seconds: 60, at: i }).board
     expect(board).toHaveLength(LEADERBOARD_SIZE)
     expect(board[0].score).toBe((LEADERBOARD_SIZE + 2) * 10)
-    const tie = insertScore(board, { name: 'fast', score: board[0].score, seconds: 30, at: 999 })
-    expect(tie.rank).toBe(0)
     expect(insertScore(board, { name: 'low', score: 0, seconds: 1, at: 1 }).rank).toBe(-1)
   })
 
-  it('persists through storage and survives storage errors', () => {
+  it('persists, resets progress but keeps settings, and survives storage errors', () => {
     const mem = new Map<string, string>()
     const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) }
-    new SaveStore(storage).update({ musicVolume: 0.3, locale: 'zh-CN' })
+    const store = new SaveStore(storage)
+    store.update({ musicVolume: 0.3, theme: 'neon', xp: 500, playerName: 'صقر' })
     expect(JSON.parse(mem.get(SAVE_KEY)!).musicVolume).toBe(0.3)
-    expect(new SaveStore(storage).data.locale).toBe('zh-CN')
+    expect(new SaveStore(storage).data.theme).toBe('neon')
+    store.resetProgress()
+    expect(store.data.xp).toBe(0)
+    expect(store.data.playerName).toBe('')
+    expect(store.data.theme).toBe('neon')
+    expect(store.data.musicVolume).toBe(0.3)
     const broken = { getItem: () => { throw new Error('denied') }, setItem: () => { throw new Error('quota') } }
-    const store = new SaveStore(broken)
-    expect(() => store.update({ muted: true })).not.toThrow()
-    expect(store.data.muted).toBe(true)
+    const b = new SaveStore(broken)
+    expect(() => b.update({ muted: true })).not.toThrow()
+    expect(b.data.muted).toBe(true)
   })
 })

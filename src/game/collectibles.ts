@@ -1,78 +1,88 @@
 import * as THREE from 'three'
+import type { Materials } from './themes'
+import type { Spot } from './world'
 
-type Core = { mesh: THREE.Group; home: THREE.Vector3; taken: boolean; phase: number }
+type Item = { mesh: THREE.Group; spot: Spot; taken: boolean; phase: number }
+export type ItemKind = 'shield' | 'letter'
 
 /**
- * Energy cores: the run's objective. Pickup is a distance check against the player each fixed
- * step (cheaper and simpler than sensor colliders for a few dozen static items).
+ * Collectibles of one kind (shields or golden letters). Pickup is a distance check against the
+ * player each fixed step. Taken state is restored from the save on start.
  */
 export class Collectibles {
   readonly group = new THREE.Group()
-  private cores: Core[] = []
+  private items: Item[] = []
   private time = 0
 
-  constructor(spots: THREE.Vector3[]) {
-    const gem = new THREE.OctahedronGeometry(0.34, 0)
-    const gemMat = new THREE.MeshStandardMaterial({ color: '#ffd35c', emissive: '#ffb020', emissiveIntensity: 3, flatShading: true, roughness: 0.25 })
-    const ringGeo = new THREE.TorusGeometry(0.55, 0.035, 6, 32)
-    const ringMat = new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.8 })
+  constructor(readonly kind: ItemKind, spots: Spot[], mats: Materials) {
     const halo = haloTexture()
+    const geo = kind === 'shield' ? shieldGeometry() : new THREE.BoxGeometry(0.8, 0.52, 0.08)
     for (const spot of spots) {
       const mesh = new THREE.Group()
-      const g = new THREE.Mesh(gem, gemMat)
-      g.castShadow = true
-      const ring = new THREE.Mesh(ringGeo, ringMat)
-      ring.rotation.x = Math.PI / 2
-      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color: '#ffc94a', transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }))
-      glow.scale.setScalar(2.2)
-      mesh.add(glow, g, ring)
-      mesh.position.copy(spot)
+      const body = new THREE.Mesh(geo, mats.mat('gold'))
+      body.castShadow = true
+      if (kind === 'letter') {
+        const flap = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.3, 4, 1), mats.mat('red'))
+        flap.rotation.set(Math.PI / 2, Math.PI / 4, 0)
+        flap.scale.set(1, 1, 0.12)
+        flap.position.set(0, 0.06, 0.05)
+        body.add(flap)
+      }
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color: kind === 'shield' ? '#ffd35c' : '#ff9f5c', transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }))
+      glow.scale.setScalar(kind === 'shield' ? 2 : 2.6)
+      mesh.add(glow, body)
+      mesh.position.copy(spot.pos)
       this.group.add(mesh)
-      this.cores.push({ mesh, home: spot.clone(), taken: false, phase: spot.x * 0.7 + spot.z * 0.3 })
+      this.items.push({ mesh, spot, taken: false, phase: spot.pos.x * 0.7 + spot.pos.z * 0.3 })
     }
   }
 
-  get total(): number {
-    return this.cores.length
+  /** Mark items as taken from saved progress: `taken(island)` returns collected indices. */
+  restore(taken: (island: number) => number[]): void {
+    for (const it of this.items) {
+      it.taken = taken(it.spot.island).includes(it.spot.index)
+      it.mesh.visible = !it.taken
+    }
   }
 
-  /** Positions of cores still in play (for the HUD compass / hints). */
-  remaining(): THREE.Vector3[] {
-    return this.cores.filter(c => !c.taken).map(c => c.home)
+  remaining(island?: number): THREE.Vector3[] {
+    return this.items.filter(i => !i.taken && (island === undefined || i.spot.island === island)).map(i => i.spot.pos)
   }
 
-  /** Returns the positions of cores picked up this step. */
-  collect(player: THREE.Vector3, radius: number): THREE.Vector3[] {
-    const got: THREE.Vector3[] = []
-    for (const c of this.cores) {
-      if (c.taken) continue
-      if (c.home.distanceToSquared(player) < radius * radius) {
-        c.taken = true
-        c.mesh.visible = false
-        got.push(c.home.clone())
+  /** Items picked up this step. `allowed(island)` gates locked islands. */
+  collect(player: THREE.Vector3, radius: number, allowed: (island: number) => boolean): Spot[] {
+    const got: Spot[] = []
+    for (const it of this.items) {
+      if (it.taken || !allowed(it.spot.island)) continue
+      if (it.spot.pos.distanceToSquared(player) < radius * radius) {
+        it.taken = true
+        it.mesh.visible = false
+        got.push(it.spot)
       }
     }
     return got
   }
 
-  reset(): void {
-    for (const c of this.cores) {
-      c.taken = false
-      c.mesh.visible = true
+  animate(frameSeconds: number, reducedMotion: boolean): void {
+    this.time += reducedMotion ? 0 : frameSeconds
+    for (const it of this.items) {
+      if (it.taken) continue
+      it.mesh.position.y = it.spot.pos.y + Math.sin(this.time * 2.2 + it.phase) * 0.15
+      it.mesh.children[1].rotation.y = this.time * 1.6 + it.phase
     }
   }
+}
 
-  animate(frameSeconds: number): void {
-    this.time += frameSeconds
-    for (const c of this.cores) {
-      if (c.taken) continue
-      c.mesh.position.y = c.home.y + Math.sin(this.time * 2.2 + c.phase) * 0.14
-      c.mesh.children[1].rotation.y = this.time * 1.8 + c.phase
-      c.mesh.children[2].rotation.z = this.time * 0.9
-      const pulse = 1 + Math.sin(this.time * 4 + c.phase) * 0.08
-      c.mesh.children[2].scale.setScalar(pulse)
-    }
-  }
+function shieldGeometry(): THREE.BufferGeometry {
+  const s = new THREE.Shape()
+  s.moveTo(0, 0.42)
+  s.quadraticCurveTo(0.2, 0.36, 0.36, 0.38)
+  s.quadraticCurveTo(0.36, -0.1, 0, -0.42)
+  s.quadraticCurveTo(-0.36, -0.1, -0.36, 0.38)
+  s.quadraticCurveTo(-0.2, 0.36, 0, 0.42)
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 1 })
+  g.center()
+  return g
 }
 
 /** Soft radial gradient drawn once to a canvas; shared by every glow sprite. */

@@ -1,37 +1,48 @@
 import './styles/main.css'
 import { Audio } from './engine/audio'
-import { I18n, resolveLocale } from './engine/i18n'
+import { I18n } from './engine/i18n'
 import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
-import { SAVE_KEY, SaveStore, type SaveData } from './engine/save'
+import { SaveStore, type SaveData } from './engine/save'
 import type { Game } from './game/game'
+import { Progress } from './game/progress'
 import { TouchControls } from './ui/touch'
 import { Ui } from './ui/ui'
 
 async function boot(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game')!
-  const firstRun = safeGet(SAVE_KEY) === null
   const save = new SaveStore()
-
-  const i18n = new I18n(resolveLocale(save.data.locale, navigator.languages))
+  const firstRun = !save.data.started && save.data.xp === 0
+  const i18n = new I18n()
   const input = new Input(canvas)
   const audio = new Audio()
+  const progress = new Progress(save)
   let game: Game | undefined
   let lockLostAt = 0
+  let playAcc = 0
 
   const applySettings = (d: SaveData) => {
     input.sensitivity = d.sensitivity
     input.invertY = d.invertY
     audio.setVolumes(d.musicVolume, d.sfxVolume, d.muted)
-    if (game) game.reducedMotion = d.reducedMotion
+    document.documentElement.style.setProperty('--fs', String(d.fontScale))
+    document.body.dataset.theme = d.theme
+    document.body.classList.toggle('reduce-motion', d.reducedMotion)
+    if (game) {
+      game.reducedMotion = d.reducedMotion
+      game.setTheme(d.theme)
+      game.setHero(d.hero)
+    }
   }
 
-  const startRun = (tutorial: boolean) => {
+  const startRun = () => {
     if (!game) return
     audio.unlock()
     audio.startMusic()
-    game.start(tutorial)
+    applySettings(save.data)
+    game.start(!save.data.tutorialDone)
     ui.show('hud')
+    ui.welcome()
     loop.resetAccumulator()
     input.lockPointer()
   }
@@ -49,12 +60,12 @@ async function boot(): Promise<void> {
     input.lockPointer()
   }
 
-  const ui = new Ui(i18n, save, audio, input, {
-    play: () => startRun(!save.data.tutorialDone),
-    restart: () => startRun(false),
+  const ui = new Ui(i18n, save, progress, audio, input, {
+    play: startRun,
     resume,
     quit: () => {
       game?.toTitle()
+      ui.showBossHud(false)
       ui.show('title')
       input.unlockPointer()
     },
@@ -62,15 +73,36 @@ async function boot(): Promise<void> {
       const qualityChanged = patch.quality !== undefined && patch.quality !== save.data.quality
       save.update(patch)
       applySettings(save.data)
-      if (patch.locale) i18n.set(patch.locale)
       if (qualityChanged) game?.setQuality(save.data.quality)
+    },
+    closeDialog: () => {
+      game?.resume()
+      loop.resetAccumulator()
+      input.lockPointer()
+    },
+    startBoss: () => {
+      game?.resume()
+      game?.startBoss()
+      loop.resetAccumulator()
+      input.lockPointer()
+    },
+    bossWon: () => {
+      game?.endBoss()
+      progress.bossDefeated()
+    },
+    resetProgress: () => {
+      save.resetProgress()
+      game?.restore()
+      ui.show('title')
     },
   })
   ui.show('boot')
   applySettings(save.data)
 
-  // Boot: the UI above is already on screen; three.js, Rapier (WASM) and the game load as a
-  // separate chunk behind the progress bar. Preload models/textures here too (engine/assets.ts).
+  progress.on(e => {
+    if (e.type === 'unlock' || e.type === 'island' || e.type === 'boss-unlock') game?.restore()
+  })
+
   let loaded = 0
   const track = <T>(p: Promise<T>): Promise<T> => p.then(v => (ui.setBootProgress(0.1 + (++loaded / 4) * 0.9), v))
   ui.setBootProgress(0.1)
@@ -87,17 +119,24 @@ async function boot(): Promise<void> {
   }
 
   const renderer = new Renderer(canvas, save.data.quality)
-  game = new Game(renderer, input, audio, {
+  game = new Game(renderer, input, audio, progress, {
     popup: (text, at, kind) => ui.popup(text, at, kind),
-    hurt: () => ui.hurt(),
-    hint: hint => ui.hint(hint),
-    tutorialDone: () => save.update({ tutorialDone: true }),
-    end: run => {
+    prompt: s => ui.setPrompt(s),
+    open: s => {
       input.unlockPointer()
-      window.setTimeout(() => ui.showResults(run), run.phase === 'won' ? 1400 : 900)
+      ui.openStation(s)
+    },
+    hint: h => ui.hint(h),
+    tutorialDone: () => save.update({ tutorialDone: true }),
+    location: i => ui.location(i),
+    bossLetter: (fake, left, total, text) => ui.bossLetter(fake, left, total, text),
+    bossPhaseDone: () => {
+      game!.mode = 'dialog'
+      input.unlockPointer()
+      ui.bossPhaseDone()
     },
   })
-  game.reducedMotion = save.data.reducedMotion
+  applySettings(save.data)
   if (import.meta.env.DEV) {
     const [{ registerGameTuning }, { tuning }] = await Promise.all([
       import('../scripts/manus-tuning/adapter.js'), import('./game/tuning'),
@@ -117,13 +156,19 @@ async function boot(): Promise<void> {
       ui.frame(frameSeconds)
       loop.paused = g.mode === 'paused'
       g.render(alpha, frameSeconds)
-      if (g.mode === 'playing' || g.mode === 'ended') ui.updateHud(g.run, g.compass())
+      if (g.mode === 'playing') {
+        ui.updateHud(g.compass(), g.world.islandAt(g.playerPosition), frameSeconds)
+        playAcc += frameSeconds
+        if (playAcc >= 10) {
+          save.update({ playSeconds: save.data.playSeconds + Math.round(playAcc) })
+          playAcc = 0
+        }
+      }
     },
   })
   loop.start()
 
   document.addEventListener('pointerlockchange', () => {
-    // Browsers release pointer lock on Escape without delivering the key: treat that as pause.
     if (!document.pointerLockElement && g.mode === 'playing' && input.method === 'keyboard') {
       lockLostAt = performance.now()
       pause()
@@ -133,6 +178,10 @@ async function boot(): Promise<void> {
     if (document.hidden) pause()
   })
   window.addEventListener('game:pause', pause)
+  window.addEventListener('game:map', () => {
+    pause()
+    if (g.mode === 'paused') ui.push('map')
+  })
   canvas.addEventListener('click', () => {
     if (g.mode === 'playing') input.lockPointer()
   })
@@ -140,19 +189,13 @@ async function boot(): Promise<void> {
 
   window.setTimeout(() => ui.show('title'), 250)
   // Debug/test hook (read-only use): smoke tests inspect run state through it.
-  ;(window as unknown as { __game: unknown }).__game = { game: g, ui, input, save }
-}
-
-function safeGet(key: string): string | null {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
+  ;(window as unknown as { __game: unknown }).__game = { game: g, ui, input, save, progress }
 }
 
 boot().catch(err => {
   console.error(err)
-  const el = document.getElementById('ui')
-  if (el) el.innerHTML = `<div class="fatal">Failed to start: ${String((err as Error)?.message ?? err).replace(/[<>&]/g, '')}</div>`
+  const label = document.querySelector('.boot-label')
+  const retry = document.querySelector('.boot-retry')
+  if (label) label.textContent = 'حصلت مشكلة واحنا بنحمّل اللعبة. اتأكد إن الجهاز بيدعم WebGL وجرّب تاني.'
+  retry?.classList.remove('is-hidden')
 })

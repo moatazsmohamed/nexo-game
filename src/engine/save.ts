@@ -2,15 +2,25 @@
  * Versioned local save. Everything the player keeps between sessions lives in one JSON record so
  * it is easy to migrate. Corrupt or foreign data falls back to defaults instead of crashing.
  */
-export type Locale = 'en' | 'zh-CN'
+export type Locale = 'ar'
 export type Quality = 'low' | 'medium' | 'high'
+export type Hero = 'boy' | 'girl'
+export type ThemeId = 'story' | 'neon' | 'paper'
 
 export type ScoreEntry = { name: string; score: number; seconds: number; at: number }
 
+export type IslandProgress = {
+  shields: number[]
+  letters: number[]
+  decisions: string[]
+  /** Best quiz result: correct answers out of the quiz length (-1 = not taken). */
+  quizBest: number
+  done: boolean
+}
+
 export type SaveData = {
-  version: 1
-  /** '' = never chosen; the game follows the browser language until the player picks one. */
-  locale: Locale | ''
+  version: 2
+  locale: Locale
   musicVolume: number
   sfxVolume: number
   muted: boolean
@@ -19,18 +29,37 @@ export type SaveData = {
   quality: Quality
   reducedMotion: boolean
   tutorialDone: boolean
+  /** UI text scale (1 = default). */
+  fontScale: number
+  hints: boolean
+  narration: boolean
   playerName: string
+  hero: Hero
+  theme: ThemeId
+  started: boolean
+  xp: number
+  badges: string[]
+  islands: Record<string, IslandProgress>
+  bossDone: boolean
+  /** Total seconds played, for the teacher report. */
+  playSeconds: number
+  correct: number
+  answered: number
   leaderboard: ScoreEntry[]
 }
 
-export const SAVE_KEY = 'game3d.save'
+export const SAVE_KEY = 'nexo.save'
 export const LEADERBOARD_SIZE = 10
+
+export function emptyIsland(): IslandProgress {
+  return { shields: [], letters: [], decisions: [], quizBest: -1, done: false }
+}
 
 export function defaultSave(): SaveData {
   return {
-    version: 1,
-    locale: '',
-    musicVolume: 0.7,
+    version: 2,
+    locale: 'ar',
+    musicVolume: 0.5,
     sfxVolume: 0.8,
     muted: false,
     sensitivity: 1,
@@ -38,12 +67,40 @@ export function defaultSave(): SaveData {
     quality: 'high',
     reducedMotion: false,
     tutorialDone: false,
-    playerName: 'PLAYER',
+    fontScale: 1,
+    hints: true,
+    narration: false,
+    playerName: '',
+    hero: 'boy',
+    theme: 'story',
+    started: false,
+    xp: 0,
+    badges: [],
+    islands: {},
+    bossDone: false,
+    playSeconds: 0,
+    correct: 0,
+    answered: 0,
     leaderboard: [],
   }
 }
 
 const clamp01 = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback)
+const nat = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0)
+const ints = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < 64))] : [])
+const strs = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((s): s is string => typeof s === 'string' && s.length < 40))] : [])
+
+function parseIsland(v: unknown): IslandProgress {
+  if (!v || typeof v !== 'object') return emptyIsland()
+  const o = v as Record<string, unknown>
+  return {
+    shields: ints(o.shields),
+    letters: ints(o.letters),
+    decisions: strs(o.decisions),
+    quizBest: typeof o.quizBest === 'number' && Number.isInteger(o.quizBest) && o.quizBest >= -1 && o.quizBest <= 20 ? o.quizBest : -1,
+    done: o.done === true,
+  }
+}
 
 /** Parse untrusted stored JSON into a valid SaveData (pure; unit tested). */
 export function parseSave(raw: string | null): SaveData {
@@ -57,11 +114,15 @@ export function parseSave(raw: string | null): SaveData {
   } catch {
     return base
   }
-  if (data.version !== 1) return base
+  if (data.version !== 2) return base
   const board = Array.isArray(data.leaderboard) ? data.leaderboard : []
+  const islands: Record<string, IslandProgress> = {}
+  if (data.islands && typeof data.islands === 'object' && !Array.isArray(data.islands)) {
+    for (const [k, v] of Object.entries(data.islands as Record<string, unknown>)) if (k.length < 20) islands[k] = parseIsland(v)
+  }
   return {
-    version: 1,
-    locale: data.locale === 'en' || data.locale === 'zh-CN' ? data.locale : '',
+    version: 2,
+    locale: 'ar',
     musicVolume: clamp01(data.musicVolume, base.musicVolume),
     sfxVolume: clamp01(data.sfxVolume, base.sfxVolume),
     muted: data.muted === true,
@@ -70,7 +131,20 @@ export function parseSave(raw: string | null): SaveData {
     quality: data.quality === 'low' || data.quality === 'medium' || data.quality === 'high' ? data.quality : base.quality,
     reducedMotion: data.reducedMotion === true,
     tutorialDone: data.tutorialDone === true,
-    playerName: typeof data.playerName === 'string' && data.playerName.trim() ? data.playerName.trim().slice(0, 16) : base.playerName,
+    fontScale: typeof data.fontScale === 'number' && data.fontScale >= 0.9 && data.fontScale <= 1.5 ? data.fontScale : 1,
+    hints: data.hints !== false,
+    narration: data.narration === true,
+    playerName: typeof data.playerName === 'string' ? data.playerName.trim().slice(0, 16) : '',
+    hero: data.hero === 'girl' ? 'girl' : 'boy',
+    theme: data.theme === 'neon' || data.theme === 'paper' ? data.theme : 'story',
+    started: data.started === true,
+    xp: nat(data.xp),
+    badges: strs(data.badges),
+    islands,
+    bossDone: data.bossDone === true,
+    playSeconds: nat(data.playSeconds),
+    correct: nat(data.correct),
+    answered: nat(data.answered),
     leaderboard: board
       .filter((e): e is ScoreEntry => !!e && typeof e === 'object' && typeof (e as ScoreEntry).name === 'string' && Number.isFinite((e as ScoreEntry).score))
       .map(e => ({ name: e.name.slice(0, 16), score: Math.max(0, Math.floor(e.score)), seconds: Number.isFinite(e.seconds) ? e.seconds : 0, at: Number.isFinite(e.at) ? e.at : 0 }))
@@ -104,5 +178,16 @@ export class SaveStore {
     } catch {
       // Private browsing or quota: the game keeps working with in-memory settings.
     }
+  }
+
+  island(id: string): IslandProgress {
+    return this.data.islands[id] ?? emptyIsland()
+  }
+
+  /** Reset progress but keep settings. */
+  resetProgress(): void {
+    const d = defaultSave()
+    const s = this.data
+    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, quality: s.quality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, theme: s.theme, leaderboard: s.leaderboard })
   }
 }
