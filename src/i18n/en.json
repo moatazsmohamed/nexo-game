@@ -97,7 +97,7 @@
   "map.decisions": "moments",
   "map.quiz": "quiz",
   "map.boss": "NEXO tower — Haku",
-  "map.bossLocked": "Unlocks after the five islands",
+  "map.bossLocked": "Unlocks after you finish every island",
   "map.bossOpen": "Ready! Head to the gate in the hub",
   "map.bossDone": "Defeated! The NEXO islands are safe",
   "boss.title": "Haku",

@@ -10,7 +10,8 @@ const ARABIC = /[\u0600-\u06FF]/
 describe('content parity between Arabic and English', () => {
   it('has the same islands, in the same order, with the same ids', () => {
     expect(EN.ISLANDS.map(i => i.id)).toEqual(AR.ISLANDS.map(i => i.id))
-    expect(EN.ISLANDS).toHaveLength(5)
+    expect(EN.ISLANDS.length).toBe(AR.ISLANDS.length)
+    expect(EN.ISLANDS.length).toBeGreaterThanOrEqual(5)
   })
 
   it('keeps the same decision ids, option counts and correct answers', () => {
