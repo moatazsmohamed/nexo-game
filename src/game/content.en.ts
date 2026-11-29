@@ -343,6 +343,72 @@ export const ISLANDS: IslandSpec[] = [
       ]),
     ],
   },
+  {
+    id: 'strangers',
+    name: 'New Friends Garden',
+    topic: 'Strangers online, and telling a grown-up',
+    emoji: '🌱',
+    color: '#7fd4a8',
+    accent: '#ffe066',
+    ground: '#b8e6a0',
+    blurb: 'A stranger is trying to become your friend too fast. Learn the warning signs, and how to tell a grown-up you trust.',
+    x: 34, z: -47, top: 3, r: 11,
+    summary: 'Strangers online: someone earns your trust with kind words, then asks for your details or a photo, and tells you to keep it secret. The clearest sign is that they want you away from your family. The right move is to tell a grown-up you trust, and it is never your fault.',
+    decisions: [
+      d('strangers-1', 'A new friend asks about your school', 'Someone in the game chat writes: "You seem so cool! Which school do you go to?"', 'What do you do?', [
+        right('I do not tell them, and I stop talking to them', 'Right! Your school, your age and where you are do not go to someone you met online.'),
+        wrong('I tell them so we can be friends', 'Friendship online does not need your details. Someone who asks about your location that fast wants something else.'),
+        wrong('I ask them first, then decide', 'What they say proves nothing. Kind words are not proof that someone is safe.'),
+      ], 'Your private details are not the price of friendship.'),
+      d('strangers-2', 'They ask for a photo', 'The same person now messages you every day, then writes: "Send me your photo, I am being real with you."', 'What do you do?', [
+        right('I send nothing and tell a grown-up at home', 'Right! Any photo of you stays online forever, and someone can use it to upset you.'),
+        wrong('I send an ordinary photo, it is fine', 'An ordinary photo shows where you are and what you wear, and you cannot take it back once it spreads.'),
+        wrong('I send a photo of my friend instead', 'That harms your friend without asking, and the problem is still there.'),
+      ], 'No photo is worth your safety.'),
+      d('strangers-3', 'Let us meet, and tell nobody', 'They write: "Meet me after school, and do not tell your parents so they do not worry."', 'What do you do?', [
+        right('I stop the chat and tell a grown-up right away', 'Right! Someone who asks you to hide from your family is the danger.'),
+        wrong('I go and see who they are', 'You never meet someone you know only from the internet, however kind they sound.'),
+        wrong('I agree but do not go', 'Agreeing keeps them talking and pushing. You can end the chat now.'),
+      ], 'Anyone who says hide it from your family is a warning sign.'),
+      d('strangers-4', 'I am the only one who gets you', 'They write: "Your family does not understand you, only I do. Do not talk to them about us."', 'What do you do?', [
+        right('I tell a grown-up at home and drop this chat', 'Right! Someone who pulls you away from the people who love you is not a friend, however warm they sound.'),
+        wrong('I believe them and keep away from my family', 'That is exactly their goal: to leave you alone with them.'),
+        wrong('I keep listening and say nothing', 'Staying quiet lets it grow in your head. Tell a grown-up.'),
+      ], 'Someone who isolates you is not a friend.'),
+    ],
+    bonus: q('An online friend says: "Let us move this chat to another app outside the game, it is faster." What do you do?', [
+      right('I do not move, and I tell a grown-up', 'Right! Moving the chat elsewhere means they want to be out of sight of any grown-up.'),
+      wrong('I move, it is easier, and I will not send photos', 'Another app has no one watching and no grown-up who can see what happens.'),
+      wrong('I move but tell nobody', 'That is exactly what they want: nobody knows.'),
+    ]),
+    quiz: [
+      q('Which of these must you never share with someone you met online?', [
+        right('Your school and your address', 'Right! Those tell someone where you are, and where you are is private.'),
+        wrong('Your nickname in the game', 'A nickname is fine; it does not say where you are.'),
+        wrong('Your favourite colour', 'That is a safe and friendly thing to share.'),
+      ]),
+      q('Someone writes: "Do not tell anyone, this is our secret." What does that mean?', [
+        right('It is a warning sign, and I tell a grown-up', 'Exactly! A secret with a stranger is the clearest warning sign.'),
+        wrong('It means they trust me', 'Trust does not start with a secret.'),
+        wrong('It means we are friends now', 'Real friendship never needs you to hide things from your family.'),
+      ]),
+      q('Someone online keeps asking for your photo. Best answer?', [
+        right('I send nothing and tell a grown-up', 'Right! You can also block and report them.'),
+        wrong('I send a blurry photo', 'Any photo opens the door to bigger requests.'),
+        wrong('I send one and delete it after', 'Once it is sent it is out of your hands; deleting does not bring it back.'),
+      ]),
+      q('Who is the grown-up to go to when someone online upsets you?', [
+        right('Any grown-up you trust who listens to you', 'Right! A parent, a teacher, an aunt: someone grown-up you trust.'),
+        wrong('Anyone who talks to me online', 'The person online is the problem, not the answer.'),
+        wrong('A friend my own age', 'A friend can help, but a grown-up has to act on it.'),
+      ]),
+      q('You are scared to tell a grown-up in case they get upset?', [
+        right('I tell them anyway, my safety comes first', 'Right! Someone who loves you is glad you told them.'),
+        wrong('I stay quiet until it passes', 'Staying quiet lets the problem grow.'),
+        wrong('I wait until I am older and handle it alone', 'You do not have to wait. A grown-up is with you now.'),
+      ]),
+    ],
+  },
 ]
 
 export const BOSS: Boss = {
@@ -405,6 +471,7 @@ export const BADGES: Badge[] = [
   { id: 'privacy-champ', name: 'Oasis Keeper', desc: 'Finished Secret Oasis', emoji: '🌸' },
   { id: 'friends-champ', name: 'Kind Heart', desc: 'Finished Kindness Square', emoji: '🤝' },
   { id: 'lab-champ', name: 'Workshop Teacher', desc: 'Finished Update Workshop', emoji: '🧪' },
+  { id: 'strangers-champ', name: 'Garden Guardian', desc: 'Finished New Friends Garden', emoji: '🌱' },
   { id: 'challenge-ace', name: 'Trap Hunter', desc: "Scored 10 of 12 in Haku's challenge", emoji: '🕵️' },
   { id: 'boss', name: 'NEXO Hero', desc: 'Defeated Haku', emoji: '🏆' },
 ]
