@@ -12,6 +12,13 @@ describe('audio plan', () => {
       expect(plan.bar, `${id} bar length`).toBeGreaterThan(1)
       expect(plan.pad, `${id} pad level`).toBeGreaterThan(0)
       expect(plan.pad, `${id} pad level`).toBeLessThan(0.2)
+      // A real tune: one entry per eighth of the bar, picked from the chord tones.
+      expect(plan.melody.length, `${id} melody length`).toBe(8)
+      for (const note of plan.melody) expect(note, `${id} melody note`).toBeGreaterThanOrEqual(-1)
+      for (const note of plan.melody) expect(note, `${id} melody note`).toBeLessThan(5)
+      expect(plan.melody.filter(n => n >= 0).length, `${id} notes`).toBeGreaterThanOrEqual(4)
+      expect(plan.lead.vol, `${id} lead level`).toBeGreaterThan(0)
+      expect(plan.bass, `${id} bass level`).toBeGreaterThan(0)
     }
     // The three worlds must not sound the same.
     const signatures = THEME_ORDER.map(id => JSON.stringify([MUSIC_PLANS[id].chords, MUSIC_PLANS[id].bar, MUSIC_PLANS[id].wave]))

@@ -29,7 +29,7 @@ export type Sfx =
   /** Star earned on the island-done card. */
   | 'star'
 
-/** Per-world music: chords, tempo, pad timbre, an optional arpeggio and an ambience bed. */
+/** Per-world music: chords, tempo, pad timbre, a lead melody, a bass and a groove. */
 export type MusicPlan = {
   /** Chord voicings in Hz, one per bar. */
   chords: number[][]
@@ -41,17 +41,65 @@ export type MusicPlan = {
   pad: number
   /** A melodic layer over the pad. */
   arp: 'none' | 'pluck' | 'blips'
+  /**
+   * The tune: one entry per eighth note of the bar, as an index into the bar's chord tones
+   * (0, 1, 2 = the voicing, 3 and 4 = the root and third an octave up). -1 is a rest.
+   * Staying on chord tones keeps every bar consonant whatever the progression does.
+   */
+  melody: number[]
+  /** Lead voice shape and level. */
+  lead: { wave: OscillatorType; vol: number }
+  /** Bass level for the bar's root (0 = no bass). */
+  bass: number
+  /** Groove: a soft storybook lilt, a steady neon pulse, or none. */
+  drums: 'none' | 'soft' | 'pulse'
   /** Background bed. */
   ambience: 'wind' | 'hum' | 'paper'
 }
 
+/** Chord tones a melody index can pick: the voicing, then root and third an octave up. */
+const CHORD_TONES = 5
+
 export const MUSIC_PLANS: Record<ThemeId, MusicPlan> = {
-  // Warm, slow, storybook: gentle sine pad in A minor pentatonic, soft wind and distant birds.
-  story: { chords: [[220, 277.2, 329.6], [196, 246.9, 293.7], [174.6, 220, 261.6], [196, 261.6, 329.6]], bar: 3.6, wave: 'sine', pad: 0.05, arp: 'pluck', ambience: 'wind' },
-  // Neon city: faster, brighter, a little mysterious. Saw pad, blips, low electrical hum.
-  neon: { chords: [[261.6, 311.1, 392], [233.1, 293.7, 349.2], [207.7, 261.6, 311.1], [246.9, 311.1, 415.3]], bar: 2.8, wave: 'sawtooth', pad: 0.028, arp: 'blips', ambience: 'hum' },
-  // Egyptian paper craft: warm and plucky, triangle pad with a soft paper rustle.
-  paper: { chords: [[293.7, 349.2, 440], [261.6, 329.6, 392], [233.1, 293.7, 349.2], [261.6, 311.1, 392]], bar: 3.2, wave: 'triangle', pad: 0.045, arp: 'pluck', ambience: 'paper' },
+  // Warm, slow, storybook: gentle sine pad in A major, a hummable lullaby line, soft wind.
+  story: {
+    chords: [[220, 277.2, 329.6], [196, 246.9, 293.7], [174.6, 220, 261.6], [196, 261.6, 329.6]],
+    bar: 3.6,
+    wave: 'sine',
+    pad: 0.075,
+    arp: 'pluck',
+    melody: [3, -1, 4, 3, 2, -1, 1, 2],
+    lead: { wave: 'triangle', vol: 0.13 },
+    bass: 0.05,
+    drums: 'soft',
+    ambience: 'wind',
+  },
+  // Neon city: faster, brighter, a little mysterious. Saw pad, driving pulse, blips.
+  neon: {
+    chords: [[261.6, 311.1, 392], [233.1, 293.7, 349.2], [207.7, 261.6, 311.1], [246.9, 311.1, 415.3]],
+    bar: 2.8,
+    wave: 'sawtooth',
+    pad: 0.05,
+    arp: 'blips',
+    melody: [4, 3, 4, 2, 3, 4, -1, 2],
+    lead: { wave: 'square', vol: 0.07 },
+    bass: 0.06,
+    drums: 'pulse',
+    ambience: 'hum',
+  },
+  // Egyptian paper craft: warm and plucky, a rising line over a triangle pad and paper rustle.
+  paper: {
+    chords: [[293.7, 349.2, 440], [261.6, 329.6, 392], [233.1, 293.7, 349.2], [261.6, 311.1, 392]],
+    bar: 3.2,
+    wave: 'triangle',
+    pad: 0.06,
+    arp: 'pluck',
+    melody: [0, 2, 3, 2, 4, -1, 2, 0],
+    lead: { wave: 'sawtooth', vol: 0.125 },
+    bass: 0.042,
+    drums: 'soft',
+    ambience: 'paper',
+  },
 }
 
 export function musicPlan(theme: ThemeId): MusicPlan {
@@ -67,6 +115,7 @@ export const SFX_NAMES: Sfx[] = [
 export class Audio {
   readonly ctx: AudioContext
   private master: GainNode
+  private limiter: DynamicsCompressorNode
   private music: GainNode
   private sfx: GainNode
   private musicTimer = 0
@@ -83,9 +132,17 @@ export class Audio {
     this.master = this.ctx.createGain()
     this.music = this.ctx.createGain()
     this.sfx = this.ctx.createGain()
+    // A gentle limiter: the score is mixed loud, and this keeps peaks from clipping.
+    this.limiter = this.ctx.createDynamicsCompressor()
+    this.limiter.threshold.value = -12
+    this.limiter.knee.value = 12
+    this.limiter.ratio.value = 5
+    this.limiter.attack.value = 0.005
+    this.limiter.release.value = 0.18
     this.music.connect(this.master)
     this.sfx.connect(this.master)
-    this.master.connect(this.ctx.destination)
+    this.master.connect(this.limiter)
+    this.limiter.connect(this.ctx.destination)
   }
 
   unlock(): void {
@@ -95,7 +152,7 @@ export class Audio {
   /** Volumes in 0..1. */
   setVolumes(music: number, sfx: number, muted = false): void {
     const t = this.ctx.currentTime
-    this.music.gain.setTargetAtTime(muted ? 0 : music * 0.55, t, 0.05)
+    this.music.gain.setTargetAtTime(muted ? 0 : music * 0.9, t, 0.05)
     this.sfx.gain.setTargetAtTime(muted ? 0 : sfx * 0.8, t, 0.05)
   }
 
@@ -248,6 +305,9 @@ export class Audio {
       }
     }
     if (plan.arp !== 'none') this.scheduleArp(plan, chord, t)
+    this.scheduleMelody(plan, chord, t)
+    if (plan.bass > 0) this.scheduleBass(plan, chord, t)
+    if (plan.drums !== 'none') this.scheduleDrums(plan, t)
     this.bar += 1
     this.musicTimer = window.setTimeout(() => this.scheduleBar(), plan.bar * 1000)
   }
@@ -272,6 +332,91 @@ export class Audio {
       o.start(at)
       o.stop(at + dur + 0.02)
     }
+  }
+
+  /**
+   * The tune of the bar: one note per eighth, picked from the bar's chord tones so it always
+   * fits the harmony. Soft attack, a little vibrato on the long notes, and it sits above the pad.
+   */
+  private scheduleMelody(plan: MusicPlan, chord: number[], start: number): void {
+    const step = plan.bar / plan.melody.length
+    const tones = [chord[0], chord[1], chord[2], chord[0] * 2, chord[1] * 2]
+    plan.melody.forEach((index, i) => {
+      if (index < 0 || index >= CHORD_TONES) return
+      const at = start + i * step
+      const dur = Math.min(step * 2.1, plan.bar * 0.5)
+      const o = this.ctx.createOscillator()
+      const g = this.ctx.createGain()
+      const filter = this.ctx.createBiquadFilter()
+      filter.type = 'lowpass'
+      filter.frequency.setValueAtTime(plan.lead.wave === 'square' ? 1800 : 2600, at)
+      filter.Q.value = 0.7
+      o.type = plan.lead.wave
+      o.frequency.setValueAtTime(tones[index], at)
+      // A touch of glide into the next note keeps the line singing rather than beeping.
+      g.gain.setValueAtTime(0.0001, at)
+      g.gain.exponentialRampToValueAtTime(plan.lead.vol, at + 0.035)
+      g.gain.exponentialRampToValueAtTime(plan.lead.vol * 0.55, at + dur * 0.6)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+      o.connect(filter).connect(g).connect(this.music)
+      o.start(at)
+      o.stop(at + dur + 0.02)
+    })
+  }
+
+  /** A warm root note under each bar, with a soft swell so the low end is felt, not heard. */
+  private scheduleBass(plan: MusicPlan, chord: number[], start: number): void {
+    const o = this.ctx.createOscillator()
+    const g = this.ctx.createGain()
+    o.type = 'sine'
+    o.frequency.setValueAtTime(chord[0] / 2, start)
+    g.gain.setValueAtTime(0.0001, start)
+    g.gain.linearRampToValueAtTime(plan.bass, start + 0.12)
+    g.gain.linearRampToValueAtTime(plan.bass * 0.8, start + plan.bar * 0.7)
+    g.gain.linearRampToValueAtTime(0.0001, start + plan.bar * 0.98)
+    o.connect(g).connect(this.music)
+    o.start(start)
+    o.stop(start + plan.bar)
+  }
+
+  /** Soft kick and shaker for the storybook worlds, a steady four-to-the-floor pulse for neon. */
+  private scheduleDrums(plan: MusicPlan, start: number): void {
+    const beat = plan.bar / 4
+    const kick = (at: number, vol: number) => {
+      const o = this.ctx.createOscillator()
+      const g = this.ctx.createGain()
+      o.type = 'sine'
+      o.frequency.setValueAtTime(120, at)
+      o.frequency.exponentialRampToValueAtTime(42, at + 0.14)
+      g.gain.setValueAtTime(0.0001, at)
+      g.gain.exponentialRampToValueAtTime(vol, at + 0.008)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.22)
+      o.connect(g).connect(this.music)
+      o.start(at)
+      o.stop(at + 0.24)
+    }
+    const hat = (at: number, vol: number) => {
+      const src = this.ctx.createBufferSource()
+      src.buffer = this.noiseSource()
+      const filter = this.ctx.createBiquadFilter()
+      filter.type = 'highpass'
+      filter.frequency.value = 7000
+      const g = this.ctx.createGain()
+      g.gain.setValueAtTime(0.0001, at)
+      g.gain.exponentialRampToValueAtTime(vol, at + 0.004)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06)
+      src.connect(filter).connect(g).connect(this.music)
+      src.start(at, 0, 0.09)
+    }
+    if (plan.drums === 'pulse') {
+      for (let i = 0; i < 4; i += 1) kick(start + i * beat, 0.16)
+      for (let i = 0; i < 8; i += 1) hat(start + (i * beat) / 2, i % 2 === 0 ? 0.03 : 0.018)
+      return
+    }
+    // storybook: a light lilt, kick on one and three, shaker on the off-beats.
+    kick(start, 0.12)
+    kick(start + beat * 2, 0.09)
+    for (let i = 0; i < 8; i += 1) if (i % 2 === 1) hat(start + (i * beat) / 2, 0.016)
   }
 
   /** Continuous, very quiet background bed: wind, electrical hum or paper rustle. */
