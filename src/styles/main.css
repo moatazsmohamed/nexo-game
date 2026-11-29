@@ -227,7 +227,7 @@ body[data-theme='paper'] .logo-text { color: #f2b134; filter: drop-shadow(4px 5p
 /* Hero select */
 .hero-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .hero-card { align-items: center; padding: 10px; }
-.hero-card img { aspect-ratio: 3 / 4; height: auto; max-height: 34vh; width: auto; margin: 0 auto; object-fit: cover; }
+.hero-card img { aspect-ratio: 1 / 1; height: auto; max-height: 34vh; width: auto; margin: 0 auto; object-fit: cover; border-radius: 14px; }
 .hero-card b { font-size: 1.3rem; }
 .nick { display: flex; flex-direction: column; gap: 8px; font: 800 1.1rem var(--display); }
 .nick-row { display: flex; gap: 10px; }
@@ -463,3 +463,10 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   .screen-guide .menu { display: none; }
   html, body, #ui { overflow: visible; height: auto; position: static; }
 }
+
+/* In-game character portraits (follow the chosen world) */
+.boss-portrait { display: block; width: auto; height: min(34vh, 260px); aspect-ratio: 3 / 4; margin: 4px auto 8px; object-fit: cover; border-radius: 18px; border: 3px solid var(--line); animation: bob 2.4s ease-in-out infinite; }
+.victory-pair { display: flex; justify-content: center; gap: 12px; margin: 6px 0; }
+.victory-pair img { height: min(22vh, 170px); width: auto; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 16px; border: 3px solid var(--line); }
+.victory-pair img[data-portrait='rafeeq'] { aspect-ratio: 3 / 4; }
+.owl-bubble img { object-fit: cover; }

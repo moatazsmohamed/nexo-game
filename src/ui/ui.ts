@@ -173,7 +173,17 @@ export class Ui {
     this.renderThemes()
   }
 
+  /** Portraits follow the world the child picked (story / neon / paper). */
+  private refreshPortraits(): void {
+    const theme = this.save.data.theme
+    for (const img of this.qa<HTMLImageElement>('img[data-portrait]')) {
+      const src = `./ui/portrait-${img.dataset.portrait}-${theme}.webp`
+      if (img.getAttribute('src') !== src) img.setAttribute('src', src)
+    }
+  }
+
   private renderThemes(): void {
+    this.refreshPortraits()
     for (const box of this.qa('.theme-picker')) {
       box.innerHTML = THEME_ORDER.map(id => {
         const th = THEMES[id]
@@ -415,7 +425,7 @@ export class Ui {
       f.shownAt = performance.now()
     } else if (f.kind === 'boss-intro') {
       html = head(this.t('boss.subtitle'), this.t('boss.title'), '😈')
-        + `<div class="boss-face" aria-hidden="true"></div><p class="d-setup boss-quote"></p>`
+        + `<img class="boss-portrait" data-portrait="haku" src="./ui/portrait-haku-story.webp" alt=""><p class="d-setup boss-quote"></p>`
         + `<ol class="boss-phases"><li><b>${this.t('boss.phase1')}</b><span>${this.t('boss.phase1.desc')}</span></li><li><b>${this.t('boss.phase2')}</b><span>${this.t('boss.phase2.desc')}</span></li><li><b>${this.t('boss.phase3')}</b></li></ol>`
         + `<div class="d-actions"><button data-nav class="btn btn-primary" data-action="boss-go"><span>${this.t('boss.go')}</span></button><button data-nav class="btn" data-action="flow-close"><span>${this.t('menu.back')}</span></button></div>`
       texts.push(BOSS.intro)
@@ -426,7 +436,7 @@ export class Ui {
       texts.push(q.q)
     } else if (f.kind === 'victory') {
       html = head(this.t('boss.phase3'), this.t('boss.win'), '🏆')
-        + `<div class="victory-burst" aria-hidden="true">${ICON.star}${ICON.star}${ICON.star}</div><p class="d-setup"></p>`
+        + `<div class="victory-burst" aria-hidden="true">${ICON.star}${ICON.star}${ICON.star}</div><div class="victory-pair"><img data-portrait="${this.save.data.hero}" src="./ui/portrait-${this.save.data.hero}-story.webp" alt=""><img data-portrait="rafeeq" src="./ui/portrait-rafeeq-story.webp" alt=""></div><p class="d-setup"></p>`
         + `<p class="d-note">${f.rank >= 0 ? this.t('victory.board') : ''}</p>`
         + `<div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('victory.keep')}</span></button><button data-nav class="btn" data-action="open-heroes"><span>${this.t('menu.heroes')}</span></button></div>`
       texts.push(BOSS.finale)
@@ -457,6 +467,7 @@ export class Ui {
       if (setup) setup.textContent = texts[0]
       if (question && texts[1]) question.textContent = texts[1]
     } else if (question) question.textContent = texts[0]
+    this.refreshPortraits()
     this.renderOptions(-1)
     this.speak(texts.join('. '))
     requestAnimationFrame(() => {
@@ -956,8 +967,8 @@ export class Ui {
   <div class="modal modal-wide">
     <h2 class="modal-title" data-i18n="hero.title"></h2>
     <div class="hero-cards">
-      <button data-nav class="card-pick hero-card" data-hero="boy" aria-pressed="true"><img src="./ui/hero-boy.webp" alt=""><b data-i18n="hero.boy"></b><i class="pick-check">${ICON.check}</i></button>
-      <button data-nav class="card-pick hero-card" data-hero="girl" aria-pressed="false"><img src="./ui/hero-girl.webp" alt=""><b data-i18n="hero.girl"></b><i class="pick-check">${ICON.check}</i></button>
+      <button data-nav class="card-pick hero-card" data-hero="boy" aria-pressed="true"><img data-portrait="boy" src="./ui/portrait-boy-story.webp" alt=""><b data-i18n="hero.boy"></b><i class="pick-check">${ICON.check}</i></button>
+      <button data-nav class="card-pick hero-card" data-hero="girl" aria-pressed="false"><img data-portrait="girl" src="./ui/portrait-girl-story.webp" alt=""><b data-i18n="hero.girl"></b><i class="pick-check">${ICON.check}</i></button>
     </div>
     <label class="nick"><span data-i18n="hero.nick"></span>
       <div class="nick-row"><input data-nav class="nick-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" data-i18n-placeholder="hero.placeholder"><button data-nav class="btn btn-small" data-action="suggest"><span>🎲 <b data-i18n="hero.suggest"></b></span></button></div>
@@ -985,7 +996,7 @@ export class Ui {
     <div class="hud-stars">${ICON.star}<b data-slot="stars"></b></div>
   </div>
   <div class="hud-prompt"></div>
-  <div class="owl-bubble"><img src="./ui/logo.png" alt=""><div><b data-i18n="owl.name"></b><p class="owl-text"></p></div></div>
+  <div class="owl-bubble"><img data-portrait="rafeeq" src="./ui/portrait-rafeeq-story.webp" alt=""><div><b data-i18n="owl.name"></b><p class="owl-text"></p></div></div>
   <div class="toasts"></div>
   <div class="banner"></div>
   <div class="hint"><span></span></div>
