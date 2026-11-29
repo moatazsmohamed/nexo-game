@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultSave, insertScore, LEADERBOARD_SIZE, parseSave, SAVE_KEY, SaveStore } from '../src/engine/save'
+import { defaultSave, insertScore, LEADERBOARD_SIZE, parseSave, progressScore, SAVE_KEY, SaveStore } from '../src/engine/save'
 
 describe('save', () => {
   it('falls back to defaults for missing, corrupt or foreign data', () => {
@@ -52,5 +52,20 @@ describe('save', () => {
     const b = new SaveStore(broken)
     expect(() => b.update({ muted: true })).not.toThrow()
     expect(b.data.muted).toBe(true)
+  })
+
+  it('ranks saves by how far the player got, so the cloud never overwrites a further one', () => {
+    const fresh = defaultSave()
+    const played = { ...defaultSave(), xp: 120, started: true }
+    const finished = {
+      ...played,
+      xp: 400,
+      islands: { paper: { shields: [1], letters: [2], decisions: ['d1'], quizBest: 3, done: true } },
+    }
+    expect(progressScore(fresh)).toBe(0)
+    expect(progressScore(played)).toBeGreaterThan(progressScore(fresh))
+    expect(progressScore(finished)).toBeGreaterThan(progressScore(played))
+    // A save that only changed a setting is not "further along" than real progress.
+    expect(progressScore({ ...fresh, musicVolume: 0.1, locale: 'en' })).toBe(0)
   })
 })

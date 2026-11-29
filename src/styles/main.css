@@ -505,3 +505,45 @@ html[dir='ltr'] .opts-pair .opt { text-align: center; }
 /* The bonus question after a perfect quiz: breathing room between the head and the answers. */
 .dialog-card[data-kind='bonus'] .d-question { margin: 10px 0 6px; }
 .dialog-card[data-kind='bonus'] .d-note { margin: 4px 0 2px; }
+
+/* ── Accounts: one code, one saved level ──────────────────────────────────
+   Kid-simple on purpose: a nickname, a code to write down, and a delete button.
+   No email, no password. The code is always latin letters + digits, so it stays
+   left-to-right even inside the Arabic build. */
+.account-body { display: flex; flex-direction: column; gap: 12px; }
+.account-body .d-note { text-align: start; color: var(--ink); opacity: 0.85; font-weight: 600; }
+.account-line { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.account-line .note { margin: 0; }
+.account-line .d-actions { margin-top: 0; }
+.account-line .d-actions .btn { min-width: 0; }
+.account-code { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 16px; border-radius: 16px; border: 3px dashed var(--line); background: #fff; color: #1f1b45; }
+.account-code small { font: 700 0.85rem var(--body); opacity: 0.7; }
+.account-code b {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font: 800 clamp(1.4rem, 5vw, 1.9rem)/1.2 ui-monospace, 'SFMono-Regular', 'Menlo', monospace;
+  letter-spacing: 0.18em;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.account-code-input {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 3px solid var(--line);
+  background: #fff;
+  color: #1f1b45;
+  direction: ltr;
+  text-align: center;
+  text-transform: uppercase;
+  font: 800 1.3rem ui-monospace, 'SFMono-Regular', 'Menlo', monospace;
+  letter-spacing: 0.2em;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.account-code-input:focus { box-shadow: 0 0 0 4px var(--accent); }
+.account-code-input::placeholder { letter-spacing: 0.06em; text-transform: none; font: 600 1rem var(--body); opacity: 0.55; }
+.account-error { margin: 0; color: var(--bad); font-weight: 800; }
+html[dir='ltr'] .account-body .d-note { text-align: left; }
