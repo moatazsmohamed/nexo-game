@@ -60,6 +60,8 @@ export class Game {
   private tutorialStart = new THREE.Vector3()
   private near: Station | null = null
   private lastIsland = -2
+  /** Metres walked since the last footstep. */
+  private stepDist = 0
   private readonly down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
 
   constructor(
@@ -197,6 +199,8 @@ export class Game {
     const pos = this.player.position
     for (const e of events) this.onPlayerEvent(e, pos)
 
+    this.footsteps(dt)
+
     const reach = CONFIG.player.radius + 0.85
     const open = (i: number) => this.progress.unlocked(i)
     for (const spot of this.shields.collect(pos, reach, open)) {
@@ -331,6 +335,20 @@ export class Game {
     const rest = [...this.shields.remaining().map(p => ({ p, k: 'shield' as const })), ...this.goldLetters.remaining().map(p => ({ p, k: 'letter' as const }))]
     rest.sort((a, b) => a.p.distanceToSquared(pos) - b.p.distanceToSquared(pos))
     return rest[0] ? { pos: rest[0].p, kind: rest[0].k, island: this.world.islandAt(rest[0].p) } : null
+  }
+
+  /** A soft footfall every ~1.7 m walking, ~2.1 m sprinting, silent in the air. */
+  private footsteps(dt: number): void {
+    const speed = Math.hypot(this.player.velocity.x, this.player.velocity.z)
+    if (!this.player.grounded || speed < 1.2) {
+      this.stepDist = 0
+      return
+    }
+    this.stepDist += speed * dt
+    if (this.stepDist >= (speed > 8 ? 2.1 : 1.7)) {
+      this.stepDist = 0
+      this.audio.play('step')
+    }
   }
 
   private onPlayerEvent(e: PlayerEvent, pos: THREE.Vector3): void {

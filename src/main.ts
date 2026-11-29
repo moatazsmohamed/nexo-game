@@ -27,6 +27,7 @@ async function boot(): Promise<void> {
     audio.setVolumes(d.musicVolume, d.sfxVolume, d.muted)
     document.documentElement.style.setProperty('--fs', String(d.fontScale))
     document.body.dataset.theme = d.theme
+    audio.setMusicTheme(d.theme)
     document.body.classList.toggle('reduce-motion', d.reducedMotion)
     if (game) {
       game.reducedMotion = d.reducedMotion
@@ -38,7 +39,7 @@ async function boot(): Promise<void> {
   const startRun = () => {
     if (!game) return
     audio.unlock()
-    audio.startMusic()
+    audio.startMusic(save.data.theme)
     applySettings(save.data)
     game.start(!save.data.tutorialDone)
     ui.show('hud')
@@ -101,6 +102,7 @@ async function boot(): Promise<void> {
 
   progress.on(e => {
     if (e.type === 'unlock' || e.type === 'island' || e.type === 'boss-unlock') game?.restore()
+    if (e.type === 'unlock') audio.play('gate')
   })
 
   let loaded = 0

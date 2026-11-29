@@ -82,6 +82,8 @@ export class Ui {
   private prompt: Station | null = null
   private heroPick: Hero = 'boy'
   private quizTick = 0
+  private lastHover: HTMLElement | null = null
+  private lastTickSecond = -1
 
   constructor(
     private readonly i18n: I18n,
@@ -95,6 +97,13 @@ export class Ui {
     this.root.innerHTML = this.template()
     this.root.addEventListener('click', e => this.onClick(e))
     this.root.addEventListener('input', e => this.onInput(e))
+    this.root.addEventListener('pointerover', e => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-nav]')
+      if (el && el !== this.lastHover) {
+        this.lastHover = el
+        this.audio.play('hover')
+      }
+    })
     this.root.addEventListener('focusin', e => {
       if ((e.target as HTMLElement).matches('.btn, .seg button, .toggle, .opt, .card-pick')) this.audio.play('ui')
     })
@@ -259,6 +268,7 @@ export class Ui {
     if (!this.save.data.hints) return
     this.q('.owl-text').textContent = text
     this.q('.owl-bubble').classList.add('is-active')
+    this.audio.play('owl')
     this.owlTimer = seconds
     this.speak(text)
   }
@@ -374,6 +384,7 @@ export class Ui {
   }
 
   bossPhaseDone(): void {
+    this.audio.play('shield-break')
     this.showBossHud(false)
     this.startFlow({ kind: 'boss-quiz', at: 0, opts: shuffled(BOSS.quiz[0].options, 7), answered: false, ok: false })
   }
@@ -460,6 +471,7 @@ export class Ui {
       texts.push(f.body)
     }
     body.innerHTML = html
+    if (f.kind === 'island-done') this.audio.play('star')
     // Player-visible content assigned as text, never HTML.
     const setup = body.querySelector('.d-setup')
     const question = body.querySelector('.d-question')
@@ -528,6 +540,7 @@ export class Ui {
       if (o.correct) {
         f.correct += 1
         f.speed += pts.speed
+        if (f.correct === 3 || f.correct === 5) this.audio.play('combo')
         this.progress.addXp(pts.xp, 'quiz')
       }
       const last = f.at >= f.qs.length - 1
@@ -608,6 +621,11 @@ export class Ui {
     const secs = (performance.now() - f.shownAt) / 1000
     const bar = this.root.querySelector<HTMLElement>('.quiz-timer i')
     if (bar) bar.style.transform = `scaleX(${Math.max(0, 1 - secs / 10)})`
+    const left = Math.ceil(10 - secs)
+    if (left <= 3 && left > 0 && left !== this.lastTickSecond) {
+      this.lastTickSecond = left
+      this.audio.play('tick')
+    }
   }
 
   // ─── progress events ────────────────────────────────────────────────────
