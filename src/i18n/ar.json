@@ -188,5 +188,9 @@
   "challenge.miss": "الوقت خلص!",
   "challenge.of": "رسالة {i} من {n}",
   "challenge.wasFake": "دي كانت مزيفة فعلًا.",
-  "challenge.wasReal": "دي كانت رسالة حقيقية."
+  "challenge.wasReal": "دي كانت رسالة حقيقية.",
+  "bonus.title": "سؤال التحدي",
+  "bonus.offer": "سؤال التحدي +{n} XP",
+  "bonus.note": "جاوب صح عليه مرة واحدة عشان تاخد النقط.",
+  "bonus.done": "خدت نقط السؤال ده خلاص."
 }

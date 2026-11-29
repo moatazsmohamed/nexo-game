@@ -45,6 +45,8 @@ export type SaveData = {
   bossDone: boolean
   /** Haku's challenge: best number of messages judged right (-1 = not played yet). */
   challengeBest: number
+  /** Islands whose bonus question was answered right (the XP is paid once each). */
+  bonus: string[]
   /** Total seconds played, for the teacher report. */
   playSeconds: number
   correct: number
@@ -84,6 +86,7 @@ export function defaultSave(): SaveData {
     islands: {},
     bossDone: false,
     challengeBest: -1,
+    bonus: [],
     playSeconds: 0,
     correct: 0,
     answered: 0,
@@ -150,6 +153,7 @@ export function parseSave(raw: string | null): SaveData {
     islands,
     bossDone: data.bossDone === true,
     challengeBest: typeof data.challengeBest === 'number' && Number.isInteger(data.challengeBest) && data.challengeBest >= -1 && data.challengeBest <= 20 ? data.challengeBest : -1,
+    bonus: strs(data.bonus),
     playSeconds: nat(data.playSeconds),
     correct: nat(data.correct),
     answered: nat(data.answered),

@@ -39,6 +39,17 @@ describe('content parity between Arabic and English', () => {
     })
   })
 
+  it('gives every island a harder bonus question in both languages', () => {
+    AR.ISLANDS.forEach((a, i) => {
+      const e = EN.ISLANDS[i]
+      expect(a.bonus.options.length, a.id).toBe(3)
+      expect(e.bonus.options.map(o => o.correct), a.id).toEqual(a.bonus.options.map(o => o.correct))
+      expect(a.bonus.options.filter(o => o.correct)).toHaveLength(1)
+      expect(e.bonus.q.trim(), a.id).not.toBe('')
+      for (const o of e.bonus.options) expect(o.feedback.trim()).not.toBe('')
+    })
+  })
+
   it('keeps the boss fight identical', () => {
     expect(EN.BOSS.letters.map(l => l.fake)).toEqual(AR.BOSS.letters.map(l => l.fake))
     expect(EN.BOSS.quiz).toHaveLength(AR.BOSS.quiz.length)

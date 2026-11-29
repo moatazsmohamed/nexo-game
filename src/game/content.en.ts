@@ -46,6 +46,11 @@ export const ISLANDS: IslandSpec[] = [
         wrong("Send my parents' details to the number", "Those are your family's details, and nobody takes them in a message."),
       ], "Any message that asks for your family's details = ask them first."),
     ],
+    bonus: q('A site has a padlock and https. Does that mean it is honest and not a scam?', [
+      right('No. The padlock only means the connection is encrypted, not that the owner is honest', 'Exactly! Scammers get certificates and use https too. The padlock protects the road, not who walks on it.'),
+      wrong('Yes, the padlock is proof enough', 'The padlock confirms the connection is encrypted, not that the site itself is honest.'),
+      wrong('Yes, if the name in the logo is spelled right', 'The logo and the name are the easiest things to copy.'),
+    ]),
     quiz: [
       q('What is the clearest danger sign in a message that says: "Your account closes in one hour if you do not tap here"?', [
         right('The rush and the scare', 'Exactly! Scaring you and rushing you are a scammer\'s oldest tricks.'),
@@ -107,6 +112,11 @@ export const ISLANDS: IslandSpec[] = [
         wrong('Send him the password so he can open it', 'A password is never shared, not even with your best friend.'),
       ], 'Any device that is not yours: sign in and sign out.'),
     ],
+    bonus: q('A site tells you your email showed up in a data leak. What is the smartest step?', [
+      right('Change that site password, change any other account with the same password, and turn on two-step verification', 'Great! A password that leaked once leaks again if you leave it.'),
+      wrong('Change my email address and keep the password', 'The email is not the problem. The password being known is the problem.'),
+      wrong('Wait until something strange happens', 'Waiting gives whoever took it time to try.'),
+    ]),
     quiz: [
       q('Which password is stronger?', [
         right('bean-sandwich-with-lemon-77!', 'Right! A long phrase that is easy for you and hard for anyone else.'),
@@ -168,6 +178,11 @@ export const ISLANDS: IslandSpec[] = [
         wrong('Post it and write the school name in the caption', 'Now you wrote the address yourself.'),
       ], 'Anything in the photo that says where you are = cover it.'),
     ],
+    bonus: q('A game asks for camera, microphone and location to "add a filter". What do you do?', [
+      right('Refuse the permissions it does not need and allow only what it does', 'Right! A filter needs the camera, not your location and microphone.'),
+      wrong('Allow everything so the filter works', 'Extra permissions open a door nobody needs open.'),
+      wrong('Allow everything and delete the game later', 'The data is already out before you delete it.'),
+    ]),
     quiz: [
       q('Which detail is safe to share in an online game?', [
         right('A secret nickname like "NEXO Falcon"', 'Right! A nickname does not reveal who you are.'),
@@ -229,6 +244,11 @@ export const ISLANDS: IslandSpec[] = [
         wrong('Share the video', 'Now you spread the harm yourself.'),
       ], 'If the joke hurts someone, it is not a joke.'),
     ],
+    bonus: q('Someone is picking on you and you want evidence so you can report it. Best move?', [
+      right('Screenshot the messages and save them before I block and report', 'Right! Evidence is what makes a report count.'),
+      wrong('Delete the messages fast so I do not have to see them', 'That throws away the evidence that protects you.'),
+      wrong('Answer with insults so they know I am not weak', 'Answering with anger gives them what they want.'),
+    ]),
     quiz: [
       q('What is cyberbullying?', [
         right('Repeated cruelty to someone through messages or comments', 'Right! Repetition and cruelty are the key.'),
@@ -290,6 +310,11 @@ export const ISLANDS: IslandSpec[] = [
         wrong('Look for the same network under another name', 'Same network, same risk.'),
       ], 'Free Wi-Fi that asks you to install something = a danger sign.'),
     ],
+    bonus: q('An update asks you to switch off your antivirus before installing. What do you do?', [
+      right('Refuse. A real update never asks you to switch off protection', 'Right! The request itself is a danger sign.'),
+      wrong('Switch it off and finish the install to get it done', 'That opens the door for harmful software.'),
+      wrong('Switch it off for a moment and turn it back after', 'In that moment it does what it wants.'),
+    ]),
     quiz: [
       q('What is a sign that a link is suspicious?', [
         right('A strange short address that asks for details', 'Right! Shortening hides where it really goes.'),
