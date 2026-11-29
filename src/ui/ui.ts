@@ -483,7 +483,9 @@ export class Ui {
       html = head(spec.name, this.t('island.done'), spec.emoji)
         + `<div class="big-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}" style="animation-delay:${0.2 + k * 0.2}s">${ICON.star}</i>`).join('')}</div>`
         + `<ul class="star-list">${lines.map(([ok, txt]) => `<li class="${ok ? 'ok' : ''}"><i>${ok ? ICON.check : ICON.star}</i>${txt}</li>`).join('')}</ul>`
+        + `<div class="learn-box"><b>${this.t('island.learned')}</b><ul class="learn-list">${spec.decisions.map(() => `<li>${ICON.check}<span></span></li>`).join('')}</ul></div>`
         + `<p class="d-note">${next ? this.t('island.unlock', { name: `${next.emoji} ${next.name}` }) : this.t('island.boss')}</p>`
+        + `<p class="d-note">${this.t('island.starsTotal', { n: this.i18n.n(totalStars(this.save.data)), m: this.i18n.n(ISLANDS.length * 3) })}</p>`
         + `<div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`
     } else if (f.kind === 'challenge') {
       const item = CHALLENGE[f.order[f.at]]
@@ -512,7 +514,13 @@ export class Ui {
       texts.push(f.body)
     }
     body.innerHTML = html
-    if (f.kind === 'island-done') this.audio.play('star')
+    if (f.kind === 'island-done') {
+      this.audio.play('star')
+      // The three lessons of the island, as its own decision titles: a recap, not a new quiz.
+      body.querySelectorAll<HTMLElement>('.learn-list li span').forEach((el, k) => {
+        el.textContent = ISLANDS[f.island].decisions[k]?.title ?? ''
+      })
+    }
     // Player-visible content assigned as text, never HTML.
     const setup = body.querySelector('.d-setup')
     const question = body.querySelector('.d-question')
@@ -825,6 +833,9 @@ export class Ui {
     </dl>
     <table class="report-table"><thead><tr><th>${this.t('guide.islands')}</th><th>${this.t('map.decisions')}</th><th>${this.t('map.quiz')}</th><th>${this.t('hud.stars')}</th></tr></thead><tbody>${rows}</tbody></table>`
     r.querySelector('.rp-name')!.textContent = d.playerName || '—'
+    // The counts in the intro come from the content, so the guide cannot claim an old number of moments.
+    const intro = this.q<HTMLElement>('.guide-intro')
+    intro.textContent = this.t('guide.intro', { d: this.i18n.n(ISLANDS[0].decisions.length), q: this.i18n.n(ISLANDS[0].quiz.length) })
     // The privacy note follows the truth: on-device only, or on-device plus a nickname account.
     const privacy = this.q<HTMLElement>('.guide-privacy')
     const key = this.accounts.account ? 'guide.privacyAccount' : accountsReady() ? 'guide.privacyNoAccount' : 'guide.privacy'
@@ -1380,7 +1391,7 @@ export class Ui {
 <section class="screen screen-guide screen-modal" data-screen="guide">
   <div class="modal modal-wide guide">
     <h2 class="modal-title" data-i18n="guide.title"></h2>
-    <p data-i18n="guide.intro"></p>
+    <p class="guide-intro" data-i18n="guide.intro"></p>
     <p class="rule" data-i18n="guide.rule"></p>
     <h3 class="sub-title" data-i18n="guide.lessons"></h3>
     <ol class="guide-lessons"></ol>

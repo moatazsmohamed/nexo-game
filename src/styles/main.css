@@ -551,3 +551,12 @@ html[dir='ltr'] .opts-pair .opt { text-align: center; }
 .account-code-input::placeholder { letter-spacing: 0.06em; text-transform: none; font: 600 1rem var(--body); opacity: 0.55; }
 .account-error { margin: 0; color: var(--bad); font-weight: 800; }
 html[dir='ltr'] .account-body .d-note { text-align: left; }
+/* ── The end-of-island recap ────────────────────────────────────────────
+   A short "what you learned" list under the stars, so a finished island ends on
+   the lesson instead of only on a score. */
+.learn-box { margin: 4px 0 2px; padding: 10px 14px; border-radius: 14px; border: 3px solid var(--line); background: var(--panel); background-image: var(--paper); color: var(--panel-text); }
+.learn-box > b { display: block; margin-bottom: 4px; font: 800 0.95rem var(--display); color: var(--accent-2); }
+.learn-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.learn-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 0.9rem; line-height: 1.5; font-weight: 700; }
+.learn-list li svg { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 3px; color: #2f8f5b; }
+html[dir='ltr'] .learn-list li { text-align: left; }
