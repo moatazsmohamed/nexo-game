@@ -54,6 +54,13 @@ describe('content parity between Arabic and English', () => {
     expect(Object.keys(EN.THEME_NAMES).sort()).toEqual(Object.keys(AR.THEME_NAMES).sort())
   })
 
+  it('has the same challenge round in both languages', () => {
+    expect(EN.CHALLENGE).toHaveLength(AR.CHALLENGE.length)
+    expect(EN.CHALLENGE.map(m => m.fake)).toEqual(AR.CHALLENGE.map(m => m.fake))
+    expect(AR.CHALLENGE.filter(m => m.fake).length).toBeGreaterThanOrEqual(5)
+    expect(AR.CHALLENGE.filter(m => !m.fake).length).toBeGreaterThanOrEqual(5)
+  })
+
   it('writes the English content in English', () => {
     const strings = JSON.stringify(EN)
     expect(ARABIC.test(strings), strings.match(ARABIC)?.[0]).toBe(false)

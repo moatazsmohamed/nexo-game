@@ -2,10 +2,10 @@ import type { Audio } from '../engine/audio'
 import type { I18n } from '../engine/i18n'
 import type { Input } from '../engine/input'
 import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
-import { BADGES, BOSS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
+import { BADGES, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
 import type { Compass, Hint } from '../game/game'
 import type { Progress, ProgressEvent } from '../game/progress'
-import { formatClock, islandStars, levelInfo, quizPoints, shuffled, totalStars } from '../game/rules'
+import { challengeUnlocked, challengeXp, formatClock, islandStars, levelInfo, quizPoints, shuffled, totalStars } from '../game/rules'
 import { THEME_ORDER, THEMES } from '../game/themes'
 import type { Station } from '../game/world'
 
@@ -47,6 +47,8 @@ type Flow =
   | { kind: 'quiz'; island: number; qs: { q: Question; opts: Option[] }[]; at: number; correct: number; shownAt: number; answered: boolean; speed: number }
   | { kind: 'boss-intro' }
   | { kind: 'boss-quiz'; at: number; opts: Option[]; answered: boolean; ok: boolean }
+  | { kind: 'challenge'; at: number; order: number[]; correct: number; answered: boolean; deadline: number; saidFake: boolean }
+  | { kind: 'challenge-result'; correct: number; total: number; best: number }
   | { kind: 'victory'; rank: number }
   | { kind: 'island-done'; island: number }
   | { kind: 'info'; title: string; body: string }
@@ -378,6 +380,16 @@ export class Ui {
     this.startFlow({ kind: 'boss-quiz', at: 0, opts: shuffled(BOSS.quiz[0].options, 7), answered: false, ok: false })
   }
 
+  /** Haku's leftovers: a timed spot-the-fake round, unlocked once one island is finished. */
+  startChallenge(): void {
+    if (!challengeUnlocked(this.save.data)) {
+      this.startFlow({ kind: 'info', title: this.t('challenge.title'), body: this.t('challenge.locked') })
+      return
+    }
+    const seed = Date.now() & 0xffff
+    this.startFlow({ kind: 'challenge', at: 0, order: shuffled(CHALLENGE.map((_, k) => k), seed), correct: 0, answered: false, deadline: performance.now() + CHALLENGE_SECONDS * 1000, saidFake: false })
+  }
+
   private startFlow(flow: Flow): void {
     this.flow = flow
     if (document.pointerLockElement) document.exitPointerLock()
@@ -455,6 +467,22 @@ export class Ui {
         + `<ul class="star-list">${lines.map(([ok, txt]) => `<li class="${ok ? 'ok' : ''}"><i>${ok ? ICON.check : ICON.star}</i>${txt}</li>`).join('')}</ul>`
         + `<p class="d-note">${next ? this.t('island.unlock', { name: `${next.emoji} ${next.name}` }) : this.t('island.boss')}</p>`
         + `<div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`
+    } else if (f.kind === 'challenge') {
+      const item = CHALLENGE[f.order[f.at]]
+      html = head(`${this.t('challenge.title')} · ${this.t('challenge.of', { i: this.i18n.n(f.at + 1), n: this.i18n.n(f.order.length) })}`, this.t('challenge.left', { n: this.i18n.n(f.order.length - f.at) }), '🕵️')
+        + `<div class="quiz-timer challenge-timer"><i></i></div><p class="d-note challenge-hint"></p>`
+        + `<div class="challenge-msg"><p class="d-question"></p></div>`
+        + `<div class="d-opts-slot"></div><div class="d-feedback"></div>`
+        + dots(f.order.length, f.at)
+      texts.push(item.text)
+      f.deadline = performance.now() + CHALLENGE_SECONDS * 1000
+      this.lastTickSecond = 0
+    } else if (f.kind === 'challenge-result') {
+      const perfect = f.correct === f.total
+      html = head(this.t('challenge.title'), perfect ? this.t('challenge.perfect') : this.t('challenge.done', { n: this.i18n.n(f.correct), m: this.i18n.n(f.total) }), perfect ? '🏆' : '🕵️')
+        + `<p class="d-note">${this.t('challenge.best', { n: this.i18n.n(f.best), m: this.i18n.n(f.total) })}</p>`
+        + `<p class="d-note">${this.t('xp.gain', { n: this.i18n.n(challengeXp(f.correct)) })}</p>`
+        + `<div class="d-actions"><button data-nav class="btn btn-primary" data-action="challenge-again"><span>${this.t('challenge.again')}</span></button><button data-nav class="btn" data-action="flow-close"><span>${this.t('challenge.exit')}</span></button></div>`
     } else if (f.kind === 'info') {
       html = head('', f.title, '🦉') + `<p class="d-setup"></p><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`
       texts.push(f.body)
@@ -468,8 +496,13 @@ export class Ui {
       if (setup) setup.textContent = texts[0]
       if (question && texts[1]) question.textContent = texts[1]
     } else if (question) question.textContent = texts[0]
+    if (f.kind === 'challenge') {
+      const hint = body.querySelector('.challenge-hint')
+      if (hint) hint.textContent = this.t('challenge.hint')
+    }
     this.refreshPortraits()
     this.renderOptions(-1)
+    if (f.kind === 'challenge') this.renderChallengeButtons()
     this.speak(texts.join('. '))
     requestAnimationFrame(() => {
       const first = this.navItems()[0]
@@ -484,6 +517,38 @@ export class Ui {
     if (f.kind === 'quiz') return f.qs[f.at].opts
     if (f.kind === 'boss-quiz') return f.opts
     return null
+  }
+
+  /** The two big answers for Haku's challenge: fake or real. */
+  private renderChallengeButtons(): void {
+    const f = this.flow
+    const slot = this.root.querySelector('.d-opts-slot')
+    if (!f || f.kind !== 'challenge' || !slot) return
+    slot.innerHTML = `<div class="opts opts-pair">
+      <button data-nav class="opt opt-fake" data-challenge="fake" ${f.answered ? 'disabled' : ''}><i>${ICON.cross}</i><span></span></button>
+      <button data-nav class="opt opt-real" data-challenge="real" ${f.answered ? 'disabled' : ''}><i>${ICON.check}</i><span></span></button>
+    </div>`
+    const labels = slot.querySelectorAll('.opt span')
+    if (labels[0]) labels[0].textContent = this.t('challenge.fake')
+    if (labels[1]) labels[1].textContent = this.t('challenge.real')
+  }
+
+  /** Judge the current challenge message; `saidFake` is the player's answer. */
+  private judgeChallenge(saidFake: boolean): void {
+    const f = this.flow
+    if (!f || f.kind !== 'challenge' || f.answered) return
+    const item = CHALLENGE[f.order[f.at]]
+    const right = saidFake === item.fake
+    f.answered = true
+    f.saidFake = saidFake
+    if (right) f.correct += 1
+    this.audio.play(right ? 'correct' : 'wrong')
+    const last = f.at >= f.order.length - 1
+    const fb = this.q('.d-feedback')
+    fb.innerHTML = `<div class="fb ${right ? 'fb-right' : 'fb-wrong'}"><b>${right ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t('quiz.result') : this.t('quiz.next')}</span></button></div>`
+    fb.querySelector('p')!.textContent = item.fake ? this.t('challenge.wasFake') : this.t('challenge.wasReal')
+    this.renderChallengeButtons()
+    requestAnimationFrame(() => this.q<HTMLElement>('.d-feedback .btn')?.focus({ preventScroll: true }))
   }
 
   private renderOptions(picked: number): void {
@@ -549,6 +614,19 @@ export class Ui {
   private flowNext(): void {
     const f = this.flow
     if (!f) return
+    if (f.kind === 'challenge') {
+      if (f.at < f.order.length - 1) {
+        f.at += 1
+        f.answered = false
+        this.renderFlow()
+      } else {
+        const total = f.order.length
+        this.progress.challengeFinished(f.correct)
+        this.queue.unshift({ kind: 'challenge-result', correct: f.correct, total, best: this.save.data.challengeBest })
+        this.endFlow()
+      }
+      return
+    }
     if (f.kind === 'decision') {
       if (f.at < f.order.length - 1) {
         f.at += 1
@@ -605,6 +683,27 @@ export class Ui {
 
   frameDialog(): void {
     const f = this.flow
+    if (f?.kind === 'challenge' && !f.answered && this.screen === 'dialog') {
+      const left = (f.deadline - performance.now()) / 1000
+      const bar = this.root.querySelector<HTMLElement>('.challenge-timer i')
+      if (bar) bar.style.transform = `scaleX(${Math.max(0, left / CHALLENGE_SECONDS)})`
+      const whole = Math.ceil(left)
+      if (whole <= 3 && whole > 0 && whole !== this.lastTickSecond) {
+        this.lastTickSecond = whole
+        this.audio.play('tick')
+      }
+      if (left <= 0) {
+        // Out of time counts as a miss, and the round moves on by itself.
+        f.answered = true
+        this.audio.play('oops')
+        const fb = this.q('.d-feedback')
+        const last = f.at >= f.order.length - 1
+        fb.innerHTML = `<div class="fb fb-wrong"><b>${this.t('challenge.miss')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t('quiz.result') : this.t('quiz.next')}</span></button></div>`
+        fb.querySelector('p')!.textContent = CHALLENGE[f.order[f.at]].fake ? this.t('challenge.wasFake') : this.t('challenge.wasReal')
+        this.renderChallengeButtons()
+      }
+      return
+    }
     if (f?.kind !== 'quiz' || f.answered || this.screen !== 'dialog') return
     if (++this.quizTick % 3) return
     const secs = (performance.now() - f.shownAt) / 1000
@@ -651,7 +750,9 @@ export class Ui {
         <div class="map-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}">${ICON.star}</i>`).join('')}</div></li>`
     }).join('')
     const boss = d.bossDone ? this.t('map.bossDone') : this.progress.bossOpen ? this.t('map.bossOpen') : this.t('map.bossLocked')
-    this.q('.map-list').innerHTML = rows + `<li class="map-node map-boss ${d.bossDone ? 'is-done' : this.progress.bossOpen ? 'is-open' : 'is-locked'}"><span class="map-emoji">${this.progress.bossOpen ? '😈' : ICON.lock}</span><div class="map-info"><b>${this.t('map.boss')}</b><small>${boss}</small></div></li>`
+    const challengeLine = d.challengeBest >= 0 ? this.t('challenge.best', { n: this.i18n.n(d.challengeBest), m: this.i18n.n(CHALLENGE.length) }) : this.t('challenge.locked')
+    const challenge = `<li class="map-node map-challenge ${challengeUnlocked(d) ? 'is-open' : 'is-locked'}"><span class="map-emoji">${challengeUnlocked(d) ? '🕵️' : ICON.lock}</span><div class="map-info"><b>${this.t('challenge.title')}</b><small>${challengeLine}</small></div></li>`
+    this.q('.map-list').innerHTML = rows + challenge + `<li class="map-node map-boss ${d.bossDone ? 'is-done' : this.progress.bossOpen ? 'is-open' : 'is-locked'}"><span class="map-emoji">${this.progress.bossOpen ? '😈' : ICON.lock}</span><div class="map-info"><b>${this.t('map.boss')}</b><small>${boss}</small></div></li>`
     this.q('.badge-grid').innerHTML = BADGES.map(b => {
       const has = d.badges.includes(b.id)
       return `<li class="${has ? 'has' : ''}" title="${b.desc}"><span>${has ? b.emoji : '❔'}</span><b>${b.name}</b><small>${b.desc}</small>${has ? '' : `<em>${ICON.lock}</em>`}</li>`
@@ -733,9 +834,10 @@ export class Ui {
   // ─── events ─────────────────────────────────────────────────────────────
 
   private onClick(e: MouseEvent): void {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-theme-pick]')
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-theme-pick], [data-challenge]')
     if (!target) return
     this.audio.unlock()
+    if (target.dataset.challenge) return this.judgeChallenge(target.dataset.challenge === 'fake')
     if (target.dataset.opt !== undefined) return this.pick(Number(target.dataset.opt))
     if (target.dataset.hero) {
       this.heroPick = target.dataset.hero as Hero
@@ -792,6 +894,8 @@ export class Ui {
       case 'back': this.back(); break
       case 'pause': window.dispatchEvent(new CustomEvent('game:pause')); break
       case 'hud-map': window.dispatchEvent(new CustomEvent('game:map')); break
+      case 'challenge': this.startChallenge(); break
+      case 'challenge-again': this.startChallenge(); break
       case 'flow-next': this.flowNext(); break
       case 'flow-retry': {
         const f = this.flow
@@ -1082,7 +1186,7 @@ export class Ui {
     <ol class="map-list"></ol>
     <h3 class="sub-title" data-i18n="map.badges"></h3>
     <ul class="badge-grid"></ul>
-    <nav class="menu menu-row"><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
+    <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="challenge"><span data-i18n="challenge.open"></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
   </div>
 </section>
 

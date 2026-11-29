@@ -488,3 +488,16 @@ html[dir='ltr'] input[type='range'] {
 @media (max-width: 600px) {
   html[dir='ltr'] .title-block { right: auto; left: 50%; transform: translate(-50%, -60%); }
 }
+
+/* ── Haku's challenge: a timed spot-the-fake round ─────────────────────── */
+.challenge-msg { display: flex; align-items: center; justify-content: center; min-height: 110px; padding: 18px 20px; border-radius: 16px; border: 3px dashed var(--ink-soft); background: var(--panel); background-image: var(--paper); color: var(--panel-text); text-align: center; }
+.challenge-msg .d-question { margin: 0; font: 800 clamp(1.05rem, 2.2vw, 1.3rem)/1.5 var(--display); }
+.opts-pair { flex-direction: row; gap: 12px; }
+.opts-pair .opt { flex: 1 1 0; justify-content: center; text-align: center; font-weight: 800; }
+.opts-pair .opt-fake i { background: #ffd0cb; }
+.opts-pair .opt-real i { background: #cdf0d6; }
+html[dir='ltr'] .opts-pair .opt { text-align: center; }
+.challenge-timer i { background: repeating-linear-gradient(-45deg, var(--accent-2) 0 10px, var(--accent) 10px 20px); }
+.map-challenge .map-emoji { filter: none; }
+
+.challenge-hint { margin: 8px 0 2px; font-size: 0.8rem; opacity: 0.85; text-align: center; }

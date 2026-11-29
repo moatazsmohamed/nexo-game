@@ -43,6 +43,8 @@ export type SaveData = {
   badges: string[]
   islands: Record<string, IslandProgress>
   bossDone: boolean
+  /** Haku's challenge: best number of messages judged right (-1 = not played yet). */
+  challengeBest: number
   /** Total seconds played, for the teacher report. */
   playSeconds: number
   correct: number
@@ -81,6 +83,7 @@ export function defaultSave(): SaveData {
     badges: [],
     islands: {},
     bossDone: false,
+    challengeBest: -1,
     playSeconds: 0,
     correct: 0,
     answered: 0,
@@ -146,6 +149,7 @@ export function parseSave(raw: string | null): SaveData {
     badges: strs(data.badges),
     islands,
     bossDone: data.bossDone === true,
+    challengeBest: typeof data.challengeBest === 'number' && Number.isInteger(data.challengeBest) && data.challengeBest >= -1 && data.challengeBest <= 20 ? data.challengeBest : -1,
     playSeconds: nat(data.playSeconds),
     correct: nat(data.correct),
     answered: nat(data.answered),
