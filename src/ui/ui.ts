@@ -392,6 +392,7 @@ export class Ui {
 
   /** The harder question after a perfect quiz, one per island. */
   startBonus(): void {
+    this.audio.play('bonus')
     const island = this.lastQuizIsland
     const spec = ISLANDS[island]
     const seed = Date.now() & 0xffff
@@ -670,7 +671,10 @@ export class Ui {
         this.renderFlow()
       } else {
         const total = f.order.length
+        const challengeBestBefore = this.save.data.challengeBest
         this.progress.challengeFinished(f.correct)
+        // Beating your own best is worth its own sound, even when the round was not perfect.
+        this.audio.play(challengeBestBefore >= 0 && this.save.data.challengeBest > challengeBestBefore ? 'record' : 'correct')
         this.queue.unshift({ kind: 'challenge-result', correct: f.correct, total, best: this.save.data.challengeBest })
         this.endFlow()
       }
@@ -718,14 +722,16 @@ export class Ui {
     const n = f.qs.length
     const perfect = f.correct >= n
     const wasDone = this.progress.island(f.island).done
+    const bestBefore = this.progress.island(f.island).quizBest
     this.progress.finishQuiz(f.island, f.correct)
+    const beatBest = bestBefore >= 0 && this.progress.island(f.island).quizBest > bestBefore
     const body = this.q('.dialog-body')
     body.innerHTML = `<div class="d-head"><span class="d-emoji">${perfect ? '🏅' : '💪'}</span><div><small>${ISLANDS[f.island].name}</small><h2>${this.t('quiz.score', { c: this.i18n.n(f.correct), n: this.i18n.n(n) })}</h2></div></div>`
       + `<div class="big-stars">${Array.from({ length: n }, (_, k) => `<i class="${k < f.correct ? 'is-on' : ''}" style="animation-delay:${0.1 + k * 0.12}s">${ICON.shield}</i>`).join('')}</div>`
       + `<p class="d-setup">${perfect ? this.t('quiz.perfect') : this.t('quiz.good')}</p>`
       + (f.speed ? `<p class="d-note">${this.t('quiz.bonus', { n: this.i18n.n(f.speed) })}</p>` : '')
       + `<div class="d-actions">${perfect ? `<button data-nav class="btn btn-primary" data-action="bonus"><span>${this.t('bonus.offer', { n: this.i18n.n(BONUS_XP) })}</span></button>` : `<button data-nav class="btn" data-action="quiz-retake"><span>${this.t('quiz.retake')}</span></button>`}<button data-nav class="btn" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`
-    this.audio.play(perfect ? 'win' : 'correct')
+    this.audio.play(perfect ? 'win' : beatBest ? 'record' : 'correct')
     if (!wasDone && this.progress.island(f.island).done) this.queue.push({ kind: 'island-done', island: f.island })
     this.flow = { kind: 'info', title: '', body: '' }
     this.lastQuizIsland = f.island
