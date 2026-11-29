@@ -31,7 +31,7 @@ describe('progression rules', () => {
     expect(islandStars({ ...old, done: false }, 4, 5)).toBe(0)
   })
 
-  it('unlocks islands in order and the boss after all five', () => {
+  it('unlocks islands in order and the boss after every island', () => {
     const islands: Record<string, IslandProgress> = {}
     expect(islandUnlocked(0, { islands })).toBe(true)
     expect(islandUnlocked(1, { islands })).toBe(false)
