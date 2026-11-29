@@ -501,3 +501,7 @@ html[dir='ltr'] .opts-pair .opt { text-align: center; }
 .map-challenge .map-emoji { filter: none; }
 
 .challenge-hint { margin: 8px 0 2px; font-size: 0.8rem; opacity: 0.85; text-align: center; }
+
+/* The bonus question after a perfect quiz: breathing room between the head and the answers. */
+.dialog-card[data-kind='bonus'] .d-question { margin: 10px 0 6px; }
+.dialog-card[data-kind='bonus'] .d-note { margin: 4px 0 2px; }

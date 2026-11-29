@@ -84,7 +84,7 @@ describe('progression rules', () => {
 
   it('every question has exactly one correct option with feedback', () => {
     for (const isl of ISLANDS) {
-      for (const q of [...isl.quiz, ...isl.decisions.map(d => ({ q: d.question, options: d.options }))]) {
+      for (const q of [...isl.quiz, isl.bonus, ...isl.decisions.map(d => ({ q: d.question, options: d.options }))]) {
         expect(q.options.filter(o => o.correct)).toHaveLength(1)
         for (const o of q.options) expect(o.feedback.length).toBeGreaterThan(5)
       }

@@ -2,7 +2,7 @@ import type { Audio } from '../engine/audio'
 import type { I18n } from '../engine/i18n'
 import type { Input } from '../engine/input'
 import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
-import { BADGES, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
+import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
 import type { Compass, Hint } from '../game/game'
 import type { Progress, ProgressEvent } from '../game/progress'
 import { challengeUnlocked, challengeXp, formatClock, islandStars, levelInfo, quizPoints, shuffled, totalStars } from '../game/rules'
@@ -49,6 +49,7 @@ type Flow =
   | { kind: 'boss-quiz'; at: number; opts: Option[]; answered: boolean; ok: boolean }
   | { kind: 'challenge'; at: number; order: number[]; correct: number; answered: boolean; deadline: number; saidFake: boolean }
   | { kind: 'challenge-result'; correct: number; total: number; best: number }
+  | { kind: 'bonus'; island: number; opts: Option[]; answered: boolean; ok: boolean }
   | { kind: 'victory'; rank: number }
   | { kind: 'island-done'; island: number }
   | { kind: 'info'; title: string; body: string }
@@ -380,6 +381,14 @@ export class Ui {
     this.startFlow({ kind: 'boss-quiz', at: 0, opts: shuffled(BOSS.quiz[0].options, 7), answered: false, ok: false })
   }
 
+  /** The harder question after a perfect quiz, one per island. */
+  startBonus(): void {
+    const island = this.lastQuizIsland
+    const spec = ISLANDS[island]
+    const seed = Date.now() & 0xffff
+    this.startFlow({ kind: 'bonus', island, opts: shuffled(spec.bonus.options, seed), answered: false, ok: false })
+  }
+
   /** Haku's leftovers: a timed spot-the-fake round, unlocked once one island is finished. */
   startChallenge(): void {
     if (!challengeUnlocked(this.save.data)) {
@@ -483,6 +492,12 @@ export class Ui {
         + `<p class="d-note">${this.t('challenge.best', { n: this.i18n.n(f.best), m: this.i18n.n(f.total) })}</p>`
         + `<p class="d-note">${this.t('xp.gain', { n: this.i18n.n(challengeXp(f.correct)) })}</p>`
         + `<div class="d-actions"><button data-nav class="btn btn-primary" data-action="challenge-again"><span>${this.t('challenge.again')}</span></button><button data-nav class="btn" data-action="flow-close"><span>${this.t('challenge.exit')}</span></button></div>`
+    } else if (f.kind === 'bonus') {
+      const spec = ISLANDS[f.island]
+      html = head(`${this.t('bonus.title')} · ${spec.name}`, spec.topic, '❓')
+        + `<p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback"></div>`
+        + `<p class="d-note">${this.t('bonus.offer', { n: this.i18n.n(BONUS_XP) })} · ${this.t('bonus.note')}</p>`
+      texts.push(spec.bonus.q)
     } else if (f.kind === 'info') {
       html = head('', f.title, '🦉') + `<p class="d-setup"></p><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`
       texts.push(f.body)
@@ -516,6 +531,7 @@ export class Ui {
     if (f.kind === 'decision') return ISLANDS[f.island].decisions[f.order[f.at]].options
     if (f.kind === 'quiz') return f.qs[f.at].opts
     if (f.kind === 'boss-quiz') return f.opts
+    if (f.kind === 'bonus') return f.opts
     return null
   }
 
@@ -600,6 +616,22 @@ export class Ui {
       const last = f.at >= f.qs.length - 1
       fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}"><b>${o.correct ? `${this.t('decision.right')} ${pts.speed ? this.t('quiz.bonus', { n: this.i18n.n(pts.speed) }) : ''}` : this.t('decision.wrong')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t('quiz.result') : this.t('quiz.next')}</span></button></div>`
       fb.querySelector('p')!.textContent = o.feedback
+    } else if (f.kind === 'bonus') {
+      // The "get it right once" hint has done its job; the answer card takes over.
+      this.root.querySelector('.dialog-card[data-kind="bonus"] .d-note')?.remove()
+      const id = ISLANDS[f.island].id
+      const first = !this.save.data.bonus.includes(id)
+      f.ok = o.correct
+      if (o.correct && first) {
+        this.save.update({ bonus: [...this.save.data.bonus, id] })
+        this.progress.addXp(BONUS_XP, 'bonus')
+        this.audio.play('win')
+      }
+      const note = o.correct && first ? this.t('xp.gain', { n: this.i18n.n(BONUS_XP) }) : o.correct ? this.t('bonus.done') : ''
+      fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}"><b>${o.correct ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p>${note ? `<p class="fb-tip"></p>` : ''}</div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${this.t('menu.resume')}</span></button></div>`
+      fb.querySelector('p')!.textContent = o.feedback
+      const tip = fb.querySelector('.fb-tip')
+      if (tip) tip.textContent = note
     } else if (f.kind === 'boss-quiz') {
       f.ok = o.correct
       this.progress.answer(o.correct, -1)
@@ -625,6 +657,10 @@ export class Ui {
         this.queue.unshift({ kind: 'challenge-result', correct: f.correct, total, best: this.save.data.challengeBest })
         this.endFlow()
       }
+      return
+    }
+    if (f.kind === 'bonus') {
+      this.endFlow()
       return
     }
     if (f.kind === 'decision') {
@@ -671,7 +707,7 @@ export class Ui {
       + `<div class="big-stars">${Array.from({ length: n }, (_, k) => `<i class="${k < f.correct ? 'is-on' : ''}" style="animation-delay:${0.1 + k * 0.12}s">${ICON.shield}</i>`).join('')}</div>`
       + `<p class="d-setup">${perfect ? this.t('quiz.perfect') : this.t('quiz.good')}</p>`
       + (f.speed ? `<p class="d-note">${this.t('quiz.bonus', { n: this.i18n.n(f.speed) })}</p>` : '')
-      + `<div class="d-actions">${perfect ? '' : `<button data-nav class="btn" data-action="quiz-retake"><span>${this.t('quiz.retake')}</span></button>`}<button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`
+      + `<div class="d-actions">${perfect ? `<button data-nav class="btn btn-primary" data-action="bonus"><span>${this.t('bonus.offer', { n: this.i18n.n(BONUS_XP) })}</span></button>` : `<button data-nav class="btn" data-action="quiz-retake"><span>${this.t('quiz.retake')}</span></button>`}<button data-nav class="btn" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`
     this.audio.play(perfect ? 'win' : 'correct')
     if (!wasDone && this.progress.island(f.island).done) this.queue.push({ kind: 'island-done', island: f.island })
     this.flow = { kind: 'info', title: '', body: '' }
@@ -894,6 +930,7 @@ export class Ui {
       case 'back': this.back(); break
       case 'pause': window.dispatchEvent(new CustomEvent('game:pause')); break
       case 'hud-map': window.dispatchEvent(new CustomEvent('game:map')); break
+      case 'bonus': this.startBonus(); break
       case 'challenge': this.startChallenge(); break
       case 'challenge-again': this.startChallenge(); break
       case 'flow-next': this.flowNext(); break

@@ -188,5 +188,9 @@
   "challenge.miss": "Out of time!",
   "challenge.of": "Message {i} of {n}",
   "challenge.wasFake": "That one was fake.",
-  "challenge.wasReal": "That one was real."
+  "challenge.wasReal": "That one was real.",
+  "bonus.title": "Challenge question",
+  "bonus.offer": "Challenge question +{n} XP",
+  "bonus.note": "Get it right once to earn the points.",
+  "bonus.done": "You already earned this one."
 }

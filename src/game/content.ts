@@ -30,6 +30,8 @@ export type IslandSpec = {
   r: number
   decisions: Decision[]
   quiz: Question[]
+  /** One harder question, offered after a perfect quiz. */
+  bonus: Question
   summary: string
 }
 
@@ -75,6 +77,8 @@ export const XP = {
 
 /** Seconds to judge each message in Haku's challenge round. */
 export const CHALLENGE_SECONDS = 5
+/** XP for the bonus question after a perfect quiz (once per island). */
+export const BONUS_XP = 100
 /** Correct messages needed for the challenge badge. */
 export const CHALLENGE_TARGET = 10
 
