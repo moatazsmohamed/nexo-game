@@ -1,0 +1,372 @@
+/**
+ * English content: islands, decision scenarios, quizzes, badges, boss lines, teacher tips,
+ * owl tips, nicknames and world names. Same ids and same shape as content.ar.ts, which
+ * tests/content.test.ts enforces.
+ */
+import type { Badge, Boss, Decision, IslandSpec, Option, Question, ThemeNames } from './content'
+
+const d = (id: string, title: string, setup: string, question: string, options: Option[], tip: string): Decision => ({
+  id, title, setup, question, options, tip,
+})
+const q = (question: string, options: Option[]): Question => ({ q: question, options })
+const right = (text: string, feedback: string): Option => ({ text, correct: true, feedback })
+const wrong = (text: string, feedback: string): Option => ({ text, correct: false, feedback })
+
+export const ISLANDS: IslandSpec[] = [
+  {
+    id: 'mail',
+    name: 'Mail Bay',
+    topic: 'Phishing',
+    emoji: '✉️',
+    color: '#ff8a7a',
+    accent: '#ffd35c',
+    ground: '#8fd98a',
+    blurb: 'Strange messages are trying to steal your details. Learn the warning signs before you tap.',
+    x: 0, z: -46, top: 2, r: 11,
+    summary: 'Phishing: messages and links that pretend to come from someone you trust so they can get your details. The signs: urgency and scare tactics, a wrong address, a request for your data, and a link you were not expecting.',
+    decisions: [
+      d('mail-1', 'An email from the bank?', 'A message arrives: "Your NEXO Islands bank account will close in one hour! Tap here now to confirm your details."', 'What do you do?', [
+        right('Open the bank site myself and check', 'Nice! Safety is going to the source yourself instead of tapping a link inside the message.'),
+        wrong('Tap the link quickly', 'That is exactly what the scammer wants: you rushing before you think.'),
+        wrong('Reply and send the account number', 'Never! A real bank never asks for your details in a message.'),
+      ], 'Any message that scares you or rushes you = stop and think.'),
+      d('mail-2', 'A gift from Mazen?', 'Your friend Mazen sends: "Congrats! You won a free Game Star, tap this link fast!"', 'What is the smartest move?', [
+        right('Ask him another way before I tap', 'Right! Your friend\'s account may have been taken over, so check with him first.'),
+        wrong('Tap it because Mazen is my friend', 'Scammers use your friends\' names to win your trust.'),
+        wrong('Send the link to all my friends', 'That spreads the problem instead of stopping it.'),
+      ], 'Even when it comes from a friend: ask first.'),
+      d('mail-3', 'Gems for your password', 'Someone in the game writes: "Send me your password and I will give you 1000 gems!"', 'What do you do?', [
+        right('Refuse, report them and tell an adult', 'Hero! Your password is yours, and reporting protects other players too.'),
+        wrong('Send just half the password', 'Even half a password is too much! A password is never shared.'),
+        wrong('Send the password for the gems', 'Not even a million gems are worth your account.'),
+      ], 'Nobody needs your password but you.'),
+    ],
+    quiz: [
+      q('What is the clearest danger sign in a message that says: "Your account closes in one hour if you do not tap here"?', [
+        right('The rush and the scare', 'Exactly! Scaring you and rushing you are a scammer\'s oldest tricks.'),
+        wrong('The message is long', 'Length is not a sign. Focus on what the message asks for.'),
+        wrong('The colour of the text', 'Colour has nothing to do with it. Ask yourself: is it rushing me?'),
+      ]),
+      q('Which of these is the real address of the "Game Star" store?', [
+        right('gamestar.com', 'Right! A simple address, spelled correctly, with no extra words.'),
+        wrong('gamestar-free-gifts.com', 'Extra words like free and gifts are a well-known trick.'),
+        wrong('gamestarr.com', 'There is an extra r! Scammers love that move.'),
+      ]),
+      q('You tapped a suspicious link by mistake and it asks for your details. What now?', [
+        right('Close the page and tell an adult right away', 'Right! The sooner you say it, the easier it is to fix.'),
+        wrong('Hide it so nobody gets upset', 'Hiding it lets the problem grow. Being brave means saying it fast.'),
+        wrong('Finish and enter my details', 'That hands the scammer what they came for.'),
+      ]),
+      q('A message has a smart logo and nice colours. Does that mean it is real?', [
+        right('No, a logo is easy to copy', 'Right! The real signs are the address, the content and the request.'),
+        wrong('Yes, the logo is proof enough', 'A logo is the easiest thing for a scammer to copy.'),
+        wrong('Yes, if the colours look good', 'Looking good is not proof of safety.'),
+      ]),
+      q('What is the NEXO heroes\' golden rule?', [
+        right('Wait, think, ask', 'That is it! Keep it in your pocket always.'),
+        wrong('Tap fast before the offer ends', 'That is exactly what Haku wants!'),
+        wrong('Trust any message with a logo', 'A logo is easy to copy. The real signs matter more.'),
+      ]),
+    ],
+  },
+  {
+    id: 'locks',
+    name: 'Password Castle',
+    topic: 'Passwords and two-step verification',
+    emoji: '🔐',
+    color: '#ffc44d',
+    accent: '#38c6b0',
+    ground: '#9fd6e8',
+    blurb: 'A strong password is like a castle, with a second key in your pocket. Here you learn to lock your account properly.',
+    x: 46, z: -14, top: 4, r: 11,
+    summary: 'Passwords: a long phrase that is easy for you and hard for anyone else, different for every account, and with two-step verification the account stays protected even if the password leaks.',
+    decisions: [
+      d('locks-1', 'A weak password', 'Your account password is "123456" and anyone could guess it.', 'What is your first step?', [
+        right('Change it to a long phrase with letters, numbers and symbols', 'Great! A strong password is long and different, like "bean-sandwich-77!".'),
+        wrong('Keep it because it is easy to remember', 'Easy for you is easy for a scammer too.'),
+        wrong('Add one more digit', '"1234567" is still very weak.'),
+      ], 'Length matters more than clever tricks.'),
+      d('locks-2', 'A friend asks for your password', 'Your friend says: "Send me your account password so I can play for a while."', 'What do you do?', [
+        right('Say no and suggest we play together instead', 'Right! Nobody needs your password, not even your closest friend.'),
+        wrong('Send it, he is my friend', 'Friendship is not a reason. The account is your responsibility.'),
+        wrong('Send it and change it later', 'Damage can happen before you change it.'),
+      ], 'A password is like your toothbrush: you do not share it.'),
+      d('locks-3', 'The verification code', 'Someone calls and says: "I am from support, send me the verification code that just reached your phone."', 'What do you do?', [
+        right('Refuse and report it, real support never asks for a code', 'Right! That code is the key to your account and nobody else should have it.'),
+        wrong('Send it so they can help me', 'That is the classic way accounts get stolen.'),
+        wrong('Send it only if the number looks official', 'Numbers are easy to fake.'),
+      ], 'Verification codes are secrets, like passwords.'),
+    ],
+    quiz: [
+      q('Which password is stronger?', [
+        right('bean-sandwich-with-lemon-77!', 'Right! A long phrase that is easy for you and hard for anyone else.'),
+        wrong('Mohamed2015', 'It holds a name and a year, and that is easy to guess.'),
+        wrong('password', 'One of the most common weak passwords in the world.'),
+      ]),
+      q('What does two-step verification mean?', [
+        right('One more step at sign-in, like a code on your phone', 'Exactly! Even if someone knows the password, they still need that second step.'),
+        wrong('Typing the password twice', 'That only confirms you typed it, it adds no protection.'),
+        wrong('Changing your password every day', 'Useful, but that is not two-step verification.'),
+      ]),
+      q('You use the same password everywhere. What is the risk?', [
+        right('If one account is stolen, every account is at risk', 'Right! Every account needs its own password.'),
+        wrong('No risk, it is easier to remember', 'That ease can cost you every account at once.'),
+        wrong('The websites will not mind', 'The websites are not the problem, the scammer is.'),
+      ]),
+      q('Where do you keep your passwords?', [
+        right('In a password manager or a safe place', 'Well done! A password manager creates and stores strong passwords.'),
+        wrong('On a note stuck to the screen', 'Anyone who sees it takes your accounts.'),
+        wrong('In a chat with myself', 'Chats can open on other devices.'),
+      ]),
+      q('You find out someone got into your account. First thing?', [
+        right('Change the password right away and tell an adult', 'Right! And change any other account that used the same password.'),
+        wrong('Wait and see what happens', 'Time makes the damage worse.'),
+        wrong('Delete the app', 'Deleting the app does not protect the account.'),
+      ]),
+    ],
+  },
+  {
+    id: 'privacy',
+    name: 'Secret Oasis',
+    topic: 'Personal information and sharing',
+    emoji: '🌸',
+    color: '#b58cff',
+    accent: '#ffd35c',
+    ground: '#a9e6a0',
+    blurb: 'Not everything about you belongs online. Plant your boundaries and choose what gets shared and what stays a secret.',
+    x: 28, z: 38, top: 3, r: 11,
+    summary: 'Privacy: personal information like your full name, address, school, photos and location is nobody else\'s business. Check your privacy settings and ask before posting photos of other people.',
+    decisions: [
+      d('privacy-1', 'A game that asks a lot', 'A new game wants your full name, your home address and your school so you can "win prizes".', 'What do you do?', [
+        right('Give it a secret nickname only and skip the rest', 'Right! A nickname is enough, and real details are not required to play.'),
+        wrong('Type everything to win the prizes', 'No prize is worth your address and your school.'),
+        wrong('Type an address that is only nearby', 'Even "nearby" leads to where you are.'),
+      ], 'The secret nickname is your friend in the game.'),
+      d('privacy-2', 'A photo with a friend', 'You have a great photo with your friend and want to post it.', 'What is the right move?', [
+        right('Ask them first before I post', 'Great! The photo has someone else in it, and their opinion matters.'),
+        wrong('Post it, they will not mind', 'They might mind, or something in it might not be for everyone.'),
+        wrong('Post it and tag everyone', 'Tagging reveals other people\'s names without their permission.'),
+      ], 'Ask before posting photos of other people.'),
+      d('privacy-3', 'A stranger asks about your school', 'A stranger account comments on your photos and asks: "Which school do you go to?"', 'What do you do?', [
+        right('Block the account and tell an adult', 'Right! A stranger has no reason to know your school.'),
+        wrong('Reply with the school name', 'That is a risk to your privacy and your safety.'),
+        wrong('Leave the comments as they are', 'Staying quiet is not protection.'),
+      ], 'Your details are your location and your safety.'),
+    ],
+    quiz: [
+      q('Which detail is safe to share in an online game?', [
+        right('A secret nickname like "NEXO Falcon"', 'Right! A nickname does not reveal who you are.'),
+        wrong('Your school name', 'That points to roughly where you are.'),
+        wrong('Your home number', 'That is a direct risk.'),
+      ]),
+      q('A stranger asks you to "share your live location". What do you do?', [
+        right('Say no and tell an adult', 'Right! Sharing your location with a stranger is very dangerous.'),
+        wrong('Share it if they seem nice', 'You cannot know their intent from what they say.'),
+        wrong('Share it for just a minute', 'A minute is enough for them to know where you are.'),
+      ]),
+      q('Photos you put online can stay there for a long time.', [
+        right('True, so I should think before posting', 'Exactly! Think before posting, because deleting is not guaranteed.'),
+        wrong('False, they disappear on their own', 'Photos get copied and saved.'),
+        wrong('False, only my friends can see them', 'They can spread beyond your friends.'),
+      ]),
+      q('Your account privacy settings:', [
+        right('I check them now and then', 'Right! Updates sometimes change your settings.'),
+        wrong('They do not matter', 'They decide who sees your information.'),
+        wrong('I keep everything public', 'That exposes your details to everyone.'),
+      ]),
+      q('Someone asks you for personal photos. What do you do?', [
+        right('Say no and tell an adult right away', 'Right! Report the account too.'),
+        wrong('Send a small photo', 'Any personal photo puts you at risk.'),
+        wrong('Send it even though I am uncomfortable', 'You never have to do something you are not comfortable with.'),
+      ]),
+    ],
+  },
+  {
+    id: 'friends',
+    name: 'Kindness Square',
+    topic: 'Cyberbullying and kindness',
+    emoji: '🤝',
+    color: '#5ed6a8',
+    accent: '#ffb020',
+    ground: '#ffd98a',
+    blurb: 'Words online hurt like words in person. Here you learn to stand up, protect yourself and protect your friends.',
+    x: -28, z: 38, top: 3, r: 11,
+    summary: 'Cyberbullying: repeated cruelty through messages or comments. The right move: keep the evidence, block and report, talk to an adult you trust, and support whoever is being bullied.',
+    decisions: [
+      d('friends-1', 'Your friend is being hurt', 'In the class group, some people make fun of your friend Mazen every day.', 'What do you do?', [
+        right('Stand up for him and tell an adult', 'Hero! Support and reporting stop bullying.'),
+        wrong('Laugh along so they do not turn on me', 'Staying quiet encourages them.'),
+        wrong('Answer them with insults', 'That makes the problem bigger.'),
+      ], 'Be the friend who shows up.'),
+      d('friends-2', 'You are upset with a friend', 'Your friend said something in the game that upset you.', 'Best move?', [
+        right('Talk to them calmly, one to one', 'Right! Calm words fix more than harsh ones.'),
+        wrong('Write a post making fun of them', 'That is bullying in front of everyone.'),
+        wrong('Tell everyone about it', 'That widens the problem.'),
+      ], 'Talk instead of attacking.'),
+      d('friends-3', 'Someone is picking on you', 'Someone sends you nasty messages every day in the game.', 'What do you do?', [
+        right('Block, report and talk to an adult', 'Right! You are in the right, and you deserve support.'),
+        wrong('Stay quiet and put up with it', 'Silence is not a fix.'),
+        wrong('Answer in the same style', 'Answering with anger makes it bigger.'),
+      ], 'Blocking and reporting is your right.'),
+    ],
+    quiz: [
+      q('What is cyberbullying?', [
+        right('Repeated cruelty to someone through messages or comments', 'Right! Repetition and cruelty are the key.'),
+        wrong('One argument between friends', 'An ordinary disagreement is not bullying.'),
+        wrong('A comment you do not like', 'A difference of opinion is not bullying.'),
+      ]),
+      q('Someone keeps mocking you. What do you do?', [
+        right('Block, report and tell an adult', 'Right! And do not keep it to yourself.'),
+        wrong('Answer with the same words', 'That gives it more energy.'),
+        wrong('Delete the game and leave my friends', 'Why give up something you love because of one person who is wrong?'),
+      ]),
+      q('Your friend says someone is threatening them. What do you do?', [
+        right('Listen and encourage them to tell an adult', 'Right! Support first, then the protective steps.'),
+        wrong('Tell them not to make a big deal of it', 'That leaves them feeling alone.'),
+        wrong('Confront the bully myself', 'That can put you in danger too.'),
+      ]),
+      q('Kind words online:', [
+        right('Have the same effect as kind words in person', 'Right! One good word makes a real difference.'),
+        wrong('Do not matter since we cannot see each other', 'Feelings do not need us to be in the same room.'),
+        wrong('Are never read', 'Every word lands.'),
+      ]),
+      q('If you got it wrong with a friend online:', [
+        right('Apologise and make it right', 'Right! Apologising is strength, not weakness.'),
+        wrong('Carry on so it does not look like I was wrong', 'Apologising keeps the friendship.'),
+        wrong('Delete the message and pretend I did not see it', 'Deleting does not erase the trace.'),
+      ]),
+    ],
+  },
+  {
+    id: 'lab',
+    name: 'Update Workshop',
+    topic: 'Links, updates and backups',
+    emoji: '🧪',
+    color: '#9be36a',
+    accent: '#4b4a6b',
+    ground: '#b8d8c8',
+    blurb: 'A device needs care like anything else: updates, backups, and caution around strange links.',
+    x: -46, z: -14, top: 4, r: 11,
+    summary: 'Device safety: get software from the official source, install system updates, back up your files, and stay away from strange shortened links.',
+    decisions: [
+      d('lab-1', 'A strange free app', 'You find a "free hacker" app on a strange site and it asks for permission to everything.', 'What do you do?', [
+        right('Do not install it, look for an official alternative', 'Right! Asking for everything is a danger sign.'),
+        wrong('Install it because it is free', 'Free can cost you your device and your data.'),
+        wrong('Install it and turn the permissions off later', 'It can take what it wants before you do.'),
+      ], 'Official source first.'),
+      d('lab-2', 'A system update', 'A notice appears: "A new security update is ready to install."', 'What do you do?', [
+        right('Install it as soon as I can', 'Right! Updates close the holes scammers already know about.'),
+        wrong('Put it off until I feel like it', 'Every day you wait is an open hole.'),
+        wrong('Turn updates off for good', 'That leaves your device weaker.'),
+      ], 'Keep your device updated.'),
+      d('lab-3', 'A backup', 'You have important photos and projects on your device.', 'What is the safest step?', [
+        right('Keep a backup in two places', 'Great! A backup saves you when the device fails.'),
+        wrong('Leave them only on the device', 'If the device dies, everything goes.'),
+        wrong('Upload them to a public group', 'That exposes your files to everyone.'),
+      ], 'Two copies beat no copies.'),
+    ],
+    quiz: [
+      q('What is a sign that a link is suspicious?', [
+        right('A strange short address that asks for details', 'Right! Shortening hides where it really goes.'),
+        wrong('It is blue', 'Colour is not a sign.'),
+        wrong('It is written in English', 'Language is not a sign.'),
+      ]),
+      q('System updates:', [
+        right('Matter because they close security holes', 'Right! Make it a habit.'),
+        wrong('Slow the device down, so they do not matter', 'Sometimes they even speed it up.'),
+        wrong('Are only needed once a year', 'Updates come out all the time.'),
+      ]),
+      q('Where do you get software?', [
+        right('From the official site or the official store', 'Right! That lowers the risk of harmful software.'),
+        wrong('From the first link in a search', 'It might be a fake ad.'),
+        wrong('From a group that shares files', 'Nothing guarantees those files are safe.'),
+      ]),
+      q('When does a backup help you?', [
+        right('When the device breaks or files get lost', 'Right! It brings your files back fast.'),
+        wrong('When the internet goes down', 'Not related.'),
+        wrong('When you start a new game', 'Not related.'),
+      ]),
+      q('Your device got slow and windows open by themselves. What do you do?', [
+        right('Tell an adult and get the device checked', 'Right! Something harmful may be on it.'),
+        wrong('Carry on as normal', 'The problem can grow.'),
+        wrong('Download a cleaner from a random link', 'That can make it worse.'),
+      ]),
+    ],
+  },
+]
+
+export const BOSS: Boss = {
+  name: 'Haku',
+  title: 'King of digital traps',
+  intro: 'I am Haku! I will make every NEXO island tap my links!',
+  taunt: 'You will never tell me apart from the real thing!',
+  finale: 'Done! My fake messages are gone and the NEXO islands are safe. You are a real hero, NEXO hero!',
+  letters: [
+    { text: 'Win 1000 gems now!', fake: true },
+    { text: 'Your account closes in one hour!', fake: true },
+    { text: 'A free gift from your friend!', fake: true },
+    { text: 'Tap here to become famous!', fake: true },
+    { text: 'Free verification code, just send your details', fake: true },
+    { text: 'Last chance! Tap fast', fake: true },
+    { text: 'The game update is in Settings', fake: false },
+    { text: 'Class meeting tomorrow at 5', fake: false },
+    { text: 'Welcome back, hero!', fake: false },
+    { text: 'Your progress was saved', fake: false },
+  ],
+  quiz: [
+    q('Haku sends you "Tap fast before the offer ends". What do you do?', [
+      right('Wait, think and ask', 'Right! Rushing you is the first danger sign.'),
+      wrong('Tap fast', 'That is exactly what he wants.'),
+      wrong('Forward it to everyone', 'That spreads the trap.'),
+    ]),
+    q('What protects your account most, even if the password leaks?', [
+      right('Two-step verification', 'Right! The second step protects the account.'),
+      wrong('A short password', 'That is the weakest protection.'),
+      wrong('A strange username', 'That is not protection.'),
+    ]),
+    q('Someone asks for your personal details for a "prize". What do you do?', [
+      right('Refuse and report it', 'Right! No prize is worth your privacy.'),
+      wrong('Send the details', 'That is a classic trap.'),
+      wrong('Send only some of them', 'Even a little is risky.'),
+    ]),
+  ],
+}
+
+export const BADGES: Badge[] = [
+  { id: 'first-phish', name: 'Hawk Eye', desc: 'Spotted your first phishing message', emoji: '🦅' },
+  { id: 'streak-5', name: 'Fire Streak', desc: '5 correct answers in a row', emoji: '🔥' },
+  { id: 'mail-champ', name: 'Bay Guardian', desc: 'Finished Mail Bay', emoji: '✉️' },
+  { id: 'locks-champ', name: 'Castle Lord', desc: 'Finished Password Castle', emoji: '🔐' },
+  { id: 'privacy-champ', name: 'Oasis Keeper', desc: 'Finished Secret Oasis', emoji: '🌸' },
+  { id: 'friends-champ', name: 'Kind Heart', desc: 'Finished Kindness Square', emoji: '🤝' },
+  { id: 'lab-champ', name: 'Workshop Teacher', desc: 'Finished Update Workshop', emoji: '🧪' },
+  { id: 'boss', name: 'NEXO Hero', desc: 'Defeated Haku', emoji: '🏆' },
+]
+
+export const GUIDE_TIPS: string[] = [
+  'The game is for teaching, not scaring: praise the attempt even when the answer is wrong.',
+  'The golden rule "wait, think, ask" fits every digital situation.',
+  'Remind children to tell an adult they trust if anything feels wrong.',
+]
+
+/** Rafiq's idle tips on the HUD. */
+export const OWL_TIPS: string[] = [
+  'Owl tip: any message that says "hurry!" can wait a little.',
+  'Secret fact: real banks and real games never ask for your password in a message.',
+  'A strong password is like a good sandwich: long, made of many things, and nobody takes it from you.',
+  'Not sure about a message? Open the official site yourself instead of tapping the link.',
+  'Three golden letters are hidden around every island... keep an eye out!',
+  'Fall off an island? Do not worry, the flying shield catches you and puts you back.',
+  'The word "phishing" comes from fishing: the scammer throws bait and waits for a bite.',
+  'Kind words online work exactly like kind words in person.',
+]
+
+/** Suggested secret nicknames on the hero screen. */
+export const NICKS: string[] = ['NEXO Falcon', 'Safety Star', 'Thunder Shield', 'Guardian Moon', 'Code Eagle', 'Net Knight', 'Clever Owl', 'Cautious Comet', 'Brave Bolt', 'Safety Ray']
+
+/** World names and one-line descriptions. */
+export const THEME_NAMES: ThemeNames = {
+  story: { name: 'Story World', desc: 'Warm sunset islands, calm and friendly' },
+  neon: { name: 'Neon City', desc: 'A glowing digital city at night, loud and electric' },
+  paper: { name: 'Egyptian Paper Sky', desc: 'Paper and cardboard islands with Egyptian patterns' },
+}

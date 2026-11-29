@@ -1,8 +1,8 @@
 import type { Audio } from '../engine/audio'
 import type { I18n } from '../engine/i18n'
 import type { Input } from '../engine/input'
-import type { Hero, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
-import { BADGES, BOSS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, SHIELDS_PER_ISLAND, XP, type Option, type Question, OWL_JOIN_LEVEL } from '../game/content'
+import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
+import { BADGES, BOSS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
 import type { Compass, Hint } from '../game/game'
 import type { Progress, ProgressEvent } from '../game/progress'
 import { formatClock, islandStars, levelInfo, quizPoints, shuffled, totalStars } from '../game/rules'
@@ -36,17 +36,6 @@ const ICON = {
   speaker: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"/><path d="M16 8a5 5 0 0 1 0 8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
 }
 
-const NICKS = ['صقر نِكسو', 'نجمة الأمان', 'درع البرق', 'قمر الحماية', 'نسر الكود', 'فارس الشبكة', 'بومة الذكاء', 'نيزك الحذر', 'برق الشجاعة', 'شعاع الأمان']
-const OWL_TIPS = [
-  'نصيحة من بومة: أي رسالة بتقولك «بسرعة!» خليها تستنى شوية.',
-  'معلومة سرية: البنوك والألعاب الحقيقية عمرها ما بتطلب الباسورد في رسالة.',
-  'الباسورد القوي زي ساندوتش الفول المحترم: طويل، ومتكوّن من حاجات كتير، ومحدش ياخده منك.',
-  'لو مش متأكد من رسالة، افتح الموقع الرسمي بنفسك بدل ما تدوس على اللينك.',
-  'في ٣ جوابات دهبية مستخبية حوالين كل جزيرة... عينك عليها!',
-  'لو وقعت من الجزيرة ماتقلقش، الدرع الطاير هيلقطك ويرجّعك.',
-  'كلمة «فيشينج» جاية من صيد السمك: المحتال بيرمي الطُعم ويستنى حد يعضّ.',
-  'الكلمة الحلوة أونلاين ليها نفس تأثير الكلمة الحلوة في الحقيقة.',
-]
 
 const GLYPH = {
   keyboard: { keys: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>', jump: '<kbd class="wide">Space</kbd>', talk: '<kbd>E</kbd>' },
@@ -247,7 +236,7 @@ export class Ui {
     if (compass) {
       this.q<HTMLElement>('.hud-compass-arrow').style.transform = `rotate(${-compass.angle}rad)`
       const label = compass.kind === 'bridge' ? this.t('target.bridge', { island: ISLANDS[compass.island].name }) : this.t(`target.${compass.kind}`)
-      this.set('target', `${label} · ${this.i18n.n(Math.round(compass.distance))} م`)
+      this.set('target', `${label} · ${this.t('hud.meters', { n: this.i18n.n(Math.round(compass.distance)) })}`)
     }
 
     // «رفيق» idle tips.
@@ -414,7 +403,7 @@ export class Ui {
     const card = this.q('.dialog-card')
     card.dataset.kind = f?.kind ?? ''
     if (!f) return
-    const head = (kicker: string, title: string, emoji = '') => `<div class="d-head">${emoji ? `<span class="d-emoji">${emoji}</span>` : ''}<div><small>${kicker}</small><h2>${title}</h2></div><button class="d-speak" data-action="speak" aria-label="اقرا بصوت">${ICON.speaker}</button></div>`
+    const head = (kicker: string, title: string, emoji = '') => `<div class="d-head">${emoji ? `<span class="d-emoji">${emoji}</span>` : ''}<div><small>${kicker}</small><h2>${title}</h2></div><button class="d-speak" data-action="speak" aria-label="${this.t('quiz.readAloud')}">${ICON.speaker}</button></div>`
     const dots = (n: number, at: number, states: string[] = []) => `<div class="d-dots">${Array.from({ length: n }, (_, k) => `<i class="${k === at ? 'is-now' : ''} ${states[k] ?? ''}"></i>`).join('')}</div>`
     let html = ''
     const texts: string[] = []
@@ -505,7 +494,7 @@ export class Ui {
     const answered = 'answered' in f && f.answered
     slot.innerHTML = `<div class="opts">${list.map((o, k) => {
       const state = answered ? (o.correct ? 'is-right' : k === picked ? 'is-wrong' : 'is-dim') : ''
-      const mark = answered && (o.correct || k === picked) ? `<i>${o.correct ? ICON.check : ICON.cross}</i>` : `<i class="opt-n">${['أ', 'ب', 'ج', 'د'][k]}</i>`
+      const mark = answered && (o.correct || k === picked) ? `<i>${o.correct ? ICON.check : ICON.cross}</i>` : `<i class="opt-n">${this.optLetter(k)}</i>`
       return `<button data-nav class="opt ${state}" data-opt="${k}" ${answered ? 'disabled' : ''}>${mark}<span></span></button>`
     }).join('')}</div>`
     slot.querySelectorAll('.opt span').forEach((el, k) => (el.textContent = list[k].text))
@@ -683,7 +672,7 @@ export class Ui {
     r.innerHTML = `<dl class="report-grid">
       <div><dt>${this.t('guide.player')}</dt><dd class="rp-name"></dd></div>
       <div><dt>${this.t('guide.level')}</dt><dd>${this.i18n.n(levelInfo(d.xp).level)} (${this.i18n.n(d.xp)} XP)</dd></div>
-      <div><dt>${this.t('guide.accuracy')}</dt><dd>${this.i18n.n(acc)}٪ (${this.i18n.n(d.correct)}/${this.i18n.n(d.answered)})</dd></div>
+      <div><dt>${this.t('guide.accuracy')}</dt><dd>${this.i18n.pct(acc)} (${this.i18n.n(d.correct)}/${this.i18n.n(d.answered)})</dd></div>
       <div><dt>${this.t('guide.time')}</dt><dd>${formatClock(d.playSeconds)}</dd></div>
       <div><dt>${this.t('guide.badges')}</dt><dd>${this.i18n.n(d.badges.length)}/${this.i18n.n(BADGES.length)}</dd></div>
     </dl>
@@ -715,7 +704,7 @@ export class Ui {
       t.querySelector('span')!.textContent = on ? this.t('settings.on') : this.t('settings.off')
     }
     for (const b of this.qa<HTMLButtonElement>('.seg button')) {
-      const key = b.parentElement!.dataset.setting as 'quality' | 'fontScale'
+      const key = b.parentElement!.dataset.setting as 'quality' | 'fontScale' | 'locale'
       const current = String(d[key])
       b.setAttribute('aria-pressed', String(b.dataset.value === current))
     }
@@ -730,8 +719,9 @@ export class Ui {
     try {
       speechSynthesis.cancel()
       const u = new SpeechSynthesisUtterance(text.replace(/[«»]/g, ''))
-      u.lang = 'ar-EG'
-      const voice = speechSynthesis.getVoices().find(v => v.lang.startsWith('ar'))
+      const lang = this.i18n.locale === 'en' ? 'en-GB' : 'ar-EG'
+      u.lang = lang
+      const voice = speechSynthesis.getVoices().find(v => v.lang.startsWith(lang.slice(0, 2)))
       if (voice) u.voice = voice
       u.rate = 0.95
       speechSynthesis.speak(u)
@@ -770,6 +760,12 @@ export class Ui {
       const key = target.parentElement!.dataset.setting
       if (key === 'quality') this.actions.settings({ quality: target.dataset.value as Quality })
       if (key === 'fontScale') this.actions.settings({ fontScale: Number(target.dataset.value) })
+      if (key === 'locale' && target.dataset.value !== this.i18n.locale) {
+        // Content and layout are built once per language, so switch by reloading.
+        this.actions.settings({ locale: target.dataset.value as Locale })
+        location.reload()
+        return
+      }
       this.refreshSettings()
       this.audio.play('ui')
       return
@@ -919,7 +915,7 @@ export class Ui {
     for (const el of this.root.querySelectorAll<HTMLElement>('[data-i18n-label]')) el.setAttribute('aria-label', this.t(el.dataset.i18nLabel!))
     for (const el of this.root.querySelectorAll<HTMLInputElement>('[data-i18n-placeholder]')) el.placeholder = this.t(el.dataset.i18nPlaceholder!)
     this.hudCache.clear()
-    document.title = `${this.t('game.latin')} – ${this.t('game.title')}`
+    document.title = this.t('game.docTitle')
   }
 
   private set(slot: string, html: string): boolean {
@@ -928,6 +924,11 @@ export class Ui {
     const el = this.root.querySelector(`[data-slot="${slot}"]`)
     if (el) el.innerHTML = html
     return true
+  }
+
+  /** Option labels: Latin letters in English, Arabic letters in Arabic. */
+  private optLetter(index: number): string {
+    return (this.i18n.locale === 'en' ? ['A', 'B', 'C', 'D'] : ['أ', 'ب', 'ج', 'د'])[index] ?? ''
   }
 
   private q<T extends HTMLElement = HTMLElement>(sel: string): T {
@@ -943,7 +944,7 @@ export class Ui {
       `<label class="row"><span data-i18n="${label}"></span><input data-nav type="range" name="${name}" min="${min}" max="${max}" step="${step}"></label>`
     const toggle = (setting: string, label: string) =>
       `<div class="row"><span data-i18n="${label}"></span><button data-nav class="toggle" data-setting="${setting}" aria-pressed="false"><i></i><span></span></button></div>`
-    const logo = `<div class="logo"><img class="logo-img logo-light" src="./ui/logo-full-light.webp" alt="NEXO – نِكسو"><img class="logo-img logo-dark" src="./ui/logo-full-dark.webp" alt="NEXO – نِكسو"></div>`
+    const logo = `<div class="logo"><img class="logo-img logo-light" src="./ui/logo-full-light.webp" alt="NEXO"><img class="logo-img logo-dark" src="./ui/logo-full-dark.webp" alt="NEXO"></div>`
     return /* html */ `
 <section class="screen screen-boot is-active" data-screen="boot">
   <div class="boot-sky" aria-hidden="true">
@@ -951,7 +952,7 @@ export class Ui {
     <i class="boot-cloud cloud-a"></i><i class="boot-cloud cloud-b"></i>
   </div>
   <div class="boot-card">
-    <div class="boot-logo"><img class="logo-img logo-light" src="./ui/logo-full-light.webp" alt="NEXO – نِكسو"><img class="logo-img logo-dark" src="./ui/logo-full-dark.webp" alt="NEXO – نِكسو"></div>
+    <div class="boot-logo"><img class="logo-img logo-light" src="./ui/logo-full-light.webp" alt="NEXO"><img class="logo-img logo-dark" src="./ui/logo-full-dark.webp" alt="NEXO"></div>
     <p class="boot-tagline" data-i18n="game.tagline"></p>
     <div class="boot-bar"><i></i><span class="boot-pct">0%</span></div>
     <div class="boot-label" data-i18n="boot.loading"></div>
@@ -1058,6 +1059,9 @@ export class Ui {
         ${toggle('hints', 'settings.hints')}
       </fieldset>
       <fieldset><legend data-i18n="settings.display"></legend>
+        <div class="row"><span data-i18n="settings.language"></span><div class="seg" data-setting="locale">
+          <button data-nav data-value="ar">العربية</button><button data-nav data-value="en">English</button>
+        </div></div>
         <div class="row"><span data-i18n="settings.font"></span><div class="seg" data-setting="fontScale">
           <button data-nav data-value="1" data-i18n="settings.font.s"></button><button data-nav data-value="1.15" data-i18n="settings.font.m"></button><button data-nav data-value="1.3" data-i18n="settings.font.l"></button>
         </div></div>

@@ -2,7 +2,7 @@
  * Versioned local save. Everything the player keeps between sessions lives in one JSON record so
  * it is easy to migrate. Corrupt or foreign data falls back to defaults instead of crashing.
  */
-export type Locale = 'ar'
+export type Locale = 'ar' | 'en'
 export type Quality = 'low' | 'medium' | 'high'
 export type Hero = 'boy' | 'girl'
 export type ThemeId = 'story' | 'neon' | 'paper'
@@ -125,7 +125,7 @@ export function parseSave(raw: string | null): SaveData {
   }
   return {
     version: 2,
-    locale: 'ar',
+    locale: data.locale === 'en' ? 'en' : 'ar',
     musicVolume: clamp01(data.musicVolume, base.musicVolume),
     sfxVolume: clamp01(data.sfxVolume, base.sfxVolume),
     muted: data.muted === true,
@@ -160,6 +160,21 @@ export function parseSave(raw: string | null): SaveData {
 export function insertScore(board: ScoreEntry[], entry: ScoreEntry): { board: ScoreEntry[]; rank: number } {
   const next = [...board, entry].sort((a, b) => b.score - a.score || a.seconds - b.seconds || a.at - b.at).slice(0, LEADERBOARD_SIZE)
   return { board: next, rank: next.indexOf(entry) }
+}
+
+/**
+ * The stored language, read before anything renders. Modules that build text at import time
+ * (content, i18n) use this instead of waiting for a SaveStore instance.
+ */
+export function readStoredLocale(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Locale {
+  try {
+    const raw = storage?.getItem(SAVE_KEY) ?? null
+    if (!raw) return 'ar'
+    const parsed = JSON.parse(raw) as { locale?: unknown } | null
+    return parsed && parsed.locale === 'en' ? 'en' : 'ar'
+  } catch {
+    return 'ar'
+  }
 }
 
 export class SaveStore {

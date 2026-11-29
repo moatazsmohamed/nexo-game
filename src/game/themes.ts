@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { ThemeId } from '../engine/save'
-import { ISLANDS } from './content'
+import { ISLANDS, THEME_NAMES } from './content'
 
 /**
  * Three switchable art directions. Geometry is built once; every mesh takes its material from a
@@ -53,8 +53,7 @@ const mix = (a: string, b: string, t: number) => '#' + new THREE.Color(a).lerp(n
 export const THEMES: Record<ThemeId, Theme> = {
   story: {
     id: 'story',
-    name: 'عالم الحواديت',
-    desc: 'جزر دافئة وقت الغروب، هادية وودودة',
+    ...THEME_NAMES.story,
     skyTop: '#4f8fe0', horizon: '#ffd9b8', fogNear: 60, fogFar: 190,
     sun: '#fff0d8', sunI: 2.2, hemiSky: '#cfe8ff', hemiGround: '#7a5d48', hemiI: 1.05, exposure: 1,
     stars: false, edges: null, cloudTop: '#ffffff', cloudBottom: '#f3d6d6',
@@ -70,8 +69,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   neon: {
     id: 'neon',
-    name: 'مدينة النيون',
-    desc: 'مدينة رقمية متوهجة بالليل، حماسية وتِك',
+    ...THEME_NAMES.neon,
     skyTop: '#0a0730', horizon: '#3b1f6e', fogNear: 50, fogFar: 170,
     sun: '#b9c8ff', sunI: 1.1, hemiSky: '#6c7cff', hemiGround: '#1a0f33', hemiI: 0.9, exposure: 1.15,
     stars: true, edges: { color: '#5ef2ff', opacity: 0.85 }, cloudTop: '#5b4aa8', cloudBottom: '#24164f',
@@ -94,8 +92,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   paper: {
     id: 'paper',
-    name: 'سماء الورق المصري',
-    desc: 'جزر من ورق وكرتون بزخارف مصرية',
+    ...THEME_NAMES.paper,
     skyTop: '#59b7e8', horizon: '#fbe7c0', fogNear: 70, fogFar: 210,
     sun: '#fff6e6', sunI: 2.4, hemiSky: '#fff4dc', hemiGround: '#9a6a3c', hemiI: 1.15, exposure: 1,
     stars: false, edges: { color: '#4a2f1d', opacity: 0.9 }, cloudTop: '#fffaf0', cloudBottom: '#efdcbc',
