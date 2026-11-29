@@ -475,6 +475,72 @@ export const ISLANDS: IslandSpec[] = [
       ]),
     ],
   },
+  {
+    id: 'screentime',
+    name: 'Screen Time',
+    topic: 'Sleep and screen time',
+    emoji: '⏰',
+    color: '#7ec8ff',
+    accent: '#ffd479',
+    ground: '#b6d9f2',
+    blurb: 'Screens can eat your whole day. Learn to set your own time and sleep early without a fight.',
+    x: -55, z: 18, top: 3, r: 11,
+    summary: 'Screen time and sleep: a screen is not the enemy, but if you let it set your day, sleep, homework and school all slip. The rule: a set time, a timer that ends it, and the phone outside your room at night.',
+    decisions: [
+      d('screentime-1', 'One more episode', 'It is 11pm, the show has one episode left, and it says "next episode is even better". You have school tomorrow.', 'What do you do?', [
+        right('I stop the show and set my bedtime', 'Right! The next episode waits for you tomorrow. Lost sleep does not come back.'),
+        wrong('One more, then I sleep', 'One more becomes three, and the morning is rough.'),
+        wrong('I finish the whole season', 'That is not you choosing; that is the screen choosing for you.'),
+      ], 'The next episode waits for you tomorrow; sleep does not.'),
+      d('screentime-2', 'Homework or the game', 'You are back from school, homework is waiting, and the game is open in front of you.', 'What do you do?', [
+        right('I finish homework first, then play for a set time', 'Right! Homework goes faster when nothing is waiting for you.'),
+        wrong('I play a bit first, homework after', '"A bit" turns into an hour, and homework gets done tired.'),
+        wrong('I do both at the same time', 'Both take longer and come out worse.'),
+      ], 'Homework first, then play for a set time.'),
+      d('screentime-3', 'A grown-up says stop', 'Your mum says put the phone down now, and you are right in the middle of something you love.', 'What do you do?', [
+        right('I stop, tell her I was mid-thing, and agree a time with her', 'Right! Calm words get you more than sulking does.'),
+        wrong('I get upset and shut my door', 'Being upset does not buy extra time; it just makes the day bad for everyone.'),
+        wrong('I keep going and say "one minute" every time', '"One minute" repeats, and calm words get there faster.'),
+      ], 'Agree a time instead of sulking.'),
+      d('screentime-4', 'Morning before school', 'You woke up late, school is fifteen minutes away, and your hand already reached for the phone.', 'What do you do?', [
+        right('I get ready first and leave the phone until I go out', 'Right! Morning is for getting ready, not for the screen.'),
+        wrong('I open the phone for "a minute" while I get ready', 'A minute becomes ten, and you are late for school.'),
+        wrong('I ask a grown-up to drive me late', 'That turns your delay into someone else problem.'),
+      ], 'Morning is for getting ready, not for the screen.'),
+    ],
+    bonus: q('You slept late because of the phone and could not get up. Best fix for next time?', [
+      right('Leave the phone outside my room and set a fixed bedtime', 'Right! Phone away makes sleep easier, and a fixed time makes the morning easier.'),
+      wrong('Drink coffee in the morning to wake up', 'Coffee does not replace sleep, and it can make tonight harder.'),
+      wrong('Sleep during class to catch up', 'That makes it worse; the fix is at night, not in class.'),
+    ]),
+    quiz: [
+      q('About how much sleep do you need at your age?', [
+        right('8 to 10 hours', 'Right! That is what keeps focus and mood steady.'),
+        wrong('4 or 5 hours is enough', 'That is far too little, and school shows it.'),
+        wrong('12 hours every day', 'That is a lot; the body likes a steady routine.'),
+      ]),
+      q('What does the phone do right before bed?', [
+        right('It makes falling asleep harder', 'Right! Light and stimulation keep your brain awake.'),
+        wrong('It makes you fall asleep faster', 'The opposite happens.'),
+        wrong('It has no effect at all', 'When you measure it, the difference shows.'),
+      ]),
+      q('Best way to manage screen time?', [
+        right('A set time with a timer that ends it', 'Right! The timer takes the decision off you.'),
+        wrong('Stay on until I get bored', 'Boredom is not a plan, and it eats the day.'),
+        wrong('Delete every app', 'That is hard to keep up; managing beats banning.'),
+      ]),
+      q('A grown-up says stop while you are mid-something you love. Best move?', [
+        right('I stop and agree a time with them', 'Right! Agreeing makes next time easier.'),
+        wrong('I get upset and shut the door', 'Being upset makes the day bad and buys no time.'),
+        wrong('I keep going and say one minute', '"One minute" repeats and lowers trust.'),
+      ]),
+      q('Best thing to do instead of the screen when you feel bored?', [
+        right('Move, play outside or read', 'Right! Your body and your head both get a break from the screen.'),
+        wrong('Scroll until I get bored of it', 'Same thing, only longer.'),
+        wrong('Sleep because I am bored', 'Bored is not tired, and daytime sleep wrecks night sleep.'),
+      ]),
+    ],
+  },
 ]
 
 export const BOSS: Boss = {
@@ -539,6 +605,7 @@ export const BADGES: Badge[] = [
   { id: 'lab-champ', name: 'Workshop Teacher', desc: 'Finished Update Workshop', emoji: '🧪' },
   { id: 'strangers-champ', name: 'Garden Guardian', desc: 'Finished New Friends Garden', emoji: '🌱' },
   { id: 'images-champ', name: 'Fake Spotter', desc: 'Finished the Image Factory', emoji: '🖼️' },
+  { id: 'screentime-champ', name: 'Sleep Hero', desc: 'Finished Screen Time', emoji: '⏰' },
   { id: 'challenge-ace', name: 'Trap Hunter', desc: "Scored 10 of 12 in Haku's challenge", emoji: '🕵️' },
   { id: 'boss', name: 'NEXO Hero', desc: 'Defeated Haku', emoji: '🏆' },
 ]
