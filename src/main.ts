@@ -242,6 +242,8 @@ boot().catch(err => {
   console.error(err)
   const label = document.querySelector('.boot-label')
   const retry = document.querySelector('.boot-retry')
-  if (label) label.textContent = 'حصلت مشكلة واحنا بنحمّل اللعبة. اتأكد إن الجهاز بيدعم WebGL وجرّب تاني.'
+  if (label) label.textContent = document.documentElement.lang === 'en'
+    ? 'Something went wrong while loading the game. Check that your device supports WebGL and try again.'
+    : 'حصلت مشكلة واحنا بنحمّل اللعبة. اتأكد إن الجهاز بيدعم WebGL وجرّب تاني.'
   retry?.classList.remove('is-hidden')
 })

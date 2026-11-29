@@ -242,7 +242,7 @@ body[data-theme='paper'] .logo-text { color: #f2b134; filter: drop-shadow(4px 5p
 fieldset { margin: 0; padding: 10px 14px 6px; border: 3px solid var(--ink-soft); border-radius: 14px; }
 legend { padding: 0 8px; font: 800 1rem var(--display); color: var(--accent-2); }
 .fs-world .theme-picker { gap: 8px; }
-.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; font-weight: 700; font-size: 0.95rem; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; font-weight: 700; font-size: 0.95rem; }
 input[type='range'] { --fill: 50%; appearance: none; -webkit-appearance: none; width: 130px; height: 14px; border-radius: 8px; background: linear-gradient(270deg, var(--accent) var(--fill), rgba(127, 127, 160, 0.35) var(--fill)); border: 2px solid var(--line); outline: none; cursor: pointer; direction: rtl; }
 input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 4px solid var(--line); }
 input[type='range']::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 4px solid var(--line); }
@@ -253,8 +253,8 @@ input[type='range']:focus-visible { box-shadow: 0 0 0 4px var(--accent-2); }
 .toggle[aria-pressed='true'] i { background: var(--good); }
 .toggle[aria-pressed='true'] i::after { right: 27px; }
 .toggle:focus-visible i { box-shadow: 0 0 0 4px var(--accent-2); }
-.seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 12px; border: 3px solid var(--line); }
-.seg button { padding: 8px 12px; min-height: 40px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; font-weight: 800; font-size: 0.85rem; outline: none; color: inherit; }
+.seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 3px; gap: 3px; border-radius: 12px; border: 3px solid var(--line); }
+.seg button { flex: 1 1 auto; min-width: 0; padding: 8px 12px; min-height: 40px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; font-weight: 800; font-size: 0.85rem; outline: none; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seg button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
 .seg button:focus-visible { box-shadow: 0 0 0 3px var(--accent-2); }
 
@@ -470,3 +470,21 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 .victory-pair img { height: min(22vh, 170px); width: auto; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 16px; border: 3px solid var(--line); }
 .victory-pair img[data-portrait='rafeeq'] { aspect-ratio: 3 / 4; }
 .owl-bubble img { object-fit: cover; }
+
+/* ── English (LTR) ───────────────────────────────────────────────────────
+   The Arabic build is laid out right to left throughout; these overrides flip the
+   handful of places that hard-code a side. Everything else uses logical flow. */
+html[dir='ltr'] #ui { direction: ltr; }
+html[dir='ltr'] .title-block { right: auto; left: calc(clamp(20px, 6vw, 90px) + var(--safe-l)); }
+html[dir='ltr'] .title-worlds { left: auto; right: calc(clamp(16px, 3vw, 40px) + var(--safe-r)); }
+html[dir='ltr'] .hud-level small { text-align: left; }
+html[dir='ltr'] .guide-lessons, html[dir='ltr'] .guide-tips { padding-right: 0; padding-left: 20px; }
+html[dir='ltr'] .boss-phases { padding-right: 0; padding-left: 22px; }
+html[dir='ltr'] .card-pick { text-align: left; }
+html[dir='ltr'] input[type='range'] {
+  direction: ltr;
+  background: linear-gradient(90deg, var(--accent) var(--fill), rgba(127, 127, 160, 0.35) var(--fill));
+}
+@media (max-width: 600px) {
+  html[dir='ltr'] .title-block { right: auto; left: 50%; transform: translate(-50%, -60%); }
+}

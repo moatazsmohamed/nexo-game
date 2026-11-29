@@ -168,5 +168,9 @@
   "credits.fonts": "الخطوط: Baloo Bhaijaan 2 و Noto Kufi Arabic (OFL)",
   "owl.joined": "رفيق فتح جناحه وبقى يطير معاك في كل مكان 🦉",
   "boot.tipLabel": "نصيحة أثناء التحميل:",
-  "boot.tip": "رفيق بيقعد على كتفك من الأول، وبيفتح جناحه ويطير معاك من المستوى ٥."
+  "boot.tip": "رفيق بيقعد على كتفك من الأول، وبيفتح جناحه ويطير معاك من المستوى ٥.",
+  "game.docTitle": "NEXO – نِكسو",
+  "settings.language": "اللغة",
+  "hud.meters": "{n} م",
+  "quiz.readAloud": "اقرا بصوت"
 }
