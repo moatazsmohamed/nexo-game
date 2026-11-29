@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ISLANDS, LETTERS_PER_ISLAND, XP } from '../src/game/content'
-import { bossUnlocked, formatClock, heroScore, islandStars, islandUnlocked, levelInfo, newBadges, quizPoints, shuffled, totalStars, xpForLevel } from '../src/game/rules'
+import { bossUnlocked, challengeUnlocked, challengeXp, formatClock, heroScore, islandStars, islandUnlocked, levelInfo, newBadges, quizPoints, shuffled, totalStars, xpForLevel } from '../src/game/rules'
 import { emptyIsland, type IslandProgress } from '../src/engine/save'
 
 // Every decision of the first island, so this helper keeps working when content grows.
@@ -41,6 +41,14 @@ describe('progression rules', () => {
     expect(bossUnlocked({ islands })).toBe(false)
     for (const i of ISLANDS) islands[i.id] = done()
     expect(bossUnlocked({ islands })).toBe(true)
+  })
+
+  it('opens the challenge after the first island and pays XP per right answer', () => {
+    expect(challengeUnlocked({ islands: {} })).toBe(false)
+    expect(challengeUnlocked({ islands: { [ISLANDS[0].id]: done() } })).toBe(true)
+    expect(challengeXp(0)).toBe(0)
+    expect(challengeXp(12)).toBe(12 * XP.shield)
+    expect(challengeXp(-3)).toBe(0)
   })
 
   it('gives a speed bonus only for fast correct answers', () => {

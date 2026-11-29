@@ -47,9 +47,13 @@ export type Boss = {
 
 export type ThemeNames = Record<ThemeId, { name: string; desc: string }>
 
+export type ChallengeMessage = { text: string; fake: boolean }
+
 export type ContentBundle = {
   ISLANDS: IslandSpec[]
   BOSS: Boss
+  /** Haku's leftovers: a timed spot-the-fake round, unlocked once an island is finished. */
+  CHALLENGE: ChallengeMessage[]
   BADGES: Badge[]
   GUIDE_TIPS: string[]
   OWL_TIPS: string[]
@@ -69,6 +73,11 @@ export const XP = {
   boss: 500,
 } as const
 
+/** Seconds to judge each message in Haku's challenge round. */
+export const CHALLENGE_SECONDS = 5
+/** Correct messages needed for the challenge badge. */
+export const CHALLENGE_TARGET = 10
+
 /** Level at which the owl رفيق leaves the hub perch and flies beside the hero. */
 export const OWL_JOIN_LEVEL = 5
 
@@ -82,6 +91,7 @@ const current = contentFor(readStoredLocale())
 
 export const ISLANDS = current.ISLANDS
 export const BOSS = current.BOSS
+export const CHALLENGE = current.CHALLENGE
 export const BADGES = current.BADGES
 export const GUIDE_TIPS = current.GUIDE_TIPS
 export const OWL_TIPS = current.OWL_TIPS

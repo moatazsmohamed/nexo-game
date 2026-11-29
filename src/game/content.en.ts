@@ -3,7 +3,7 @@
  * owl tips, nicknames and world names. Same ids and same shape as content.ar.ts, which
  * tests/content.test.ts enforces.
  */
-import type { Badge, Boss, Decision, IslandSpec, Option, Question, ThemeNames } from './content'
+import type { Badge, Boss, ChallengeMessage, Decision, IslandSpec, Option, Question, ThemeNames } from './content'
 
 const d = (id: string, title: string, setup: string, question: string, options: Option[], tip: string): Decision => ({
   id, title, setup, question, options, tip,
@@ -357,6 +357,21 @@ export const BOSS: Boss = {
   ],
 }
 
+export const CHALLENGE: ChallengeMessage[] = [
+  { text: 'Win 1000 gems now!', fake: true },
+  { text: 'Class meeting tomorrow at 5', fake: false },
+  { text: 'Your account closes in one hour!', fake: true },
+  { text: 'Your progress was saved', fake: false },
+  { text: 'Send the verification code so we can restore your account', fake: true },
+  { text: 'Football at the pitch after school', fake: false },
+  { text: 'Tap here to become famous', fake: true },
+  { text: 'Message from dad: I will be a bit late for dinner', fake: false },
+  { text: 'A free prize from your friend, tap fast', fake: true },
+  { text: 'The game update is in Settings', fake: false },
+  { text: "We need your parent's details through this link", fake: true },
+  { text: 'Rafiq: remember the rule — wait, think, ask', fake: false },
+]
+
 export const BADGES: Badge[] = [
   { id: 'first-phish', name: 'Hawk Eye', desc: 'Spotted your first phishing message', emoji: '🦅' },
   { id: 'streak-5', name: 'Fire Streak', desc: '5 correct answers in a row', emoji: '🔥' },
@@ -365,6 +380,7 @@ export const BADGES: Badge[] = [
   { id: 'privacy-champ', name: 'Oasis Keeper', desc: 'Finished Secret Oasis', emoji: '🌸' },
   { id: 'friends-champ', name: 'Kind Heart', desc: 'Finished Kindness Square', emoji: '🤝' },
   { id: 'lab-champ', name: 'Workshop Teacher', desc: 'Finished Update Workshop', emoji: '🧪' },
+  { id: 'challenge-ace', name: 'Trap Hunter', desc: "Scored 10 of 12 in Haku's challenge", emoji: '🕵️' },
   { id: 'boss', name: 'NEXO Hero', desc: 'Defeated Haku', emoji: '🏆' },
 ]
 

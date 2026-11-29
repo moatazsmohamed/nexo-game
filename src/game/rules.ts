@@ -42,6 +42,16 @@ export function islandUnlocked(index: number, save: Pick<SaveData, 'islands'>): 
   return true
 }
 
+/** Haku's challenge opens as soon as one island is finished. */
+export function challengeUnlocked(save: Pick<SaveData, 'islands'>): boolean {
+  return ISLANDS.some(i => save.islands[i.id]?.done === true)
+}
+
+/** XP for a challenge run: every message judged right is worth one shield. */
+export function challengeXp(correct: number): number {
+  return Math.max(0, Math.floor(correct)) * XP.shield
+}
+
 export function bossUnlocked(save: Pick<SaveData, 'islands'>): boolean {
   return ISLANDS.every(i => save.islands[i.id]?.done)
 }

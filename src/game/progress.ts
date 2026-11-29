@@ -1,6 +1,6 @@
 import type { SaveStore, IslandProgress } from '../engine/save'
-import { BADGES, ISLANDS, XP } from './content'
-import { bossUnlocked, heroScore, islandComplete, islandUnlocked, levelInfo, newBadges } from './rules'
+import { BADGES, CHALLENGE, CHALLENGE_TARGET, ISLANDS, XP } from './content'
+import { bossUnlocked, challengeXp, heroScore, islandComplete, islandUnlocked, levelInfo, newBadges } from './rules'
 import { insertScore } from '../engine/save'
 
 export type ProgressEvent =
@@ -51,6 +51,19 @@ export class Progress {
   private patchIsland(index: number, patch: Partial<IslandProgress>): void {
     const id = ISLANDS[index].id
     this.save.update({ islands: { ...this.save.data.islands, [id]: { ...this.island(index), ...patch } } })
+  }
+
+  /** A finished Haku challenge run: XP for each message judged right, a new best, and the badge. */
+  challengeFinished(correct: number): void {
+    const total = CHALLENGE.length
+    const best = Math.max(this.save.data.challengeBest, correct)
+    this.save.update({ challengeBest: best })
+    this.addXp(challengeXp(correct), 'challenge')
+    if (correct >= CHALLENGE_TARGET && !this.save.data.badges.includes('challenge-ace')) {
+      this.save.update({ badges: [...this.save.data.badges, 'challenge-ace'] })
+      this.emit({ type: 'badge', id: 'challenge-ace' })
+    }
+    void total
   }
 
   addXp(amount: number, reason: string): void {

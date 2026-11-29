@@ -3,7 +3,7 @@
  * teacher tips, owl tips, nicknames and world names. The English twin is content.en.ts and
  * must keep the same ids and the same shape; tests/content.test.ts enforces that.
  */
-import type { Badge, Boss, Decision, IslandSpec, Option, Question, ThemeNames } from './content'
+import type { Badge, Boss, ChallengeMessage, Decision, IslandSpec, Option, Question, ThemeNames } from './content'
 
 const d = (id: string, title: string, setup: string, question: string, options: Option[], tip: string): Decision => ({
   id, title, setup, question, options, tip,
@@ -357,6 +357,21 @@ export const BOSS: Boss = {
   ],
 }
 
+export const CHALLENGE: ChallengeMessage[] = [
+  { text: 'اربح 1000 جوهرة الآن!', fake: true },
+  { text: 'اجتماع الصف بكرة الساعة 5', fake: false },
+  { text: 'حسابك هيتقفل خلال ساعة!', fake: true },
+  { text: 'تم حفظ تقدمك بنجاح', fake: false },
+  { text: 'ابعت كود التحقق عشان نرجّعلك حسابك', fake: true },
+  { text: 'مباراة كرة في الملعب بعد المدرسة', fake: false },
+  { text: 'دوس هنا عشان تبقى مشهور', fake: true },
+  { text: 'رسالة من بابا: هتأخر شوية عن العشا', fake: false },
+  { text: 'جايزة مجانية من صاحبك، دوس بسرعة', fake: true },
+  { text: 'تحديث اللعبة متاح من الإعدادات', fake: false },
+  { text: 'عايزين بيانات ولي أمرك من اللينك ده', fake: true },
+  { text: 'رفيق: افتكر القاعدة — استنى، فكّر، اسأل', fake: false },
+]
+
 export const BADGES: Badge[] = [
   { id: 'first-phish', name: 'عين الصقر', desc: 'كشفت أول رسالة تصيّد', emoji: '🦅' },
   { id: 'streak-5', name: 'سلسلة نار', desc: '5 إجابات صح على التوالي', emoji: '🔥' },
@@ -365,6 +380,7 @@ export const BADGES: Badge[] = [
   { id: 'privacy-champ', name: 'حارس الواحة', desc: 'خلصت واحة الأسرار', emoji: '🌸' },
   { id: 'friends-champ', name: 'قلب اللطف', desc: 'خلصت ساحة اللطف', emoji: '🤝' },
   { id: 'lab-champ', name: 'معلّم الورشة', desc: 'خلصت ورشة التحديثات', emoji: '🧪' },
+  { id: 'challenge-ace', name: 'صيّاد الفخاخ', desc: 'جبت ١٠ من ١٢ في تحدي هاكو', emoji: '🕵️' },
   { id: 'boss', name: 'بطل نِكسو', desc: 'هزمت هاكو', emoji: '🏆' },
 ]
 

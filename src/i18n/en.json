@@ -172,5 +172,21 @@
   "owl.joined": "Rafiq spread his wings and now flies with you everywhere 🦉",
   "boot.tipLabel": "Tip while loading:",
   "boot.tip": "Rafiq sits on your shoulder from the start, and spreads his wings to fly with you from level 5.",
-  "quiz.readAloud": "Read aloud"
+  "quiz.readAloud": "Read aloud",
+  "challenge.title": "Haku's challenge",
+  "challenge.open": "Play Haku's challenge",
+  "challenge.locked": "Finish one island first to unlock Haku's challenge.",
+  "challenge.hint": "12 messages, 5 seconds each. Tap Fake or Real before the time runs out.",
+  "challenge.fake": "Fake",
+  "challenge.real": "Real",
+  "challenge.left": "{n} left",
+  "challenge.best": "Best: {n} of {m}",
+  "challenge.done": "You got {n} of {m}",
+  "challenge.perfect": "Not one wrong! You have a hawk's eye.",
+  "challenge.again": "Try again",
+  "challenge.exit": "Back to the hub",
+  "challenge.miss": "Out of time!",
+  "challenge.of": "Message {i} of {n}",
+  "challenge.wasFake": "That one was fake.",
+  "challenge.wasReal": "That one was real."
 }

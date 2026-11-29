@@ -172,5 +172,21 @@
   "game.docTitle": "NEXO – نِكسو",
   "settings.language": "اللغة",
   "hud.meters": "{n} م",
-  "quiz.readAloud": "اقرا بصوت"
+  "quiz.readAloud": "اقرا بصوت",
+  "challenge.title": "تحدي هاكو",
+  "challenge.open": "العب تحدي هاكو",
+  "challenge.locked": "خلّص جزيرة الأول عشان تفتح تحديات هاكو.",
+  "challenge.hint": "١٢ رسالة، ٥ ثواني لكل واحدة. دوس «مزيفة» أو «حقيقية» قبل ما الوقت يخلص.",
+  "challenge.fake": "مزيفة",
+  "challenge.real": "حقيقية",
+  "challenge.left": "فاضل {n}",
+  "challenge.best": "أحسن نتيجة: {n} من {m}",
+  "challenge.done": "جبت {n} من {m}",
+  "challenge.perfect": "ولا واحدة غلط! عينك زي عين الصقر.",
+  "challenge.again": "جرّب تاني",
+  "challenge.exit": "رجوع للساحة",
+  "challenge.miss": "الوقت خلص!",
+  "challenge.of": "رسالة {i} من {n}",
+  "challenge.wasFake": "دي كانت مزيفة فعلًا.",
+  "challenge.wasReal": "دي كانت رسالة حقيقية."
 }
