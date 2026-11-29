@@ -40,6 +40,11 @@ export const ISLANDS: IslandSpec[] = [
         wrong('Send just half the password', 'Even half a password is too much! A password is never shared.'),
         wrong('Send the password for the gems', 'Not even a million gems are worth your account.'),
       ], 'Nobody needs your password but you.'),
+      d('mail-4', 'A message from school', "A message arrives from a number that says it is your school: \"You must confirm your parent's details through this link before tomorrow, or your name is removed from the lists.\"", 'What do you do?', [
+        right('Call the school on the number we have at home and check', 'Right! The official number is what reassures you, not a link inside a strange message.'),
+        wrong('Tap the link fast so my name is not removed', 'The fear in the message is the weapon. The scammer wants you to rush.'),
+        wrong("Send my parents' details to the number", "Those are your family's details, and nobody takes them in a message."),
+      ], "Any message that asks for your family's details = ask them first."),
     ],
     quiz: [
       q('What is the clearest danger sign in a message that says: "Your account closes in one hour if you do not tap here"?', [
@@ -96,6 +101,11 @@ export const ISLANDS: IslandSpec[] = [
         wrong('Send it so they can help me', 'That is the classic way accounts get stolen.'),
         wrong('Send it only if the number looks official', 'Numbers are easy to fake.'),
       ], 'Verification codes are secrets, like passwords.'),
+      d('locks-4', "Your account on a friend's phone", 'Your friend says: "Sign into your account on my phone so we can play together", and you closed the app without signing out.', 'What do you do?', [
+        right('Open it, sign out, and sign in again without saving the password', 'Right! Any device that is not yours: sign in and sign out, never save.'),
+        wrong('Leave it signed in so we can play again', 'Your account stays open on a phone that is not yours.'),
+        wrong('Send him the password so he can open it', 'A password is never shared, not even with your best friend.'),
+      ], 'Any device that is not yours: sign in and sign out.'),
     ],
     quiz: [
       q('Which password is stronger?', [
@@ -152,6 +162,11 @@ export const ISLANDS: IslandSpec[] = [
         wrong('Reply with the school name', 'That is a risk to your privacy and your safety.'),
         wrong('Leave the comments as they are', 'Staying quiet is not protection.'),
       ], 'Your details are your location and your safety.'),
+      d('privacy-4', 'A photo outside school', 'A nice photo by the school gate, with the school name and the street sign clearly in it, and you want to post it.', 'What do you do?', [
+        right('Cover the school name and the street sign, then post it', 'Right! Cover anything that says where you are, then post freely.'),
+        wrong('Post it as it is, it looks great', 'A great photo can tell a stranger where you are every day.'),
+        wrong('Post it and write the school name in the caption', 'Now you wrote the address yourself.'),
+      ], 'Anything in the photo that says where you are = cover it.'),
     ],
     quiz: [
       q('Which detail is safe to share in an online game?', [
@@ -208,6 +223,11 @@ export const ISLANDS: IslandSpec[] = [
         wrong('Stay quiet and put up with it', 'Silence is not a fix.'),
         wrong('Answer in the same style', 'Answering with anger makes it bigger.'),
       ], 'Blocking and reporting is your right.'),
+      d('friends-4', 'An embarrassing video in the group', 'Someone posted an embarrassing video of a classmate, and the whole group is laughing and commenting.', 'What do you do?', [
+        right('Say it is not funny, report it, and stand with the person in the video', 'Hero! Standing with the person who is hurting matters more than anything you say.'),
+        wrong('Laugh along so I am not the odd one out', 'Laughing at someone who is hurting is not a joke, it cuts.'),
+        wrong('Share the video', 'Now you spread the harm yourself.'),
+      ], 'If the joke hurts someone, it is not a joke.'),
     ],
     quiz: [
       q('What is cyberbullying?', [
@@ -264,6 +284,11 @@ export const ISLANDS: IslandSpec[] = [
         wrong('Leave them only on the device', 'If the device dies, everything goes.'),
         wrong('Upload them to a public group', 'That exposes your files to everyone.'),
       ], 'Two copies beat no copies.'),
+      d('lab-5', 'Free Wi-Fi', 'The cafe has free Wi-Fi, and the moment you joined it asked you to install a "profile" to get online.', 'What do you do?', [
+        right('Say no and use my phone data', 'Right! Wi-Fi that asks you to install something takes more than your internet.'),
+        wrong('Install the profile so the internet works', 'That profile can read everything on your device.'),
+        wrong('Look for the same network under another name', 'Same network, same risk.'),
+      ], 'Free Wi-Fi that asks you to install something = a danger sign.'),
     ],
     quiz: [
       q('What is a sign that a link is suspicious?', [

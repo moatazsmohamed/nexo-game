@@ -3,7 +3,9 @@ import { ISLANDS, LETTERS_PER_ISLAND, XP } from '../src/game/content'
 import { bossUnlocked, formatClock, heroScore, islandStars, islandUnlocked, levelInfo, newBadges, quizPoints, shuffled, totalStars, xpForLevel } from '../src/game/rules'
 import { emptyIsland, type IslandProgress } from '../src/engine/save'
 
-const done = (over: Partial<IslandProgress> = {}): IslandProgress => ({ ...emptyIsland(), decisions: ['a', 'b', 'c'], quizBest: 3, done: true, ...over })
+// Every decision of the first island, so this helper keeps working when content grows.
+const allDecisions = ISLANDS[0].decisions.map(d => d.id)
+const done = (over: Partial<IslandProgress> = {}): IslandProgress => ({ ...emptyIsland(), decisions: allDecisions, quizBest: 3, done: true, ...over })
 
 describe('progression rules', () => {
   it('levels grow monotonically and report progress within a level', () => {
@@ -20,6 +22,13 @@ describe('progression rules', () => {
     expect(islandStars({ ...emptyIsland(), decisions: ['a', 'b', 'c'], quizBest: 5 }, 3, 5)).toBe(2)
     expect(islandStars({ ...emptyIsland(), decisions: ['a', 'b', 'c'], quizBest: 5, letters: [0, 1, 2] }, 3, 5)).toBe(3)
     expect(islandStars({ ...emptyIsland(), decisions: ['a', 'b'], quizBest: 5, letters: [0, 1, 2] }, 3, 5)).toBe(0)
+  })
+
+  it('keeps an island complete after a new moment is added to it', () => {
+    // A save finished before the update: three decisions answered, the island marked done.
+    const old = { ...emptyIsland(), decisions: ['a', 'b', 'c'], quizBest: 5, done: true }
+    expect(islandStars(old, 4, 5)).toBe(2)
+    expect(islandStars({ ...old, done: false }, 4, 5)).toBe(0)
   })
 
   it('unlocks islands in order and the boss after all five', () => {
