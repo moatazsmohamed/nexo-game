@@ -162,6 +162,8 @@
   "guide.islands": "Islands",
   "guide.badges": "Badges",
   "guide.privacy": "All data stays on this device only, and nothing is sent over the internet.",
+  "guide.privacyNoAccount": "Progress is saved on this device only. Accounts are switched on, so you can make one in Settings to keep progress online and bring it back on any device.",
+  "guide.privacyAccount": "Progress is saved on this device and in the account {name}. The account is a nickname and a code only: no email, no real name, no personal data is sent.",
   "owl.name": "Rafiq",
   "owl.welcome": "Hello {name}! I am Rafiq. Follow the arrow and I will be with you step by step.",
   "owl.near.decision": "That is the message box! Press Talk and look at the moments.",

@@ -821,9 +821,15 @@ export class Ui {
       <div><dt>${this.t('guide.accuracy')}</dt><dd>${this.i18n.pct(acc)} (${this.i18n.n(d.correct)}/${this.i18n.n(d.answered)})</dd></div>
       <div><dt>${this.t('guide.time')}</dt><dd>${formatClock(d.playSeconds)}</dd></div>
       <div><dt>${this.t('guide.badges')}</dt><dd>${this.i18n.n(d.badges.length)}/${this.i18n.n(BADGES.length)}</dd></div>
+      ${accountsReady() ? `<div><dt>${this.t('account.row')}</dt><dd>${this.accounts.account ? this.t('account.connected', { name: this.accounts.account.nickname }) : this.t('account.none')}</dd></div>` : ''}
     </dl>
     <table class="report-table"><thead><tr><th>${this.t('guide.islands')}</th><th>${this.t('map.decisions')}</th><th>${this.t('map.quiz')}</th><th>${this.t('hud.stars')}</th></tr></thead><tbody>${rows}</tbody></table>`
     r.querySelector('.rp-name')!.textContent = d.playerName || '—'
+    // The privacy note follows the truth: on-device only, or on-device plus a nickname account.
+    const privacy = this.q<HTMLElement>('.guide-privacy')
+    const key = this.accounts.account ? 'guide.privacyAccount' : accountsReady() ? 'guide.privacyNoAccount' : 'guide.privacy'
+    privacy.dataset.i18n = key
+    privacy.textContent = this.t(key, { name: this.accounts.account?.nickname ?? '' })
   }
 
   /** The account screen: create, sign in with a code, or the connected state with the code. */
@@ -1382,7 +1388,7 @@ export class Ui {
     <ul class="guide-tips"></ul>
     <h3 class="sub-title" data-i18n="guide.report"></h3>
     <div class="guide-report"></div>
-    <p class="note" data-i18n="guide.privacy"></p>
+    <p class="note guide-privacy" data-i18n="guide.privacy"></p>
     <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="print"><span data-i18n="guide.print"></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
   </div>
 </section>`
