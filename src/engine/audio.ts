@@ -28,6 +28,10 @@ export type Sfx =
   | 'owl'
   /** Star earned on the island-done card. */
   | 'star'
+  /** A personal best beaten: a short rising bell. */
+  | 'record'
+  /** The bonus question is offered after a perfect quiz. */
+  | 'bonus'
 
 /** Per-world music: chords, tempo, pad timbre, a lead melody, a bass and a groove. */
 export type MusicPlan = {
@@ -109,7 +113,7 @@ export function musicPlan(theme: ThemeId): MusicPlan {
 /** Every SFX name, for tests and for tools that list what the game can play. */
 export const SFX_NAMES: Sfx[] = [
   'pickup', 'jump', 'land', 'hurt', 'ui', 'win', 'lose', 'dash', 'letter', 'pop', 'oops', 'whoosh',
-  'correct', 'wrong', 'level', 'badge', 'boss', 'open', 'step', 'hover', 'tick', 'combo', 'shield-break', 'gate', 'owl', 'star',
+  'correct', 'wrong', 'level', 'badge', 'boss', 'open', 'step', 'hover', 'tick', 'combo', 'shield-break', 'gate', 'owl', 'star', 'record', 'bonus',
 ]
 
 export class Audio {
@@ -202,8 +206,10 @@ export class Audio {
       case 'pop': tone(700, 1400, 0.08, 'square', 0.15); tone(1400, 300, 0.2, 'triangle', 0.2, 0.05); break
       case 'oops': tone(330, 220, 0.18, 'sine', 0.25); tone(260, 180, 0.22, 'sine', 0.2, 0.14); break
       case 'whoosh': tone(900, 120, 0.5, 'sine', 0.18); this.noise(0.45, 0.09, 700); break
-      case 'correct': tone(660, 660, 0.12, 'triangle', 0.25); tone(990, 990, 0.2, 'triangle', 0.25, 0.1); break
-      case 'wrong': tone(240, 200, 0.25, 'triangle', 0.22); break
+      // A rising major third, then a sparkle: unmistakably "yes" without being loud.
+      case 'correct': tone(660, 660, 0.12, 'triangle', 0.25); tone(990, 990, 0.18, 'triangle', 0.24, 0.1); tone(1320, 1320, 0.22, 'sine', 0.13, 0.2); break
+      // A soft sigh rather than a buzzer: a child got it wrong, they are not in trouble.
+      case 'wrong': tone(300, 245, 0.2, 'sine', 0.2); tone(200, 178, 0.3, 'sine', 0.14, 0.09); break
       case 'level': [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.22, 'square', 0.12, i * 0.08)); break
       case 'badge': [784, 988, 1175, 1568].forEach((f, i) => tone(f, f * 1.01, 0.3, 'triangle', 0.22, i * 0.09)); break
       case 'boss': [196, 185, 175, 165].forEach((f, i) => tone(f, f * 0.97, 0.4, 'sawtooth', 0.12, i * 0.18)); break
@@ -223,6 +229,8 @@ export class Audio {
       case 'gate': [523, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.26, 'triangle', 0.18, i * 0.1)); this.noise(0.5, 0.06, 500); break
       case 'owl': tone(430, 400, 0.13, 'sine', 0.16); tone(392, 360, 0.2, 'sine', 0.14, 0.17); break
       case 'star': [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, f, 0.16, 'triangle', 0.16, i * 0.06)); break
+      case 'record': [784, 1047, 1319, 1568].forEach((f, i) => tone(f, f * 1.01, 0.22, 'triangle', 0.2, i * 0.08)); this.noise(0.3, 0.05, 3200); break
+      case 'bonus': tone(1175, 1175, 0.1, 'triangle', 0.18); tone(1568, 1568, 0.16, 'triangle', 0.16, 0.09); this.noise(0.26, 0.045, 4200); break
     }
   }
 
