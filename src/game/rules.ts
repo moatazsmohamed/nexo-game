@@ -18,8 +18,12 @@ export function levelInfo(xp: number): { level: number; into: number; span: numb
   return { level, into: xp - base, span: xpForLevel(level + 1) - base }
 }
 
-/** A quiz island is "complete" once all decisions are answered and the quiz was taken. */
+/**
+ * A quiz island is "complete" once all decisions are answered and the quiz was taken. A save
+ * that already finished the island stays complete when a later update adds a new moment.
+ */
 export function islandComplete(p: IslandProgress, decisions: number): boolean {
+  if (p.done) return true
   return p.decisions.length >= decisions && p.quizBest >= 0
 }
 
