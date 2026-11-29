@@ -9,3 +9,4 @@ art/
 
 # Lightweight design exports are committed; full-size sources stay local
 design/.gitkeep
+design/full/
