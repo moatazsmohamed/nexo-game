@@ -126,6 +126,8 @@ export class Materials {
   private readonly edgeMats: THREE.LineBasicMaterial[] = []
   private readonly edgeLines: THREE.LineSegments[] = []
   theme: Theme = THEMES.story
+  /** Outlines cost one draw call per mesh; the low quality preset turns them off. */
+  outlines = true
 
   mat(role: Role): THREE.MeshStandardMaterial {
     let m = this.cache.get(role)
@@ -148,6 +150,12 @@ export class Materials {
     this.paintEdges(mat, lines)
   }
 
+  /** Show or hide every outline at once (cheap: it only toggles visibility). */
+  setOutlines(on: boolean): void {
+    this.outlines = on
+    this.edgeMats.forEach((m, i) => this.paintEdges(m, this.edgeLines[i]))
+  }
+
   apply(theme: Theme): void {
     this.theme = theme
     for (const [role, m] of this.cache) this.paint(role, m)
@@ -165,7 +173,7 @@ export class Materials {
 
   private paintEdges(m: THREE.LineBasicMaterial, lines: THREE.LineSegments): void {
     const e = this.theme.edges
-    lines.visible = !!e
+    lines.visible = this.outlines && !!e
     if (e) {
       m.color.set(e.color)
       m.opacity = e.opacity

@@ -127,6 +127,7 @@
   "settings.invertY": "عكس الكاميرا لفوق وتحت",
   "settings.display": "العرض والإتاحة",
   "settings.quality": "جودة الرسوم",
+  "settings.autoQuality": "جودة تلقائية",
   "settings.quality.low": "خفيفة",
   "settings.quality.medium": "متوسطة",
   "settings.quality.high": "عالية",

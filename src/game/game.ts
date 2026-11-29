@@ -51,6 +51,7 @@ export class Game {
   private readonly owl = new Owl()
   private readonly owlPerch = new THREE.Vector3()
   private readonly shoulder = new THREE.Vector3()
+  private readonly feet = new THREE.Vector3()
   private readonly boss = new Boss()
   private readonly fx = new Effects()
   private simTime = 0
@@ -147,8 +148,14 @@ export class Game {
     this.hooks.prompt(null)
   }
 
+  /** Lower the render resolution without changing the preset (adaptive quality). */
+  setResolutionScale(scale: number): void {
+    this.renderer.setResolutionScale(scale)
+  }
+
   setQuality(quality: Quality): void {
     this.renderer.applyQuality(quality)
+    this.world.mats.setOutlines(this.renderer.outlinesEnabled)
     const size = this.renderer.shadowMapSize
     const shadow = this.world.sun.shadow
     shadow.map?.dispose()
@@ -174,7 +181,7 @@ export class Game {
 
   /** Low spot on the hero's shoulder, used while رفيق still hasn't learned to fly. */
   private shoulderSpot(target: THREE.Vector3): THREE.Vector3 {
-    return this.shoulder.copy(target).add(new THREE.Vector3(Math.cos(this.player.facing) * -0.55, 0.55, Math.sin(this.player.facing) * 0.55))
+    return this.shoulder.set(Math.cos(this.player.facing) * -0.55, 0.55, Math.sin(this.player.facing) * 0.55).add(target)
   }
 
   step(dt: number): void {
@@ -332,9 +339,19 @@ export class Game {
       const st = this.world.stations.find(s => s.kind === 'boss')!
       return { pos: st.pos, kind: 'boss', island: -1 }
     }
-    const rest = [...this.shields.remaining().map(p => ({ p, k: 'shield' as const })), ...this.goldLetters.remaining().map(p => ({ p, k: 'letter' as const }))]
-    rest.sort((a, b) => a.p.distanceToSquared(pos) - b.p.distanceToSquared(pos))
-    return rest[0] ? { pos: rest[0].p, kind: rest[0].k, island: this.world.islandAt(rest[0].p) } : null
+    let best: { pos: THREE.Vector3; kind: TargetKind } | null = null
+    let bestDist = Infinity
+    const consider = (p: THREE.Vector3, kind: TargetKind) => {
+      const d = p.distanceToSquared(pos)
+      if (d < bestDist) {
+        bestDist = d
+        best = { pos: p, kind }
+      }
+    }
+    for (const p of this.shields.remaining()) consider(p, 'shield')
+    for (const p of this.goldLetters.remaining()) consider(p, 'letter')
+    const nearest = best as { pos: THREE.Vector3; kind: TargetKind } | null
+    return nearest ? { pos: nearest.pos, kind: nearest.kind, island: this.world.islandAt(nearest.pos) } : null
   }
 
   /** A soft footfall every ~1.7 m walking, ~2.1 m sprinting, silent in the air. */
@@ -352,7 +369,7 @@ export class Game {
   }
 
   private onPlayerEvent(e: PlayerEvent, pos: THREE.Vector3): void {
-    const feet = pos.clone().setY(pos.y - CONFIG.player.halfHeight - CONFIG.player.radius)
+    const feet = this.feet.copy(pos).setY(pos.y - CONFIG.player.halfHeight - CONFIG.player.radius)
     if (e.type === 'jump') {
       this.audio.play('jump')
       this.fx.puff(feet, 0.3)
