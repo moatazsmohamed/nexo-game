@@ -6,3 +6,6 @@ art/
 # Assets restored from assets.lock.json
 /assets/share/favicon.png
 /assets/share/og.png
+
+# Lightweight design exports are committed; full-size sources stay local
+design/.gitkeep
