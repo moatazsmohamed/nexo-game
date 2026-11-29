@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest'
+import { MUSIC_PLANS, SFX_NAMES, musicPlan } from '../src/engine/audio'
+import { THEME_ORDER } from '../src/game/themes'
+
+describe('audio plan', () => {
+  it('gives every world its own music', () => {
+    for (const id of THEME_ORDER) {
+      const plan = MUSIC_PLANS[id]
+      expect(plan, id).toBeTruthy()
+      expect(plan.chords.length, `${id} chords`).toBeGreaterThanOrEqual(2)
+      for (const chord of plan.chords) expect(chord.length, `${id} voicing`).toBe(3)
+      expect(plan.bar, `${id} bar length`).toBeGreaterThan(1)
+      expect(plan.pad, `${id} pad level`).toBeGreaterThan(0)
+      expect(plan.pad, `${id} pad level`).toBeLessThan(0.2)
+    }
+    // The three worlds must not sound the same.
+    const signatures = THEME_ORDER.map(id => JSON.stringify([MUSIC_PLANS[id].chords, MUSIC_PLANS[id].bar, MUSIC_PLANS[id].wave]))
+    expect(new Set(signatures).size).toBe(THEME_ORDER.length)
+  })
+
+  it('falls back to the storybook score for an unknown world', () => {
+    expect(musicPlan('story')).toBe(MUSIC_PLANS.story)
+  })
+
+  it('lists every sound effect once', () => {
+    expect(SFX_NAMES.length).toBeGreaterThanOrEqual(26)
+    expect(new Set(SFX_NAMES).size).toBe(SFX_NAMES.length)
+    for (const name of ['step', 'hover', 'tick', 'combo', 'shield-break', 'gate', 'owl', 'star'] as const) expect(SFX_NAMES).toContain(name)
+  })
+})
