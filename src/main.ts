@@ -19,6 +19,8 @@ async function boot(): Promise<void> {
   // Every save change is a sync point; the account layer debounces and never blocks play.
   save.onChange = () => accounts.queuePush()
   const firstRun = !save.data.started && save.data.xp === 0
+  // A machine already set to reduce motion should not make a child hunt for the switch.
+  if (firstRun && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) save.update({ reducedMotion: true })
   const i18n = new I18n()
   const input = new Input(canvas)
   const audio = new Audio()
