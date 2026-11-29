@@ -39,6 +39,6 @@ export const DEFAULT_CONFIG = {
 } as const
 
 // Gameplay always reads active values here. Source defaults remain immutable for
-// Tweak Reset and Save with Manus; Apply never writes source or local storage.
+// Tweak Reset and Save restore the source defaults; Apply never writes source or local storage.
 type MutableConfig<T> = { -readonly [K in keyof T]: T[K] extends number ? number : T[K] extends object ? MutableConfig<T[K]> : T[K] }
 export const CONFIG: MutableConfig<typeof DEFAULT_CONFIG> = structuredClone(DEFAULT_CONFIG)
