@@ -50,6 +50,7 @@ export class Game {
   private readonly goldLetters: Collectibles
   private readonly owl = new Owl()
   private readonly owlPerch = new THREE.Vector3()
+  private readonly shoulder = new THREE.Vector3()
   private readonly boss = new Boss()
   private readonly fx = new Effects()
   private simTime = 0
@@ -169,6 +170,11 @@ export class Game {
     this.boss.stop()
   }
 
+  /** Low spot on the hero's shoulder, used while رفيق still hasn't learned to fly. */
+  private shoulderSpot(target: THREE.Vector3): THREE.Vector3 {
+    return this.shoulder.copy(target).add(new THREE.Vector3(Math.cos(this.player.facing) * -0.55, 0.55, Math.sin(this.player.facing) * 0.55))
+  }
+
   step(dt: number): void {
     this.simTime += dt
     const jumpPressed = this.input.consume('jump')
@@ -281,9 +287,10 @@ export class Game {
       this.cam.update(target, look, frameSeconds, false, this.reducedMotion)
     }
     this.player.animate(frameSeconds, this.time, false, this.groundBelow(target))
-    // رفيق waits on the hub perch until the hero reaches OWL_JOIN_LEVEL, then flies along.
-    if (levelInfo(this.progress.xp).level >= OWL_JOIN_LEVEL) this.owl.update(frameSeconds, target, this.player.facing, this.reducedMotion)
-    else this.owl.update(frameSeconds, this.owlPerch, Math.atan2(target.x - this.owlPerch.x, target.z - this.owlPerch.z), this.reducedMotion)
+    // رفيق rides on the hero's shoulder until OWL_JOIN_LEVEL, then opens his wings and flies.
+    const flying = levelInfo(this.progress.xp).level >= OWL_JOIN_LEVEL
+    if (flying) this.owl.update(frameSeconds, target, this.player.facing, this.reducedMotion)
+    else this.owl.update(frameSeconds, this.shoulderSpot(target), this.player.facing, this.reducedMotion)
     this.shields.animate(frameSeconds, this.reducedMotion)
     this.goldLetters.animate(frameSeconds, this.reducedMotion)
     this.boss.animate(frameSeconds, this.cam.camera, this.reducedMotion)

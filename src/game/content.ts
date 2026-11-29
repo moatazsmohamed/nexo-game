@@ -385,4 +385,4 @@ export const GUIDE_TIPS = [
 ]
 
 /** Level at which the owl رفيق leaves the hub perch and flies beside the hero. */
-export const OWL_JOIN_LEVEL = 3
+export const OWL_JOIN_LEVEL = 5

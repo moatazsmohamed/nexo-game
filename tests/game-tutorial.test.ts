@@ -21,10 +21,10 @@ beforeEach(() => {
   state = game
   Object.assign(state, {
     input, mode: 'playing', tutorial: 'look', tutorialLook: 0, time: 0,
-    physics: { sync() {} }, player: { root: { position: new THREE.Vector3() }, animate() {} },
+    physics: { sync() {} }, player: { root: { position: new THREE.Vector3() }, animate() {}, facing: 0 },
     cam: { update: vi.fn(), camera: {} }, owl: { update() {} }, boss: { animate() {} },
     shields: { animate() {} }, goldLetters: { animate() {} }, fx: { update() {} },
-    progress: { bossOpen: false, xp: 0 }, owlPerch: new THREE.Vector3(), world: { update() {}, stations: [] }, renderer: { render() {} }, groundBelow: () => null,
+    progress: { bossOpen: false, xp: 0 }, shoulder: new THREE.Vector3(), world: { update() {}, stations: [] }, renderer: { render() {} }, groundBelow: () => null,
     hooks: { hint },
   })
 })

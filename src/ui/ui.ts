@@ -914,7 +914,7 @@ export class Ui {
       `<label class="row"><span data-i18n="${label}"></span><input data-nav type="range" name="${name}" min="${min}" max="${max}" step="${step}"></label>`
     const toggle = (setting: string, label: string) =>
       `<div class="row"><span data-i18n="${label}"></span><button data-nav class="toggle" data-setting="${setting}" aria-pressed="false"><i></i><span></span></button></div>`
-    const logo = `<div class="logo"><img class="logo-mark" src="./ui/logo.png" alt=""><div class="logo-words"><span class="logo-latin" data-i18n="game.latin"></span><h1 class="logo-text" data-i18n="game.title"></h1></div></div>`
+    const logo = `<div class="logo"><img class="logo-img logo-light" src="./ui/logo-full-light.webp" alt="NEXO – نِكسو"><img class="logo-img logo-dark" src="./ui/logo-full-dark.webp" alt="NEXO – نِكسو"></div>`
     return /* html */ `
 <section class="screen screen-boot is-active" data-screen="boot">
   <div class="boot-sky" aria-hidden="true">
@@ -922,8 +922,7 @@ export class Ui {
     <i class="boot-cloud cloud-a"></i><i class="boot-cloud cloud-b"></i>
   </div>
   <div class="boot-card">
-    <div class="boot-badge"><img class="boot-mark" src="./ui/logo.png" alt=""></div>
-    <div class="boot-logo"><span data-i18n="game.latin"></span><b data-i18n="game.title"></b></div>
+    <div class="boot-logo"><img class="logo-img logo-light" src="./ui/logo-full-light.webp" alt="NEXO – نِكسو"><img class="logo-img logo-dark" src="./ui/logo-full-dark.webp" alt="NEXO – نِكسو"></div>
     <p class="boot-tagline" data-i18n="game.tagline"></p>
     <div class="boot-bar"><i></i><span class="boot-pct">0%</span></div>
     <div class="boot-label" data-i18n="boot.loading"></div>

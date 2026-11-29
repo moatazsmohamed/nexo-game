@@ -9,16 +9,16 @@
   "bundles": {},
   "assets": {
     "assets/share/favicon.png": {
-      "path": "/manus-storage/game/sha256/80af69bfb9fa0d62e2dacf1c9990968e4c9fa180338fcd88d228ec324a36a961.png",
-      "sha256": "sha256:80af69bfb9fa0d62e2dacf1c9990968e4c9fa180338fcd88d228ec324a36a961",
-      "size": 96394,
+      "path": "/manus-storage/game/sha256/0d0cbbb6694a7c252705359de838b77db232f08ef10f89796a3b53a9156495b5.png",
+      "sha256": "sha256:0d0cbbb6694a7c252705359de838b77db232f08ef10f89796a3b53a9156495b5",
+      "size": 55897,
       "assetType": "image",
       "groupId": "share"
     },
     "assets/share/og.png": {
-      "path": "/manus-storage/game/sha256/23b42123ea9f6aff7712cbf84ac0b9e1d4aff7a11776eea5146fa1b227f0fcab.png",
-      "sha256": "sha256:23b42123ea9f6aff7712cbf84ac0b9e1d4aff7a11776eea5146fa1b227f0fcab",
-      "size": 1305171,
+      "path": "/manus-storage/game/sha256/635bc82c0f8c418927a352d3eb26e43c1e3c36b1a79c719a2cb27f06df37aa9a.png",
+      "sha256": "sha256:635bc82c0f8c418927a352d3eb26e43c1e3c36b1a79c719a2cb27f06df37aa9a",
+      "size": 1480729,
       "assetType": "image",
       "groupId": "share"
     }

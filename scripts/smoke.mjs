@@ -45,8 +45,10 @@ async function openGame(context, errors) {
   await page.evaluate(async () => {
     await document.fonts.ready
     if (document.documentElement.dir !== 'rtl') throw new Error('page is not RTL')
-    const family = getComputedStyle(document.querySelector('.logo-text')).fontFamily
-    if (!family.includes('Baloo Bhaijaan 2')) throw new Error(`Unexpected game font: ${family}`)
+    const family = getComputedStyle(document.querySelector('.boot-label')).fontFamily
+    if (!family.includes('Noto Kufi Arabic')) throw new Error(`Unexpected game font: ${family}`)
+    const mark = document.querySelector('.logo-img')
+    if (!mark || !mark.complete || mark.naturalWidth < 200) throw new Error('NEXO logo image did not load')
   })
   await page.waitForTimeout(900)
   return page
