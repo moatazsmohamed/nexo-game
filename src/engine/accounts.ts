@@ -1,0 +1,182 @@
+/**
+ * Cloud accounts for progress. Deliberately minimal for a children's game: a nickname and a
+ * written-down player code, no email and no password. The device keeps a private token; the
+ * server keeps only hashes of the token and the code.
+ *
+ * The API lives in `server/` and is not connected until `VITE_ACCOUNTS_API` points at it.
+ * Everything here fails soft: the game plays offline exactly as before.
+ */
+import type { SaveData, SaveStore } from './save'
+import { parseSave, progressScore } from './save'
+
+export const ACCOUNT_KEY = 'nexo.account'
+export const ACCOUNTS_API: string = ((import.meta.env?.VITE_ACCOUNTS_API as string | undefined) ?? '').replace(/\/+$/, '')
+
+export type Account = {
+  nickname: string
+  code: string
+  token: string
+  rev: number
+}
+
+export type AccountResult =
+  | { ok: true; account: Account }
+  | { ok: false; error: 'offline' | 'not_found' | 'bad_code' | 'nickname' | 'unknown' }
+
+/** `nx7k 3qp2` and `NX7K-3QP2` are the same code. */
+export function normalizeCode(input: string): string {
+  return input.replace(/[^0-9a-z]/gi, '').toUpperCase()
+}
+
+export function formatCode(code: string): string {
+  const clean = normalizeCode(code)
+  return clean.length === 8 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean
+}
+
+/** The accounts API is only usable when a base URL was compiled in. */
+export function accountsReady(): boolean {
+  return ACCOUNTS_API.length > 0
+}
+
+export class Accounts {
+  private state: Account | null = null
+  private timer = 0
+  private pushing = false
+
+  constructor(
+    private readonly save: SaveStore,
+    private readonly storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = globalThis.localStorage,
+    private readonly api: string = ACCOUNTS_API,
+  ) {
+    try {
+      const raw = this.storage.getItem(ACCOUNT_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as Account
+        if (parsed && typeof parsed.token === 'string' && parsed.token.length === 64) this.state = parsed
+      }
+    } catch {
+      this.state = null
+    }
+  }
+
+  get account(): Account | null {
+    return this.state
+  }
+
+  get connected(): boolean {
+    return this.state !== null
+  }
+
+  private keep(account: Account | null): void {
+    this.state = account
+    try {
+      if (account) this.storage.setItem(ACCOUNT_KEY, JSON.stringify(account))
+      else this.storage.removeItem(ACCOUNT_KEY)
+    } catch {
+      // Private browsing: the account lives for this session only.
+    }
+  }
+
+  private async call(path: string, init: RequestInit): Promise<Response | null> {
+    if (!this.api) return null
+    try {
+      return await fetch(`${this.api}${path}`, {
+        ...init,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(this.state ? { Authorization: `Bearer ${this.state.token}` } : {}),
+          ...(init.headers ?? {}),
+        },
+      })
+    } catch {
+      return null
+    }
+  }
+
+  async create(nickname: string): Promise<AccountResult> {
+    const res = await this.call('/api/accounts', { method: 'POST', body: JSON.stringify({ nickname }) })
+    if (!res) return { ok: false, error: 'offline' }
+    if (res.status === 400) return { ok: false, error: 'nickname' }
+    if (!res.ok) return { ok: false, error: 'unknown' }
+    const data = (await res.json()) as { nickname: string; token: string; code: string }
+    const account: Account = { nickname: data.nickname, token: data.token, code: data.code, rev: 0 }
+    this.keep(account)
+    await this.push()
+    return { ok: true, account }
+  }
+
+  async signIn(code: string): Promise<AccountResult> {
+    const normalized = normalizeCode(code)
+    if (normalized.length !== 8) return { ok: false, error: 'bad_code' }
+    const res = await this.call('/api/accounts/session', { method: 'POST', body: JSON.stringify({ code: normalized }) })
+    if (!res) return { ok: false, error: 'offline' }
+    if (res.status === 404) return { ok: false, error: 'not_found' }
+    if (!res.ok) return { ok: false, error: 'unknown' }
+    const data = (await res.json()) as { nickname: string; token: string; code: string; save: string; rev: number }
+    const account: Account = { nickname: data.nickname, token: data.token, code: formatCode(data.code), rev: data.rev }
+    this.keep(account)
+    // The further-along save wins: a fresh device lands where the player stopped, and a device
+    // that played offline does not lose its progress to an older cloud copy.
+    const remote = parseSave(data.save ?? null)
+    if (progressScore(remote) > progressScore(this.save.data)) this.save.replace(remote)
+    else await this.push()
+    return { ok: true, account }
+  }
+
+  /** Pull the cloud save. Returns the save to apply, or null when there is nothing newer. */
+  async pull(): Promise<SaveData | null> {
+    if (!this.state) return null
+    const res = await this.call('/api/progress', { method: 'GET' })
+    if (!res || !res.ok) return null
+    const data = (await res.json()) as { save: string; rev: number }
+    if (typeof data.rev === 'number' && data.rev > this.state.rev) {
+      this.keep({ ...this.state, rev: data.rev })
+      return parseSave(data.save ?? null)
+    }
+    return null
+  }
+
+  /** Queue a push; the game saves often, so pushes are debounced and never block play. */
+  queuePush(): void {
+    if (!this.state) return
+    window.clearTimeout(this.timer)
+    this.timer = window.setTimeout(() => void this.push(), 2000)
+  }
+
+  async push(): Promise<boolean> {
+    if (!this.state || this.pushing) return false
+    const current = this.state
+    this.pushing = true
+    try {
+      const res = await this.call('/api/progress', {
+        method: 'PUT',
+        body: JSON.stringify({ save: JSON.stringify(this.save.data), rev: current.rev }),
+      })
+      if (!res) return false
+      if (res.status === 409) {
+        // Another device is ahead; adopt its revision so the next push is accepted.
+        const data = (await res.json()) as { rev?: number }
+        if (typeof data.rev === 'number') this.keep({ ...current, rev: data.rev })
+        return false
+      }
+      if (!res.ok) return false
+      const data = (await res.json()) as { rev: number }
+      this.keep({ ...current, rev: data.rev })
+      return true
+    } finally {
+      this.pushing = false
+    }
+  }
+
+  async remove(): Promise<boolean> {
+    if (!this.state) return false
+    const res = await this.call('/api/accounts', { method: 'DELETE' })
+    this.keep(null)
+    return res?.ok ?? false
+  }
+
+  /** Forget the account on this device; the player code still opens it elsewhere. */
+  signOut(): void {
+    this.keep(null)
+  }
+}

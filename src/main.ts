@@ -1,10 +1,11 @@
 import './styles/main.css'
 import { Audio } from './engine/audio'
+import { Accounts } from './engine/accounts'
 import { I18n } from './engine/i18n'
 import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
 import { QualityGovernor } from './engine/perf'
-import { SaveStore, type SaveData } from './engine/save'
+import { SaveStore, progressScore, type SaveData } from './engine/save'
 import type { Quality } from './engine/save'
 import type { Game } from './game/game'
 import { Progress } from './game/progress'
@@ -14,6 +15,9 @@ import { Ui } from './ui/ui'
 async function boot(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game')!
   const save = new SaveStore()
+  const accounts = new Accounts(save)
+  // Every save change is a sync point; the account layer debounces and never blocks play.
+  save.onChange = () => accounts.queuePush()
   const firstRun = !save.data.started && save.data.xp === 0
   const i18n = new I18n()
   const input = new Input(canvas)
@@ -140,9 +144,22 @@ async function boot(): Promise<void> {
       game?.restore()
       ui.show('title')
     },
-  })
+  }, accounts)
   ui.show('boot')
   applySettings(save.data)
+  ui.refreshAccountStatus()
+  // A device with an account catches up before the player sees the title screen.
+  void accounts.pull().then(remote => {
+    if (!remote) return
+    if (progressScore(remote) > progressScore(save.data)) {
+      save.replace(remote)
+      applySettings(save.data)
+      ui.refreshAccountStatus()
+    } else {
+      // This device is ahead: send its progress up instead of taking the older copy.
+      void accounts.push()
+    }
+  })
 
   progress.on(e => {
     if (e.type === 'unlock' || e.type === 'island' || e.type === 'boss-unlock') game?.restore()

@@ -1,3 +1,5 @@
+import type { Accounts } from '../engine/accounts'
+import { accountsReady } from '../engine/accounts'
 import type { Audio } from '../engine/audio'
 import type { I18n } from '../engine/i18n'
 import type { Input } from '../engine/input'
@@ -9,7 +11,7 @@ import { challengeUnlocked, challengeXp, formatClock, islandStars, levelInfo, qu
 import { THEME_ORDER, THEMES } from '../game/themes'
 import type { Station } from '../game/world'
 
-export type Screen = 'boot' | 'title' | 'hero' | 'hud' | 'pause' | 'settings' | 'heroes' | 'map' | 'guide' | 'dialog'
+export type Screen = 'boot' | 'title' | 'hero' | 'hud' | 'pause' | 'settings' | 'heroes' | 'map' | 'guide' | 'dialog' | 'account'
 
 export type UiActions = {
   play(): void
@@ -84,6 +86,7 @@ export class Ui {
     private readonly audio: Audio,
     private readonly input: Input,
     private readonly actions: UiActions,
+    private readonly accounts: Accounts,
   ) {
     this.root = document.getElementById('ui')!
     this.root.innerHTML = this.template()
@@ -143,6 +146,7 @@ export class Ui {
     if (screen === 'map') this.renderMap()
     if (screen === 'guide') this.renderGuide()
     if (screen === 'settings') this.refreshSettings()
+    if (screen === 'account') this.renderAccount()
     requestAnimationFrame(() => {
       const first = this.navItems()[0]
       if (first && this.input.method !== 'touch') first.focus({ preventScroll: true })
@@ -199,6 +203,7 @@ export class Ui {
     const input = this.q<HTMLInputElement>('.nick-input')
     if (!input.value) input.value = this.save.data.playerName
     this.q('.nick-error').classList.add('is-hidden')
+    this.refreshAccountStatus()
   }
 
   private confirmHero(): void {
@@ -817,6 +822,97 @@ export class Ui {
     r.querySelector('.rp-name')!.textContent = d.playerName || '—'
   }
 
+  /** The account screen: create, sign in with a code, or the connected state with the code. */
+  private renderAccount(): void {
+    const body = this.q('.account-body')
+    const account = this.accounts.account
+    if (!accountsReady()) {
+      body.innerHTML = `<p class="d-note"></p>`
+      body.querySelector('.d-note')!.textContent = this.t('account.notReady')
+      return
+    }
+    if (account) {
+      body.innerHTML = `<p class="d-setup"></p>
+        <div class="account-code"><small></small><b></b></div>
+        <p class="d-note"></p>
+        <div class="d-actions">
+          <button data-nav class="btn btn-small" data-action="account-copy"><span></span></button>
+          <button data-nav class="btn btn-small" data-action="account-signout"><span></span></button>
+          <button data-nav class="btn btn-small btn-danger" data-action="account-delete"><span></span></button>
+        </div>`
+      body.querySelector('.d-setup')!.textContent = this.t('account.connected', { name: account.nickname })
+      body.querySelector('.account-code small')!.textContent = this.t('account.code')
+      body.querySelector('.account-code b')!.textContent = account.code
+      body.querySelector('.d-note')!.textContent = this.t('account.codeHelp')
+      const [copy, out, del] = [...body.querySelectorAll<HTMLElement>('.d-actions button span')]
+      copy.textContent = this.t('account.copy')
+      out.textContent = this.t('account.signOut')
+      del.textContent = this.t('account.delete')
+      return
+    }
+    body.innerHTML = `<p class="d-note"></p>
+      <p class="account-error is-hidden" role="alert"></p>
+      <label class="nick"><span></span><input data-nav class="account-nick-input nick-input" type="text" maxlength="16" autocomplete="off" spellcheck="false"></label>
+      <div class="d-actions"><button data-nav class="btn btn-primary" data-action="account-create"><span></span></button></div>
+      <p class="d-note"></p>
+      <label class="nick"><span></span><input data-nav class="account-code-input" type="text" maxlength="9" autocomplete="off" spellcheck="false"></label>
+      <div class="d-actions"><button data-nav class="btn" data-action="account-signin"><span></span></button></div>`
+    const notes = [...body.querySelectorAll<HTMLElement>('.d-note')]
+    notes[0].textContent = this.t('account.intro')
+    notes[1].textContent = this.t('account.orCode')
+    const labels = [...body.querySelectorAll<HTMLElement>('.nick > span')]
+    labels[0].textContent = this.t('account.nick')
+    labels[1].textContent = this.t('account.code')
+    const nickInput = body.querySelector<HTMLInputElement>('.account-nick-input')!
+    nickInput.value = this.save.data.playerName
+    nickInput.placeholder = this.t('hero.placeholder')
+    body.querySelector<HTMLInputElement>('.account-code-input')!.placeholder = this.t('account.codePlaceholder')
+    const [create, signIn] = [...body.querySelectorAll<HTMLElement>('.d-actions button span')]
+    create.textContent = this.t('account.create')
+    signIn.textContent = this.t('account.signIn')
+  }
+
+  private accountError(message: string): void {
+    const el = this.q('.account-error')
+    if (!el) return
+    el.textContent = message
+    el.classList.toggle('is-hidden', !message)
+  }
+
+  private async createAccount(): Promise<void> {
+    const nickname = (this.q<HTMLInputElement>('.account-nick-input')?.value || this.save.data.playerName || '').trim()
+    if (nickname.length < 2) return this.accountError(this.t('account.nickname'))
+    this.accountError('')
+    const res = await this.accounts.create(nickname)
+    if (!res.ok) return this.accountError(this.t(res.error === 'offline' ? 'account.offline' : res.error === 'nickname' ? 'account.nickname' : 'account.notFound'))
+    this.audio.play('badge')
+    this.renderAccount()
+    this.refreshAccountStatus()
+  }
+
+  private async signInAccount(): Promise<void> {
+    const code = this.q<HTMLInputElement>('.account-code-input')?.value ?? ''
+    this.accountError('')
+    const res = await this.accounts.signIn(code)
+    if (!res.ok) {
+      const key = res.error === 'bad_code' ? 'account.badCode' : res.error === 'not_found' ? 'account.notFound' : 'account.offline'
+      return this.accountError(this.t(key))
+    }
+    this.audio.play('badge')
+    this.audio.play('level')
+    this.renderAccount()
+    this.refreshAccountStatus()
+  }
+
+  /** The little status label in Settings, and the hero button that opens the account screen. */
+  refreshAccountStatus(): void {
+    const account = this.accounts.account
+    const el = this.root.querySelector('.account-status')
+    if (el) el.textContent = account ? account.nickname : this.t('account.none')
+    const hero = this.root.querySelector('.account-hero-label')
+    if (hero) hero.textContent = account ? this.t('account.heroSignedIn', { name: account.nickname }) : this.t('account.create')
+  }
+
   private renderHeroes(): void {
     const list = this.q('.board')
     const board = this.save.data.leaderboard
@@ -845,6 +941,7 @@ export class Ui {
       const current = String(d[key])
       b.setAttribute('aria-pressed', String(b.dataset.value === current))
     }
+    this.refreshAccountStatus()
     for (const r of this.qa<HTMLInputElement>('input[type="range"]')) r.style.setProperty('--fill', `${((Number(r.value) - Number(r.min)) / (Number(r.max) - Number(r.min))) * 100}%`)
     this.renderThemes()
   }
@@ -930,6 +1027,27 @@ export class Ui {
       case 'back': this.back(); break
       case 'pause': window.dispatchEvent(new CustomEvent('game:pause')); break
       case 'hud-map': window.dispatchEvent(new CustomEvent('game:map')); break
+      case 'account': this.push('account'); break
+      case 'account-create': void this.createAccount(); break
+      case 'account-signin': void this.signInAccount(); break
+      case 'account-copy': {
+        const code = this.accounts.account?.code
+        if (code) void navigator.clipboard?.writeText(code).then(() => this.toast(this.t('account.copied'), 'xp'))
+        break
+      }
+      case 'account-signout':
+        this.accounts.signOut()
+        this.renderAccount()
+        this.refreshAccountStatus()
+        break
+      case 'account-delete':
+        if (window.confirm(this.t('account.deleteConfirm'))) {
+          void this.accounts.remove().then(() => {
+            this.renderAccount()
+            this.refreshAccountStatus()
+          })
+        }
+        break
       case 'bonus': this.startBonus(); break
       case 'challenge': this.startChallenge(); break
       case 'challenge-again': this.startChallenge(); break
@@ -1134,6 +1252,10 @@ export class Ui {
       <div class="nick-row"><input data-nav class="nick-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" data-i18n-placeholder="hero.placeholder"><button data-nav class="btn btn-small" data-action="suggest"><span>🎲 <b data-i18n="hero.suggest"></b></span></button></div>
     </label>
     <p class="nick-error is-hidden" role="alert" data-i18n="hero.needNick"></p>
+    <div class="account-line">
+      <p class="note">☁️ <span data-i18n="account.heroLine"></span></p>
+      <div class="d-actions"><button data-nav class="btn btn-small" data-action="account"><span class="account-hero-label" data-i18n="account.create"></span></button></div>
+    </div>
     <p class="note">🔒 <span data-i18n="hero.tip"></span></p>
     <div class="controls-help"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <b data-i18n="controls.move"></b></span><span><kbd class="wide">Space</kbd> <b data-i18n="controls.jump"></b></span><span><kbd>Shift</kbd> <b data-i18n="controls.run"></b></span><span><kbd>E</kbd> <b data-i18n="controls.talk"></b></span><span><kbd>Esc</kbd> <b data-i18n="controls.pause"></b></span><span>🖱️ <b data-i18n="controls.look"></b></span></div>
     <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="hero-go"><span data-i18n="hero.go"></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
@@ -1200,6 +1322,7 @@ export class Ui {
         ${toggle('hints', 'settings.hints')}
       </fieldset>
       <fieldset><legend data-i18n="settings.display"></legend>
+        <div class="row"><span data-i18n="account.row"></span><button data-nav class="btn btn-small" data-action="account"><span class="account-status"></span></button></div>
         <div class="row"><span data-i18n="settings.language"></span><div class="seg" data-setting="locale">
           <button data-nav data-value="ar">العربية</button><button data-nav data-value="en">English</button>
         </div></div>
@@ -1224,6 +1347,14 @@ export class Ui {
     <h3 class="sub-title" data-i18n="map.badges"></h3>
     <ul class="badge-grid"></ul>
     <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="challenge"><span data-i18n="challenge.open"></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
+  </div>
+</section>
+
+<section class="screen screen-account screen-modal" data-screen="account">
+  <div class="modal">
+    <h2 class="modal-title" data-i18n="account.title"></h2>
+    <div class="account-body"></div>
+    <nav class="menu menu-row"><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
   </div>
 </section>
 

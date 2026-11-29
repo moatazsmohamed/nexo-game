@@ -174,6 +174,19 @@ export function insertScore(board: ScoreEntry[], entry: ScoreEntry): { board: Sc
  * The stored language, read before anything renders. Modules that build text at import time
  * (content, i18n) use this instead of waiting for a SaveStore instance.
  */
+/** How far along a save is, used to decide which side wins when a device meets the cloud. */
+export function progressScore(d: SaveData): number {
+  const islands = Object.values(d.islands ?? {})
+  return (
+    d.xp +
+    (d.badges?.length ?? 0) * 50 +
+    islands.filter(i => i.done).length * 100 +
+    islands.reduce((n, i) => n + i.shields.length + i.letters.length + i.decisions.length, 0) * 10 +
+    (d.bossDone ? 100 : 0) +
+    (d.bonus?.length ?? 0) * 20
+  )
+}
+
 export function readStoredLocale(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Locale {
   try {
     const raw = storage?.getItem(SAVE_KEY) ?? null
@@ -187,6 +200,8 @@ export function readStoredLocale(storage: Pick<Storage, 'getItem'> | undefined =
 
 export class SaveStore {
   data: SaveData
+  /** Called after every write; the account sync layer hooks in here. */
+  onChange: (() => void) | null = null
 
   constructor(private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = globalThis.localStorage) {
     let raw: string | null = null
@@ -200,6 +215,18 @@ export class SaveStore {
 
   update(patch: Partial<SaveData>): void {
     this.data = { ...this.data, ...patch }
+    this.write()
+    this.onChange?.()
+  }
+
+  /** Replace the whole save, for a cloud save pulled from an account. */
+  replace(data: SaveData): void {
+    this.data = data
+    this.write()
+    this.onChange?.()
+  }
+
+  private write(): void {
     try {
       this.storage?.setItem(SAVE_KEY, JSON.stringify(this.data))
     } catch {

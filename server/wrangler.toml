@@ -1,0 +1,13 @@
+# The accounts API. Nothing here is deployed yet: the database id is filled in after
+# `wrangler d1 create nexo-accounts` runs on Moataz's account.
+name = "nexo-accounts"
+main = "worker.ts"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nexo-accounts"
+database_id = "TBD"
+
+# The pepper is a Worker secret, never in the repo:
+#   wrangler secret put PEPPER
