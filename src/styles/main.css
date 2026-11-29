@@ -454,6 +454,10 @@ body.can-talk .touch-talk { opacity: 1; animation: pulse 1.2s ease-in-out infini
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+/* The same, for a device whose system setting asks for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  body *, body *::before, body *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
 
 /* Print: only the teacher report. */
 @media print {

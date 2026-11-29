@@ -137,7 +137,11 @@ export class Ui {
     for (const el of this.root.querySelectorAll<HTMLElement>('[data-screen]')) {
       const active = el.dataset.screen === screen || (el.dataset.screen === 'hud' && overHud)
       el.classList.toggle('is-active', active)
-      el.setAttribute('aria-hidden', String(!active))
+      // Only the screen on top is exposed: a modal hides the HUD behind it, and `inert` takes the
+      // rest out of the tab order (`aria-hidden` alone still lets Tab reach those buttons).
+      const exposed = el.dataset.screen === screen
+      el.setAttribute('aria-hidden', String(!exposed))
+      el.toggleAttribute('inert', !exposed)
     }
     this.root.dataset.activeScreen = screen
     if (screen === 'title') this.renderTitle()
@@ -429,7 +433,7 @@ export class Ui {
     const card = this.q('.dialog-card')
     card.dataset.kind = f?.kind ?? ''
     if (!f) return
-    const head = (kicker: string, title: string, emoji = '') => `<div class="d-head">${emoji ? `<span class="d-emoji">${emoji}</span>` : ''}<div><small>${kicker}</small><h2>${title}</h2></div><button class="d-speak" data-action="speak" aria-label="${this.t('quiz.readAloud')}">${ICON.speaker}</button></div>`
+    const head = (kicker: string, title: string, emoji = '') => `<div class="d-head">${emoji ? `<span class="d-emoji">${emoji}</span>` : ''}<div><small>${kicker}</small><h2 id="dialog-title">${title}</h2></div><button class="d-speak" data-action="speak" aria-label="${this.t('quiz.readAloud')}">${ICON.speaker}</button></div>`
     const dots = (n: number, at: number, states: string[] = []) => `<div class="d-dots">${Array.from({ length: n }, (_, k) => `<i class="${k === at ? 'is-now' : ''} ${states[k] ?? ''}"></i>`).join('')}</div>`
     let html = ''
     const texts: string[] = []
@@ -1263,7 +1267,7 @@ export class Ui {
 </section>
 
 <section class="screen screen-hud" data-screen="hud">
-  <div class="popups"></div>
+  <div class="popups" aria-hidden="true"></div>
   <div class="hud-top-right">
     <div class="hud-player"><div class="hud-level"><b data-slot="level"></b><div class="xp-bar"><i></i></div><small data-slot="xp"></small></div></div>
     <div class="hud-place"><b data-slot="place"></b><div class="hud-counts"><span>${ICON.shield}<b data-slot="shields"></b></span><span>${ICON.letter}<b data-slot="letters"></b></span></div></div>
@@ -1278,8 +1282,8 @@ export class Ui {
     <div class="hud-stars">${ICON.star}<b data-slot="stars"></b></div>
   </div>
   <div class="hud-prompt"></div>
-  <div class="owl-bubble"><img data-portrait="rafeeq" src="./ui/portrait-rafeeq-story.webp" alt=""><div><b data-i18n="owl.name"></b><p class="owl-text"></p></div></div>
-  <div class="toasts"></div>
+  <div class="owl-bubble" role="status"><img data-portrait="rafeeq" src="./ui/portrait-rafeeq-story.webp" alt=""><div><b data-i18n="owl.name"></b><p class="owl-text"></p></div></div>
+  <div class="toasts" role="status" aria-live="polite"></div>
   <div class="banner"></div>
   <div class="hint"><span></span></div>
   <div class="touch">
@@ -1290,7 +1294,7 @@ export class Ui {
 </section>
 
 <section class="screen screen-dialog screen-modal" data-screen="dialog">
-  <div class="modal dialog-card" role="dialog" aria-live="polite"><div class="dialog-body"></div></div>
+  <div class="modal dialog-card" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-live="polite"><div class="dialog-body"></div></div>
 </section>
 
 <section class="screen screen-pause screen-modal" data-screen="pause">
