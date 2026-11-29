@@ -450,6 +450,27 @@ body.can-talk .touch-talk { opacity: 1; animation: pulse 1.2s ease-in-out infini
   .title-worlds h3 { display: none; }
   .hud-top-center { top: calc(130px + var(--safe-t)); }
 }
+@media (max-width: 600px) {
+  /* Compact map cards: title, topic and stats stacked, so eight islands fit in
+     about a screen and a half of thumb scroll instead of three. */
+  .map-list { gap: 8px; }
+  .map-node {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas: 'emoji title stars' 'emoji topic stars' 'emoji stats stats';
+    gap: 0 8px;
+    padding: 8px 10px;
+    border-right-width: 8px;
+    border-radius: 14px;
+  }
+  .map-emoji { grid-area: emoji; width: 40px; height: 40px; font-size: 1.35rem; border-width: 2px; align-self: center; }
+  .map-emoji svg { width: 20px; }
+  .map-info { display: contents; }
+  .map-info b { grid-area: title; font-size: 1rem; }
+  .map-info small { grid-area: topic; font-size: 0.78rem; line-height: 1.5; }
+  .map-stats { grid-area: stats; gap: 2px 8px; margin-top: 2px; font-size: 0.72rem; }
+  .map-stars { grid-area: stars; }
+  .map-stars i { width: 20px; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
