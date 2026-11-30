@@ -826,3 +826,70 @@ html[dir='ltr'] .learn-list li { text-align: left; }
   body[data-theme='neon'] .title-block { left: auto; right: auto; inset-inline-end: 3vw; width: 48vw; }
   body[data-theme='neon'] .title-worlds { left: auto; right: auto; inset-inline-start: 3vw; width: 42vw; }
 }
+
+/* Optional Signal Station: three saved lamps, no clock and no reward meter.
+   Scoped to Neon so the story and paper worlds retain their existing presentation. */
+@media screen {
+  body[data-theme='neon'] .dialog-card[data-kind^='signal'] {
+    width: min(600px, calc(100vw - 20px));
+    max-height: calc(100dvh - 20px - var(--safe-t) - var(--safe-b));
+    padding: 20px 20px 28px;
+    scroll-padding-block: 12px;
+  }
+  body[data-theme='neon'] .dialog-card[data-kind^='signal'] .dialog-body { gap: 12px; }
+  body[data-theme='neon'] .dialog-card[data-kind^='signal'] .d-head { gap: 8px; padding-bottom: 10px; }
+  body[data-theme='neon'] .dialog-card[data-kind^='signal'] .d-head h2 { line-height: 1.3; }
+  body[data-theme='neon'] .dialog-card[data-kind^='signal'] .d-setup { font-size: 1rem; line-height: 1.8; }
+  body[data-theme='neon'] .dialog-card[data-kind^='signal'] .d-actions { margin-top: 4px; }
+  body[data-theme='neon'] .dialog-card[data-kind^='signal'] .d-actions .btn { min-width: 0; flex: 1 1 160px; padding-inline: 12px; }
+  body[data-theme='neon'] .signal-circuit { padding: 12px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+  body[data-theme='neon'] .signal-progress { margin: 0 0 10px; text-align: center; font: 800 1rem/1.5 var(--display); color: var(--accent); }
+  body[data-theme='neon'] .signal-lamps { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; isolation: isolate; }
+  body[data-theme='neon'] .signal-lamps::before { content: ''; position: absolute; inset-inline: 16%; top: 22px; height: 3px; background: var(--neon-track); z-index: -1; }
+  body[data-theme='neon'] .signal-lamps li { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
+  body[data-theme='neon'] .signal-lamp { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; border: 2px dashed var(--line); background: var(--panel); color: var(--ink-soft); font: normal 800 1.1rem var(--display); box-shadow: 0 0 0 4px var(--panel-2); }
+  body[data-theme='neon'] .signal-lamp svg { width: 24px; height: 24px; }
+  body[data-theme='neon'] .signal-lamps .is-lit .signal-lamp { border-style: solid; border-color: var(--good); background: var(--good); color: var(--accent-ink); }
+  body[data-theme='neon'] .signal-lamps .is-current .signal-lamp { outline: 2px solid var(--accent-2); outline-offset: 4px; }
+  body[data-theme='neon'] .signal-lamps b { margin-top: 4px; font: 800 0.8rem/1.5 var(--display); overflow-wrap: anywhere; text-wrap: pretty; }
+  body[data-theme='neon'] .signal-lamps small { font-size: 0.72rem; line-height: 1.4; color: var(--ink-soft); }
+  body[data-theme='neon'] .signal-lamps .is-lit small { color: var(--good); }
+  body[data-theme='neon'] .signal-round-title { font-size: 1.15rem; color: var(--accent-2); }
+  body[data-theme='neon'] .dialog-card[data-kind='signal'] .opts { gap: 8px; }
+  body[data-theme='neon'] .dialog-card[data-kind='signal'] .opt { min-height: 56px; padding: 8px 10px; font-size: 0.95rem; line-height: 1.6; }
+  body[data-theme='neon'] .dialog-card[data-kind='signal'] .opt i { width: 32px; height: 32px; }
+  body[data-theme='neon'] .dialog-card[data-kind='signal'] .d-feedback:empty { display: none; }
+  body[data-theme='neon'] .dialog-card[data-kind='signal'] .fb { padding: 10px 12px; animation: none; }
+  body[data-theme='neon'] .dialog-card[data-kind='signal'] .fb p { line-height: 1.7; font-size: 0.95rem; }
+  body[data-theme='neon'] .signal-exit-row { display: flex; justify-content: center; padding-top: 4px; border-top: 1px solid var(--neon-track); }
+  body[data-theme='neon'] .signal-exit-row .btn { min-width: 0; width: 100%; min-height: 44px; box-shadow: none; border-color: var(--line); }
+  body[data-theme='neon'] .signal-intro { padding: 4px 2px; }
+  body[data-theme='neon'] .signal-result-body { text-align: center; }
+  body[data-theme='neon'] .signal-celebration { position: relative; display: grid; place-items: center; width: 108px; height: 88px; margin: 2px auto; }
+  body[data-theme='neon'] .signal-celebration i { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 22px; background: var(--neon-success); color: var(--good); border: 2px solid var(--good); transform: rotate(-6deg); animation: signal-connected 320ms ease-out both; }
+  body[data-theme='neon'] .signal-celebration svg { width: 40px; height: 40px; transform: rotate(6deg); }
+  body[data-theme='neon'] .signal-celebration span { position: absolute; width: 8px; height: 8px; border-radius: 2px; background: var(--accent-2); }
+  body[data-theme='neon'] .signal-celebration span:nth-of-type(1) { top: 8px; inset-inline-start: 5px; transform: rotate(20deg); }
+  body[data-theme='neon'] .signal-celebration span:nth-of-type(2) { top: 18px; inset-inline-end: 0; background: var(--accent); transform: rotate(-20deg); }
+  body[data-theme='neon'] .signal-celebration span:nth-of-type(3) { bottom: 5px; inset-inline-end: 10px; transform: rotate(35deg); }
+  body[data-theme='neon'] .signal-map-hint { position: relative; display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 10px 12px; border: 1px dashed var(--accent); border-radius: 10px; background: var(--panel); line-height: 1.6; }
+  body[data-theme='neon'] .signal-map-hint b { color: var(--accent); font: 800 0.95rem var(--display); }
+  body[data-theme='neon'] .signal-map-hint span { flex-basis: 100%; color: var(--ink-soft); font-size: 0.85rem; }
+  body[data-theme='neon'] .signal-map-hint small { color: var(--good); font-weight: 700; }
+}
+@keyframes signal-connected { from { opacity: 0; transform: scale(0.9) rotate(-6deg); } to { opacity: 1; transform: scale(1) rotate(-6deg); } }
+@media screen and (max-width: 380px), screen and (max-height: 520px) {
+  body[data-theme='neon'] .dialog-card[data-kind^='signal'] { padding: 12px 12px 24px; }
+  body[data-theme='neon'] .dialog-card[data-kind^='signal'] .dialog-body { gap: 9px; }
+  body[data-theme='neon'] .dialog-card[data-kind^='signal'] .d-head h2 { font-size: 1.3rem; }
+  body[data-theme='neon'] .signal-circuit { padding: 10px 6px; }
+  body[data-theme='neon'] .signal-lamps { gap: 6px; }
+  body[data-theme='neon'] .signal-lamps b { font-size: 0.75rem; }
+  body[data-theme='neon'] .signal-celebration { height: 72px; }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+  body[data-theme='neon'] .signal-celebration i { animation: none !important; }
+}
+@media screen {
+  body[data-theme='neon'].reduce-motion .signal-celebration i { animation: none !important; }
+}

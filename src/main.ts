@@ -5,7 +5,7 @@ import { I18n } from './engine/i18n'
 import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
 import { QualityGovernor } from './engine/perf'
-import { SaveStore, progressScore, type SaveData } from './engine/save'
+import { SaveStore, reconcileProgress, type SaveData } from './engine/save'
 import type { Quality } from './engine/save'
 import type { Game } from './game/game'
 import { Progress } from './game/progress'
@@ -153,14 +153,13 @@ async function boot(): Promise<void> {
   // A device with an account catches up before the player sees the title screen.
   void accounts.pull().then(remote => {
     if (!remote) return
-    if (progressScore(remote) > progressScore(save.data)) {
-      save.replace(remote)
+    const merged = reconcileProgress(save.data, remote)
+    if (merged !== save.data) {
+      save.replace(merged)
       applySettings(save.data)
       ui.refreshAccountStatus()
-    } else {
-      // This device is ahead: send its progress up instead of taking the older copy.
-      void accounts.push()
     }
+    if (merged !== remote) void accounts.push()
   })
 
   progress.on(e => {

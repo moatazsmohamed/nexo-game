@@ -65,7 +65,9 @@ const state = page => page.evaluate(() => {
   const p = game.player.root.position
   return { mode: game.mode, xp: save.data.xp, answered: save.data.answered, correct: save.data.correct,
     pos: { x: p.x, y: p.y, z: p.z }, islands: save.data.islands, bossOpen: progress.bossOpen,
-    theme: save.data.theme, playerName: save.data.playerName, hero: save.data.hero }
+    theme: save.data.theme, playerName: save.data.playerName, hero: save.data.hero,
+    signalLights: save.data.signalLights, badges: save.data.badges, bonus: save.data.bonus,
+    bossDone: save.data.bossDone, challengeBest: save.data.challengeBest, leaderboard: save.data.leaderboard }
 })
 
 const flow = page => page.evaluate(() => {
@@ -74,8 +76,49 @@ const flow = page => page.evaluate(() => {
     total: f.kind === 'decision' ? f.order.length : f.kind === 'quiz' ? f.qs.length : undefined } : null
 })
 
-async function openStation(page, island, kind) {
+const activate = (page, selector, touch = false) => touch ? page.tap(selector) : page.click(selector)
+
+async function playing(page) {
   await screen(page, 'hud')
+  await page.waitForFunction(() => window.__game.game.mode === 'playing')
+}
+
+function unchangedProgress(before, after, label) {
+  // playSeconds naturally advances while playing; it is not a scored station statistic.
+  for (const key of ['xp', 'answered', 'correct', 'islands', 'bossOpen', 'badges', 'bonus',
+    'bossDone', 'challengeBest', 'leaderboard']) {
+    assert.deepEqual(after[key], before[key], `${label} changed ${key}`)
+  }
+}
+
+async function dialogFits(page, label) {
+  await screen(page, 'dialog')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+    `${label}: document overflows horizontally`)
+  const card = page.locator('.dialog-card')
+  assert.ok(await card.evaluate(el => {
+    const r = el.getBoundingClientRect()
+    return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1
+      && el.scrollWidth <= el.clientWidth + 1
+  }), `${label}: dialog is clipped or overflows horizontally`)
+  // Scrollable dialogs are intentional. Verify every control can be reached by a real pointer.
+  const controls = page.locator('[data-screen="dialog"] button:visible:not([disabled])')
+  assert.ok(await controls.count(), `${label}: no visible dialog controls`)
+  for (let i = 0; i < await controls.count(); i += 1) {
+    const control = controls.nth(i)
+    await control.scrollIntoViewIfNeeded()
+    assert.ok(await control.evaluate(el => {
+      const r = el.getBoundingClientRect()
+      const x = r.left + r.width / 2, y = r.top + r.height / 2
+      const hit = document.elementFromPoint(x, y)
+      return r.width > 0 && r.height > 0 && x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight
+        && !!hit && (el === hit || el.contains(hit))
+    }), `${label}: control ${i + 1} is clipped or covered`)
+  }
+}
+
+async function nearStation(page, island, kind) {
+  await playing(page)
   assert.equal((await state(page)).mode, 'playing', 'station travel must begin in playing mode')
   await page.evaluate(({ island, kind }) => {
     const { game } = window.__game
@@ -89,16 +132,25 @@ async function openStation(page, island, kind) {
     return game.near?.island === island && game.near?.kind === kind
       && document.querySelector('.hud-prompt')?.classList.contains('is-active')
   }, { island, kind })
-  await page.keyboard.down('KeyE')
-  try {
+}
+
+async function openStation(page, island, kind, { touch = false } = {}) {
+  await nearStation(page, island, kind)
+  if (touch) {
+    await page.tap('[data-touch="interact"]')
     await screen(page, 'dialog')
-  } finally {
-    await page.keyboard.up('KeyE')
+  } else {
+    await page.keyboard.down('KeyE')
+    try {
+      await screen(page, 'dialog')
+    } finally {
+      await page.keyboard.up('KeyE')
+    }
   }
   assert.equal((await state(page)).mode, 'dialog', 'E did not open a real station dialog')
 }
 
-async function answer(page, correct = true) {
+async function answer(page, correct = true, { touch = false } = {}) {
   // Resolve anew after retry/next; never assume an option's shuffled position.
   const option = await page.evaluate(correct => {
     const options = window.__game.ui.currentOptions()
@@ -107,11 +159,198 @@ async function answer(page, correct = true) {
     if (index < 0) throw new Error('missing requested answer')
     return { index, text: options[index].text, feedback: options[index].feedback }
   }, correct)
-  await page.click(`.opt[data-opt="${option.index}"]`)
+  await activate(page, `.opt[data-opt="${option.index}"]`, touch)
   await page.waitForSelector(correct ? '.fb-right' : '.fb-wrong')
   assert.equal((await page.locator('.d-feedback .fb p').first().textContent()).trim(), option.feedback,
     'answer feedback does not match displayed choice')
   return option
+}
+
+async function gameTheme(page, theme, { touch = false } = {}) {
+  await playing(page)
+  // Desktop play may lock the pointer; touch uses the visible HUD control instead.
+  if (touch) await page.tap('[data-screen="hud"] [data-action="pause"]')
+  else await page.keyboard.press('Escape')
+  await screen(page, 'pause')
+  await activate(page, '[data-screen="pause"] [data-action="settings"]', touch)
+  await screen(page, 'settings')
+  await activate(page, `.fs-world [data-theme-pick="${theme}"]`, touch)
+  await page.waitForFunction(theme => document.body.dataset.theme === theme
+    && window.__game.save.data.theme === theme, theme)
+  await activate(page, '[data-screen="settings"] [data-action="back"]', touch)
+  await screen(page, 'pause')
+  await activate(page, '[data-screen="pause"] [data-action="resume"]', touch)
+  await playing(page)
+}
+
+async function noSignalOutsideNeon(page) {
+  const pos = await page.evaluate(() => {
+    const st = window.__game.game.world.stations.find(s => s.kind === 'signal' && s.island === -1)
+    if (!st) throw new Error('missing signal station at Neon hub; rebuild dist if stale')
+    return { x: st.pos.x + 1.2, y: st.pos.y + 0.5, z: st.pos.z }
+  })
+  const initial = await state(page)
+  assert.equal(initial.signalLights, 0, 'new save already has energized signals')
+  for (const theme of ['story', 'paper']) {
+    await gameTheme(page, theme)
+    const tick = await page.evaluate(pos => {
+      const { game } = window.__game
+      game.player.teleport(game.player.root.position.clone().set(pos.x, pos.y, pos.z))
+      return game.simTime
+    }, pos)
+    await page.waitForFunction(tick => window.__game.game.simTime > tick + 0.15, tick)
+    assert.equal(await page.locator('.hud-prompt.is-active').count(), 0,
+      `${theme}: inactive signal station shows an interaction prompt`)
+    assert.equal(await page.evaluate(() => window.__game.game.near?.kind === 'signal'), false,
+      `${theme}: signal station remains interactable`)
+    assert.equal(await page.evaluate(() => window.__game.game.world.stations
+      .find(s => s.kind === 'signal' && s.island === -1)?.mesh.visible), false,
+    `${theme}: signal station remains visible`)
+    await page.keyboard.down('KeyE')
+    try {
+      const pressedAt = await page.evaluate(() => window.__game.game.simTime)
+      await page.waitForFunction(tick => window.__game.game.simTime > tick + 0.15, pressedAt)
+    } finally {
+      await page.keyboard.up('KeyE')
+    }
+    await playing(page)
+    assert.equal(await page.locator('[data-screen="dialog"].is-active').count(), 0,
+      `${theme}: E opened a station dialog`)
+    unchangedProgress(initial, await state(page), `${theme} signal interaction`)
+    assert.equal((await state(page)).signalLights, 0, `${theme}: signal progress changed`)
+  }
+  await gameTheme(page, 'neon')
+}
+
+async function signalQuestion(page, at, replay = false) {
+  await screen(page, 'dialog')
+  await page.waitForFunction(({ at, replay }) => {
+    const f = window.__game.ui.flow
+    return f?.kind === 'signal' && f.at === at && f.replay === replay && !f.answered
+  }, { at, replay })
+  await page.waitForSelector('.opt:not([disabled])')
+  assert.equal(await page.locator('.quiz-timer').count(), 0, 'optional signals must be untimed')
+  assert.ok((await page.locator('.signal-round-title').textContent()).trim(), 'empty signal title')
+  assert.ok((await page.locator('.d-setup').textContent()).trim(), 'empty transmission')
+}
+
+async function signalLights(page, count) {
+  await page.waitForFunction(count => {
+    const { game, save } = window.__game
+    const st = game.world.stations.find(s => s.kind === 'signal' && s.island === -1)
+    let lit = 0
+    st?.mesh.traverse(o => { if (o.userData.signalIndicator && o.userData.signalLit) lit += 1 })
+    return save.data.signalLights === count && st?.mesh.userData.signalLights === count && lit === count
+  }, count)
+  assert.equal(await page.locator('.signal-lamps [data-lit="true"]').count(), count,
+    'dialog lights disagree with saved/scene lights')
+  assert.equal(await page.locator('.signal-lamps li').count(), 3, 'station must show three lamps')
+}
+
+async function signalIntro(page, count, { touch = false } = {}) {
+  await openStation(page, -1, 'signal', { touch })
+  assert.equal((await flow(page))?.kind, 'signal-intro', 'walk-up station did not show introduction')
+  assert.equal((await page.locator('#dialog-title').textContent()).trim(), 'محطة الإشارات')
+  assert.ok((await page.locator('.signal-intro').textContent()).trim(), 'empty station introduction')
+  assert.equal(await page.locator('.quiz-timer').count(), 0, 'intro contains a timer')
+  await signalLights(page, count)
+  const action = count === 3 ? 'signal-replay' : count ? 'signal-resume' : 'signal-start'
+  await page.waitForSelector(`[data-action="${action}"]`)
+  return action
+}
+
+async function exitSignal(page, touch = false) {
+  await activate(page, '[data-action="signal-exit"]', touch)
+  // endFlow may first show a queued dialog; do not take a HUD/state snapshot after just clicking.
+  await playing(page)
+  await page.waitForFunction(() => window.__game.ui.flow === null)
+}
+
+async function signalJourney(page, { touch = false, capture = false, narrow = false } = {}) {
+  const baseline = await state(page)
+  assert.equal(baseline.theme, 'neon', 'signal journey requires saved Neon theme')
+  assert.equal(baseline.signalLights, 0, 'signal journey requires a fresh station')
+  let action = await signalIntro(page, 0, { touch })
+  if (narrow) await dialogFits(page, 'phone signal intro 844×390')
+  await activate(page, `[data-action="${action}"]`, touch)
+  await signalQuestion(page, 0)
+  if (narrow) {
+    for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 568, height: 320 }]) {
+      await page.setViewportSize(viewport)
+      await dialogFits(page, `signal question ${viewport.width}×${viewport.height}`)
+    }
+    await page.setViewportSize({ width: 844, height: 390 })
+  }
+  await answer(page, false, { touch })
+  await signalLights(page, 0)
+  unchangedProgress(baseline, await state(page), 'wrong signal reply')
+  if (narrow) await dialogFits(page, 'phone wrong signal feedback')
+  await activate(page, '[data-action="signal-retry"]', touch)
+  await signalQuestion(page, 0)
+  assert.equal(await page.locator('.fb-wrong').count(), 0, 'retry kept stale feedback')
+  await answer(page, true, { touch })
+  await signalLights(page, 1)
+  unchangedProgress(baseline, await state(page), 'correct signal reply')
+  if (capture) {
+    await page.locator('.dialog-card').evaluate(el => { el.scrollTop = 0 })
+    await shot(page, 'signal-station')
+  }
+  await activate(page, '[data-action="signal-next"]', touch)
+  await signalQuestion(page, 1)
+  await exitSignal(page, touch)
+  assert.equal((await state(page)).signalLights, 1, 'mid-run exit lost energized light')
+  action = await signalIntro(page, 1, { touch })
+  assert.equal(action, 'signal-resume', 'partial run has no resume control')
+  await activate(page, `[data-action="${action}"]`, touch)
+  await signalQuestion(page, 1)
+  await exitSignal(page, touch)
+
+  await page.reload()
+  await page.waitForSelector('[data-screen="title"].is-active', { timeout: 40_000 })
+  // Recheck both persisted selection and actual applied theme after every station reload.
+  await page.waitForFunction(() => document.body.dataset.theme === 'neon'
+    && window.__game.save.data.theme === 'neon')
+  assert.equal((await state(page)).signalLights, 1, 'reload lost partial signal progress')
+  unchangedProgress(baseline, await state(page), 'partial signal reload')
+  await activate(page, '[data-screen="title"] [data-action="play"]', touch)
+  await playing(page)
+  action = await signalIntro(page, 1, { touch })
+  await activate(page, `[data-action="${action}"]`, touch)
+  for (let at = 1; at < 3; at += 1) {
+    await signalQuestion(page, at)
+    await answer(page, true, { touch })
+    await signalLights(page, at + 1)
+    unchangedProgress(baseline, await state(page), `signal ${at + 1}`)
+    await activate(page, '[data-action="signal-next"]', touch)
+  }
+  await page.waitForSelector('.dialog-card[data-kind="signal-result"]')
+  assert.equal((await flow(page))?.kind, 'signal-result', 'three replies did not complete station')
+  await signalLights(page, 3)
+  if (narrow) await dialogFits(page, 'phone signal completion')
+  await exitSignal(page, touch)
+  action = await signalIntro(page, 3, { touch })
+  assert.equal(action, 'signal-replay', 'completed station has no replay control')
+  const replayBefore = await state(page)
+  await activate(page, `[data-action="${action}"]`, touch)
+  for (let at = 0; at < 3; at += 1) {
+    await signalQuestion(page, at, true)
+    if (at === 0) {
+      await answer(page, false, { touch })
+      await signalLights(page, 3)
+      unchangedProgress(replayBefore, await state(page), 'wrong replay reply')
+      await activate(page, '[data-action="signal-retry"]', touch)
+      await signalQuestion(page, at, true)
+    }
+    await answer(page, true, { touch })
+    await signalLights(page, 3)
+    unchangedProgress(replayBefore, await state(page), `signal replay ${at + 1}`)
+    await activate(page, '[data-action="signal-next"]', touch)
+  }
+  await page.waitForSelector('.dialog-card[data-kind="signal-result"]')
+  await exitSignal(page, touch)
+  unchangedProgress(baseline, await state(page), 'completed station and replay')
+  assert.equal((await state(page)).signalLights, 3, 'replay lost completed signal progress')
+  console.log(`smoke: signal station — ${touch ? 'touch' : 'E'}, retry, exit/resume/reload, three lights and no-score replay`)
 }
 
 async function decisions(page, island, { review = false, capture = false } = {}) {
@@ -232,6 +471,9 @@ try {
   assert.ok(moved >= 2, `player barely moved (${moved.toFixed(2)} m)`)
   await shot(page, '05-hud')
   console.log(`smoke: moved ${moved.toFixed(1)} m`)
+
+  await noSignalOutsideNeon(page)
+  await signalJourney(page, { capture: true })
 
   const islands = await page.evaluate(() => [...new Set(window.__game.game.world.stations
     .filter(s => s.kind === 'decision').map(s => s.island))].sort((a, b) => a - b))
@@ -361,10 +603,12 @@ try {
   await page.reload()
   await page.waitForSelector('[data-screen="title"].is-active', { timeout: 40_000 })
   const kept = await state(page)
-  for (const key of ['xp', 'answered', 'correct', 'islands', 'bossOpen', 'theme', 'hero', 'playerName']) {
+  for (const key of ['xp', 'answered', 'correct', 'islands', 'bossOpen', 'theme', 'hero', 'playerName', 'signalLights']) {
     assert.deepEqual(kept[key], saved[key], `reload lost ${key}`)
   }
   assert.equal(kept.theme, 'neon')
+  await page.waitForFunction(() => document.body.dataset.theme === 'neon')
+  assert.equal(kept.signalLights, 3, 'later campaign reload lost completed station')
   assert.equal(kept.islands.permissions.done, true, 'reload lost Permission Port')
   await page.click('[data-screen="title"] [data-action="play"]')
   await screen(page, 'hud')
@@ -388,6 +632,7 @@ try {
   assert.equal((await state(phonePage)).mode, 'playing', 'phone did not start playing')
   await phonePage.waitForTimeout(1200)
   await shot(phonePage, '16-phone-hud')
+  await signalJourney(phonePage, { touch: true, narrow: true })
   await phonePage.tap('[data-action="hud-map"]')
   await screen(phonePage, 'map')
   const key = phonePage.locator('.neon-route-key')
@@ -400,7 +645,7 @@ try {
   if (errors.length) throw new Error(`console/network errors:\n  ${errors.join('\n  ')}`)
   await browser.close()
   cleanup()
-  console.log(`smoke: OK — nine islands, Permission Port review/recap, boss unlock and reload; screenshots in ${out}/`)
+  console.log(`smoke: OK — nine islands, Permission Port review/recap, boss unlock/reload, Signal Station desktop/touch/replay and narrow dialogs; screenshots in ${out}/`)
 } catch (err) {
   await fail(err?.message ?? String(err))
 }

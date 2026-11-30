@@ -17,6 +17,7 @@ import type { Progress } from './progress'
 import { THEMES } from './themes'
 import { tuning } from './tuning'
 import { World, type Station } from './world'
+import { signalLightCount } from './signalBeacon'
 
 export type Mode = 'attract' | 'playing' | 'paused' | 'dialog'
 export type Hint = 'move' | 'look' | 'jump' | 'explore'
@@ -61,6 +62,7 @@ export class Game {
   private tutorialStart = new THREE.Vector3()
   private near: Station | null = null
   private lastIsland = -2
+  private lastSignalLights = -1
   /** Metres walked since the last footstep. */
   private stepDist = 0
   private readonly down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
@@ -99,6 +101,17 @@ export class Game {
     ISLANDS.forEach((_, i) => this.world.setLocked(i, !this.progress.unlocked(i)))
     this.shields.restore(i => this.progress.island(i).shields)
     this.goldLetters.restore(i => this.progress.island(i).letters)
+    this.syncSignalLights(true)
+  }
+
+  /** Progress may change while a dialog is open or while remaining beside the kiosk. */
+  private syncSignalLights(force = false): void {
+    // Optional access keeps lightweight test/preview stubs and pre-signal saves compatible.
+    const data = this.progress.save?.data as { signalLights?: number } | undefined
+    const count = signalLightCount(data?.signalLights ?? 0)
+    if (!force && count === this.lastSignalLights) return
+    this.lastSignalLights = count
+    this.world.setSignalLights?.(count)
   }
 
   setTheme(id: ThemeId): void {
@@ -137,6 +150,7 @@ export class Game {
   resume(): void {
     if (this.mode !== 'paused' && this.mode !== 'dialog') return
     this.mode = 'playing'
+    this.syncSignalLights()
     this.input.endFrame()
     this.input.takeLook()
   }
@@ -186,10 +200,13 @@ export class Game {
 
   step(dt: number): void {
     this.simTime += dt
+    this.syncSignalLights()
     const jumpPressed = this.input.consume('jump')
     const dashPressed = this.input.consume('dash')
-    const interactPressed = this.input.consume('interact') || this.input.consume('confirm')
     const playing = this.mode === 'playing'
+    // In menus and dialogs the focused control owns the gamepad's confirm press.
+    const confirmPressed = playing && this.input.consume('confirm')
+    const interactPressed = this.input.consume('interact') || confirmPressed
 
     const events: PlayerEvent[] = []
     if (playing) {
@@ -243,6 +260,7 @@ export class Game {
     let near: Station | null = null
     let best = CONFIG.run.reach
     for (const s of this.world.stations) {
+      if (s.kind === 'signal' && this.world.mats.theme.id !== 'neon') continue
       if (s.kind === 'boss' && (!this.progress.bossOpen || this.bossPhase)) continue
       if (s.island >= 0 && !this.progress.unlocked(s.island)) continue
       const d = Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z)
@@ -282,6 +300,7 @@ export class Game {
 
   render(alpha: number, frameSeconds: number): void {
     this.time += frameSeconds
+    this.syncSignalLights()
     this.physics.sync(alpha)
     const target = this.player.root.position
     if (this.mode === 'attract') {
@@ -305,7 +324,9 @@ export class Game {
     this.shields.animate(frameSeconds, this.reducedMotion)
     this.goldLetters.animate(frameSeconds, this.reducedMotion)
     this.boss.animate(frameSeconds, this.cam.camera, this.reducedMotion)
-    for (const s of this.world.stations) s.mesh.visible = s.kind !== 'boss' || this.progress.bossOpen
+    for (const s of this.world.stations) {
+      if (s.kind !== 'signal') s.mesh.visible = s.kind !== 'boss' || this.progress.bossOpen
+    }
     this.fx.update(frameSeconds)
     this.world.update(frameSeconds, target, this.reducedMotion)
     this.renderer.render(this.world.scene, this.cam.camera)

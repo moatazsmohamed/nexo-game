@@ -10,6 +10,7 @@ import type { Progress, ProgressEvent } from '../game/progress'
 import { challengeUnlocked, challengeXp, formatClock, islandStars, levelInfo, quizPoints, shuffled, totalStars } from '../game/rules'
 import { THEME_ORDER, THEMES } from '../game/themes'
 import type { Station } from '../game/world'
+import { SIGNAL_ROUNDS } from '../game/signalRounds'
 
 export type Screen = 'boot' | 'title' | 'hero' | 'hud' | 'pause' | 'settings' | 'heroes' | 'map' | 'guide' | 'dialog' | 'account'
 
@@ -55,6 +56,9 @@ type Flow =
   | { kind: 'victory'; rank: number }
   | { kind: 'island-done'; island: number }
   | { kind: 'info'; title: string; body: string }
+  | { kind: 'signal-intro' }
+  | { kind: 'signal'; at: number; replay: boolean; answered: boolean; ok: boolean }
+  | { kind: 'signal-result' }
 
 /**
  * DOM game UI (Arabic, RTL): title, hero select, HUD, decision/quiz/boss dialogs, map, settings,
@@ -101,6 +105,15 @@ export class Ui {
     })
     this.root.addEventListener('focusin', e => {
       if ((e.target as HTMLElement).matches('.btn, .seg button, .toggle, .opt, .card-pick')) this.audio.play('ui')
+      const target = e.target as HTMLElement
+      const card = target.closest<HTMLElement>('.dialog-card[data-kind^="signal"]')
+      if (card) {
+        // Scroll only the inner card, not the game/embedding page; focus remains visible on phones.
+        const frame = card.getBoundingClientRect()
+        const item = target.getBoundingClientRect()
+        if (item.bottom > frame.bottom - 12) card.scrollTop += item.bottom - frame.bottom + 12
+        else if (item.top < frame.top + 12) card.scrollTop -= frame.top - item.top + 12
+      }
     })
     window.addEventListener('keydown', e => this.onKey(e))
     progress.on(e => this.onProgress(e))
@@ -280,12 +293,14 @@ export class Ui {
   }
 
   setPrompt(station: Station | null): void {
+    // The optional station is a real Neon hub interaction, never a story/paper prompt.
+    if (station?.kind === 'signal' && (this.save.data.theme !== 'neon' || station.island !== -1)) station = null
     this.prompt = station
     const el = this.q('.hud-prompt')
     el.classList.toggle('is-active', !!station)
     document.body.classList.toggle('can-talk', !!station)
     if (!station) return
-    const label = station.kind === 'decision' ? this.t('station.decision') : station.kind === 'quiz' ? this.t('station.quiz') : this.t('station.boss')
+    const label = station.kind === 'signal' ? this.t('station.signal') : station.kind === 'decision' ? this.t('station.decision') : station.kind === 'quiz' ? this.t('station.quiz') : this.t('station.boss')
     const g = this.input.method === 'gamepad' ? GLYPH.gamepad.talk : GLYPH.keyboard.talk
     el.innerHTML = `${this.input.method === 'touch' ? '' : `<span>${this.t('prompt.key', { key: g })}</span>`}<b>${label}</b>`
     if (this.save.data.hints) this.owlSay(this.t(`owl.near.${station.kind}`), 4)
@@ -362,6 +377,12 @@ export class Ui {
   // ─── dialogs ────────────────────────────────────────────────────────────
 
   openStation(station: Station): void {
+    if (station.kind === 'signal') {
+      if (this.save.data.theme !== 'neon' || station.island !== -1) return
+      this.audio.play('open')
+      this.startFlow({ kind: 'signal-intro' })
+      return
+    }
     this.audio.play('open')
     if (station.kind === 'boss') {
       this.startFlow({ kind: 'boss-intro' })
@@ -428,6 +449,31 @@ export class Ui {
     this.actions.closeDialog()
   }
 
+  /** Only the three saved lamps belong to this activity: no progress/XP events. */
+  private signalLights(): number {
+    return Math.max(0, Math.min(3, this.save.data.signalLights))
+  }
+
+  private beginSignal(replay: boolean): void {
+    if (this.save.data.theme !== 'neon') return
+    const at = replay ? 0 : this.signalLights()
+    if (at >= 3) this.startFlow({ kind: 'signal-result' })
+    else this.startFlow({ kind: 'signal', at, replay, answered: false, ok: false })
+  }
+
+  private renderSignalCircuit(): void {
+    const slot = this.root.querySelector('.signal-circuit')
+    if (!slot) return
+    const lights = this.signalLights()
+    const at = this.flow?.kind === 'signal' ? this.flow.at : -1
+    slot.innerHTML = `<p class="signal-progress" role="status"></p><ol class="signal-lamps">${SIGNAL_ROUNDS[this.i18n.locale].map((_, k) => `<li data-signal-lamp="${k}" data-lit="${k < lights}" class="${k < lights ? 'is-lit' : ''} ${k === at ? 'is-current' : ''}" ${k === at ? 'aria-current="step"' : ''}><i class="signal-lamp" aria-hidden="true">${k < lights ? ICON.check : this.i18n.n(k + 1)}</i><b></b><small></small></li>`).join('')}</ol>`
+    slot.querySelector('.signal-progress')!.textContent = this.t('signal.progress', { n: this.i18n.n(lights), m: this.i18n.n(3) })
+    slot.querySelectorAll('.signal-lamps li').forEach((el, k) => {
+      el.querySelector('b')!.textContent = `${this.i18n.n(k + 1)} · ${SIGNAL_ROUNDS[this.i18n.locale][k].title}`
+      el.querySelector('small')!.textContent = this.t(k < lights ? 'signal.lit' : 'signal.unlit')
+    })
+  }
+
   private renderFlow(): void {
     const f = this.flow
     const body = this.q('.dialog-body')
@@ -439,7 +485,23 @@ export class Ui {
     let html = ''
     const texts: string[] = []
 
-    if (f.kind === 'decision') {
+    if (f.kind === 'signal-intro') {
+      const lights = this.signalLights()
+      const action = lights >= 3 ? 'signal-replay' : lights > 0 ? 'signal-resume' : 'signal-start'
+      const label = lights >= 3 ? 'signal.replay' : lights > 0 ? 'signal.resume' : 'signal.start'
+      html = head(this.t('signal.eyebrow'), this.t('signal.title'))
+        + `<div class="signal-circuit"></div><p class="d-setup signal-intro"></p><div class="d-actions"><button data-nav class="btn btn-primary" data-action="${action}"><span>${this.t(label)}</span></button><button data-nav class="btn" data-action="signal-exit"><span>${this.t('signal.exit')}</span></button></div>`
+      texts.push(this.t('signal.intro'))
+    } else if (f.kind === 'signal') {
+      const round = SIGNAL_ROUNDS[this.i18n.locale][f.at]
+      html = head(`${this.t('signal.eyebrow')} · ${this.i18n.n(f.at + 1)} / ${this.i18n.n(3)}`, this.t('signal.title'))
+        + `<div class="signal-circuit"></div><p class="d-question signal-round-title"></p><p class="d-setup"></p><div class="d-opts-slot"></div><div class="d-feedback"></div><div class="signal-exit-row"><button data-nav class="btn btn-small" data-action="signal-exit"><span>${this.t('signal.exit')}</span></button></div>`
+      texts.push(round.setup)
+    } else if (f.kind === 'signal-result') {
+      html = head(this.t('signal.eyebrow'), this.t('signal.done'))
+        + `<div class="signal-celebration" aria-hidden="true"><i>${ICON.check}</i><span></span><span></span><span></span></div><div class="signal-circuit"></div><p class="d-setup signal-result-body"></p><div class="d-actions"><button data-nav class="btn btn-primary" data-action="signal-exit"><span>${this.t('signal.exit')}</span></button><button data-nav class="btn" data-action="signal-replay"><span>${this.t('signal.replay')}</span></button></div>`
+      texts.push(this.t('signal.doneBody'))
+    } else if (f.kind === 'decision') {
       const spec = ISLANDS[f.island]
       const d = spec.decisions[f.order[f.at]]
       html = head(`${spec.emoji} ${spec.name} · ${this.t('decision.of', { i: this.i18n.n(f.at + 1), n: this.i18n.n(f.order.length) })}`, d.title, '✉️')
@@ -515,6 +577,13 @@ export class Ui {
       texts.push(f.body)
     }
     body.innerHTML = html
+    if (f.kind === 'signal-intro' || f.kind === 'signal' || f.kind === 'signal-result') {
+      this.renderSignalCircuit()
+      body.querySelector('.d-setup')!.textContent = texts[0]
+      if (f.kind === 'signal') body.querySelector('.signal-round-title')!.textContent = SIGNAL_ROUNDS[this.i18n.locale][f.at].title
+      // Include the read-aloud control in Signal Station's keyboard/gamepad focus order.
+      body.querySelector('.d-speak')?.setAttribute('data-nav', '')
+    }
     if (f.kind === 'island-done') {
       this.audio.play('star')
       // Recap concrete actions rather than the names of the scenarios.
@@ -528,7 +597,7 @@ export class Ui {
     if (f.kind === 'decision' || f.kind === 'boss-intro' || f.kind === 'victory' || f.kind === 'info') {
       if (setup) setup.textContent = texts[0]
       if (question && texts[1]) question.textContent = texts[1]
-    } else if (question) question.textContent = texts[0]
+    } else if (question && f.kind !== 'signal') question.textContent = texts[0]
     if (f.kind === 'challenge') {
       const hint = body.querySelector('.challenge-hint')
       if (hint) hint.textContent = this.t('challenge.hint')
@@ -538,7 +607,8 @@ export class Ui {
     if (f.kind === 'challenge') this.renderChallengeButtons()
     this.speak(texts.join('. '))
     requestAnimationFrame(() => {
-      const first = this.navItems()[0]
+      const isSignal = f.kind === 'signal-intro' || f.kind === 'signal' || f.kind === 'signal-result'
+      const first = isSignal ? body.querySelector<HTMLElement>('.opt:not(:disabled), .d-actions .btn-primary') ?? this.navItems()[0] : this.navItems()[0]
       if (first && this.input.method !== 'touch') first.focus({ preventScroll: true })
     })
   }
@@ -546,6 +616,8 @@ export class Ui {
   private currentOptions(): Option[] | null {
     const f = this.flow
     if (!f) return null
+    // Fixed content ordering is intentional: feedback, retry and future visits never move a choice.
+    if (f.kind === 'signal') return SIGNAL_ROUNDS[this.i18n.locale][f.at].options
     if (f.kind === 'decision') {
       const k = f.order[f.at]
       // The seed lives with the visit: drawing feedback or retrying never moves the choices.
@@ -597,7 +669,7 @@ export class Ui {
     const answered = 'answered' in f && f.answered
     slot.innerHTML = `<div class="opts">${list.map((o, k) => {
       const state = answered ? (o.correct ? 'is-right' : k === picked ? 'is-wrong' : 'is-dim') : ''
-      const mark = answered && (o.correct || k === picked) ? `<i>${o.correct ? ICON.check : ICON.cross}</i>` : `<i class="opt-n">${this.optLetter(k)}</i>`
+      const mark = answered && (o.correct || k === picked) ? `<i>${o.correct ? ICON.check : ICON.cross}</i>` : `<i class="opt-n">${f.kind === 'signal' ? this.i18n.n(k + 1) : this.optLetter(k)}</i>`
       return `<button data-nav class="opt ${state}" data-opt="${k}" ${answered ? 'disabled' : ''}>${mark}<span></span></button>`
     }).join('')}</div>`
     slot.querySelectorAll('.opt span').forEach((el, k) => (el.textContent = list[k].text))
@@ -613,7 +685,17 @@ export class Ui {
     this.audio.play(o.correct ? 'correct' : 'wrong')
     const fb = this.q('.d-feedback')
     let actions = ''
-    if (f.kind === 'decision') {
+    if (f.kind === 'signal') {
+      f.ok = o.correct
+      // Persist on the correct answer, before Next or Exit. Replay never rewrites saved lamps.
+      if (o.correct && !f.replay && f.at === this.signalLights()) {
+        this.save.update({ signalLights: Math.min(3, this.signalLights() + 1) })
+      }
+      const label = o.correct ? (f.at >= 2 ? 'signal.finish' : 'signal.next') : 'signal.retry'
+      fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}" role="status"><b>${this.t(o.correct ? 'decision.right' : 'decision.wrong')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="${o.correct ? 'signal-next' : 'signal-retry'}"><span>${this.t(label)}</span></button></div>`
+      fb.querySelector('p')!.textContent = o.feedback
+      this.renderSignalCircuit()
+    } else if (f.kind === 'decision') {
       const spec = ISLANDS[f.island]
       const d = spec.decisions[f.order[f.at]]
       if (!f.review) this.progress.decide(f.island, d.id, o.correct)
@@ -668,6 +750,15 @@ export class Ui {
   private flowNext(): void {
     const f = this.flow
     if (!f) return
+    if (f.kind === 'signal') {
+      if (!f.answered || !f.ok) return
+      if (f.at < 2) this.startFlow({ kind: 'signal', at: f.at + 1, replay: f.replay, answered: false, ok: false })
+      else {
+        this.audio.play('win')
+        this.startFlow({ kind: 'signal-result' })
+      }
+      return
+    }
     if (f.kind === 'challenge') {
       if (f.at < f.order.length - 1) {
         f.at += 1
@@ -816,6 +907,18 @@ export class Ui {
     const challengeLine = d.challengeBest >= 0 ? this.t('challenge.best', { n: this.i18n.n(d.challengeBest), m: this.i18n.n(CHALLENGE.length) }) : this.t('challenge.locked')
     const challenge = `<li class="map-node map-challenge ${challengeUnlocked(d) ? 'is-open' : 'is-locked'}"><span class="map-emoji">${challengeUnlocked(d) ? '🕵️' : ICON.lock}</span><div class="map-info"><b>${this.t('challenge.title')}</b><small>${challengeLine}</small></div></li>`
     this.q('.map-list').innerHTML = rows + challenge + `<li class="map-node map-boss ${d.bossDone ? 'is-done' : this.progress.bossOpen ? 'is-open' : 'is-locked'}"><span class="map-emoji">${this.progress.bossOpen ? '😈' : ICON.lock}</span><div class="map-info"><b>${this.t('map.boss')}</b><small>${boss}</small></div></li>`
+    if (d.theme === 'neon') {
+      const hint = document.createElement('li')
+      hint.className = 'signal-map-hint'
+      const title = document.createElement('b')
+      title.textContent = this.t('station.signal')
+      const description = document.createElement('span')
+      description.textContent = this.t('signal.mapHint')
+      const status = document.createElement('small')
+      status.textContent = this.t('signal.progress', { n: this.i18n.n(this.signalLights()), m: this.i18n.n(3) })
+      hint.append(title, description, status)
+      this.q('.map-list').prepend(hint)
+    }
     this.q('.badge-grid').innerHTML = BADGES.map(b => {
       const has = d.badges.includes(b.id)
       return `<li class="${has ? 'has' : ''}" title="${b.desc}"><span>${has ? b.emoji : '❔'}</span><b>${b.name}</b><small>${b.desc}</small>${has ? '' : `<em>${ICON.lock}</em>`}</li>`
@@ -1082,6 +1185,27 @@ export class Ui {
       case 'bonus': this.startBonus(); break
       case 'challenge': this.startChallenge(); break
       case 'challenge-again': this.startChallenge(); break
+      case 'signal-start':
+      case 'signal-resume':
+        if (this.flow?.kind === 'signal-intro') this.beginSignal(false)
+        break
+      case 'signal-replay':
+        if (this.signalLights() >= 3 && (this.flow?.kind === 'signal-intro' || this.flow?.kind === 'signal-result')) this.beginSignal(true)
+        break
+      case 'signal-next':
+        if (this.flow?.kind === 'signal') this.flowNext()
+        break
+      case 'signal-retry': {
+        const f = this.flow
+        if (f?.kind === 'signal' && f.answered && !f.ok) {
+          f.answered = false
+          this.renderFlow()
+        }
+        break
+      }
+      case 'signal-exit':
+        if (this.flow?.kind === 'signal-intro' || this.flow?.kind === 'signal' || this.flow?.kind === 'signal-result') this.endFlow()
+        break
       case 'flow-next': this.flowNext(); break
       case 'flow-retry': {
         const f = this.flow
@@ -1145,7 +1269,23 @@ export class Ui {
       this.confirmHero()
       return
     }
+    const signal = this.screen === 'dialog' && (this.flow?.kind === 'signal-intro' || this.flow?.kind === 'signal' || this.flow?.kind === 'signal-result')
+    if (signal && e.code === 'Tab') {
+      // Trap Tab inside this dialog, including its read-aloud and Exit controls.
+      const items = this.navItems()
+      const at = items.indexOf(document.activeElement as HTMLElement)
+      if ((e.shiftKey && at <= 0) || (!e.shiftKey && (at < 0 || at === items.length - 1))) {
+        e.preventDefault()
+        items[e.shiftKey ? items.length - 1 : 0]?.focus()
+      }
+    }
     if ((e.code === 'Escape' || (e.code === 'Backspace' && !typing)) && this.screen !== 'title') {
+      if (signal) {
+        e.preventDefault()
+        this.input.consume('pause')
+        this.endFlow()
+        return
+      }
       if (this.screen !== 'pause' && this.screen !== 'dialog') {
         e.preventDefault()
         this.input.consume('pause')
@@ -1183,7 +1323,10 @@ export class Ui {
       this.navRepeat = 0
     }
     if (this.input.consume('confirm')) (document.activeElement as HTMLElement | null)?.click()
-    if (this.input.consume('back') && this.screen !== 'title' && this.screen !== 'dialog') this.back()
+    if (this.input.consume('back')) {
+      if (this.screen === 'dialog' && (this.flow?.kind === 'signal-intro' || this.flow?.kind === 'signal' || this.flow?.kind === 'signal-result')) this.endFlow()
+      else if (this.screen !== 'title' && this.screen !== 'dialog') this.back()
+    }
   }
 
   private navItems(): HTMLElement[] {

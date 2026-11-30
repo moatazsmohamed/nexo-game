@@ -7,7 +7,7 @@
  * Everything here fails soft: the game plays offline exactly as before.
  */
 import type { SaveData, SaveStore } from './save'
-import { parseSave, progressScore } from './save'
+import { parseSave, reconcileProgress } from './save'
 
 export const ACCOUNT_KEY = 'nexo.account'
 export const ACCOUNTS_API: string = ((import.meta.env?.VITE_ACCOUNTS_API as string | undefined) ?? '').replace(/\/+$/, '')
@@ -118,8 +118,9 @@ export class Accounts {
     // The further-along save wins: a fresh device lands where the player stopped, and a device
     // that played offline does not lose its progress to an older cloud copy.
     const remote = parseSave(data.save ?? null)
-    if (progressScore(remote) > progressScore(this.save.data)) this.save.replace(remote)
-    else await this.push()
+    const merged = reconcileProgress(this.save.data, remote)
+    if (merged !== this.save.data) this.save.replace(merged)
+    if (merged !== remote) await this.push()
     return { ok: true, account }
   }
 

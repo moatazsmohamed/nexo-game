@@ -4,13 +4,14 @@ import { RAPIER } from '../engine/physics'
 import { ISLANDS, LETTERS_PER_ISLAND, SHIELDS_PER_ISLAND, type IslandSpec } from './content'
 import { Materials, type Role, type Theme } from './themes'
 import { NeonScenery } from './neonScenery'
+import { SignalBeacon } from './signalBeacon'
 
 /**
  * Procedural «جُزُر نِكسو»: a central plaza with the Cloud Tower, one themed island per topic on cloud
  * bridges, stations (decision mailbox, quiz gate) and collectible spots. Built from primitives
  * with a seeded RNG; every mesh takes a shared role material so themes repaint without rebuilds.
  */
-export type StationKind = 'decision' | 'quiz' | 'boss'
+export type StationKind = 'decision' | 'quiz' | 'boss' | 'signal'
 export type Station = { kind: StationKind; island: number; pos: THREE.Vector3; mesh: THREE.Object3D }
 export type Spot = { island: number; index: number; pos: THREE.Vector3 }
 
@@ -55,6 +56,7 @@ export class World {
   private readonly stars: THREE.Points
   private readonly cloudMat: THREE.MeshBasicMaterial
   private readonly neon: NeonScenery
+  private readonly signal = new SignalBeacon()
   private time = 0
 
   constructor(private readonly physics: Physics, shadowMapSize: number) {
@@ -88,6 +90,12 @@ export class World {
     // Separate seed preserves the existing story/paper world and collectible layout.
     this.neon = new NeonScenery(ISLANDS.map(bridgeEnds), rng(2047))
     this.scene.add(this.neon.root)
+    // Off the spawn-to-tower path, inside the hub and clear of all bridge entrances.
+    // Deliberately collision-free: hidden themes retain exactly their original physics.
+    this.signal.root.position.set(-4.8, HUB.top, 8.6)
+    this.signal.root.rotation.y = Math.PI / 2 // Face the spawn, on the kiosk's east side.
+    this.scene.add(this.signal.root)
+    this.stations.push({ kind: 'signal', island: -1, pos: new THREE.Vector3(-4.8, HUB.top + 1, 8.6), mesh: this.signal.root })
   }
 
   // ─── runtime ───────────────────────────────────────────────────────────
@@ -109,7 +117,13 @@ export class World {
     this.stars.visible = theme.stars
     this.recolorClouds(theme.cloudTop, theme.cloudBottom)
     this.neon.root.visible = theme.id === 'neon'
+    this.signal.root.visible = theme.id === 'neon'
     if (theme.id === 'neon') for (const b of this.barriers) b.mesh.children[0].scale.y = 1
+  }
+
+  /** Restore optional hub progress without allocating or rebuilding station geometry. */
+  setSignalLights(count: number): void {
+    this.signal.setLights(count)
   }
 
   /** Open or close the barrier at the hub end of island `index`'s bridge. */

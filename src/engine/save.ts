@@ -47,6 +47,8 @@ export type SaveData = {
   legacyBossUnlocked: boolean
   /** Haku's challenge: best number of messages judged right (-1 = not played yet). */
   challengeBest: number
+  /** Lit lamps on the optional Neon Signal Station, independent of campaign scoring. */
+  signalLights: number
   /** Islands whose bonus question was answered right (the XP is paid once each). */
   bonus: string[]
   /** Total seconds played, for the teacher report. */
@@ -89,6 +91,7 @@ export function defaultSave(): SaveData {
     bossDone: false,
     legacyBossUnlocked: false,
     challengeBest: -1,
+    signalLights: 0,
     bonus: [],
     playSeconds: 0,
     correct: 0,
@@ -161,6 +164,7 @@ export function parseSave(raw: string | null): SaveData {
       ['mail', 'locks', 'privacy', 'friends', 'lab', 'strangers', 'images', 'screentime'].every(id => islands[id]?.done)
     ),
     challengeBest: typeof data.challengeBest === 'number' && Number.isInteger(data.challengeBest) && data.challengeBest >= -1 && data.challengeBest <= 20 ? data.challengeBest : -1,
+    signalLights: typeof data.signalLights === 'number' && Number.isInteger(data.signalLights) && data.signalLights >= 0 && data.signalLights <= 3 ? data.signalLights : 0,
     bonus: strs(data.bonus),
     playSeconds: nat(data.playSeconds),
     correct: nat(data.correct),
@@ -193,6 +197,13 @@ export function progressScore(d: SaveData): number {
     (d.bossDone ? 100 : 0) +
     (d.bonus?.length ?? 0) * 20
   )
+}
+
+/** Keep the established campaign winner and reconcile the independent station progress. */
+export function reconcileProgress(local: SaveData, remote: SaveData): SaveData {
+  const winner = progressScore(remote) > progressScore(local) ? remote : local
+  const signalLights = Math.max(local.signalLights, remote.signalLights)
+  return winner.signalLights === signalLights ? winner : { ...winner, signalLights }
 }
 
 export function readStoredLocale(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Locale {
