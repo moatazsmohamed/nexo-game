@@ -93,6 +93,6 @@ endpoint that returns another player's data.
 
 ## What is needed from Moataz
 
-- A Cloudflare API token with **Workers Scripts:Edit** and **D1:Edit**. The token already in the
-  vault can create D1 databases and deploy Pages, but it cannot deploy a Worker.
+- Deployment credentials with **Workers Scripts:Edit** and **D1:Edit**, provided through the
+  deployment environment only and never included in the repository or documentation.
 - A yes or no on the approach, and whether the cheaper device-only profiles should come first.

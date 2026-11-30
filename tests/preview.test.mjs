@@ -28,7 +28,7 @@ it.each(['localhost', '127.0.0.1'])(
     expect(await readSource(host)).toBe(200)
   },
 )
-it.each(['attacker.example', 'preview.manus.computer', 'manus.computer.attacker.example'])(
+it.each(['attacker.example', 'preview.example', 'localhost.attacker.example'])(
   'rejects source requests from untrusted Host %s', async host => {
     expect(await readSource(host)).toBe(403)
   },

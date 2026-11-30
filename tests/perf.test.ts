@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { QualityGovernor } from '../src/engine/perf'
-import { QUALITY_PRESETS, suggestQualityFrom } from '../src/engine/renderer'
+import { QUALITY_PRESETS, Renderer, suggestQualityFrom } from '../src/engine/renderer'
 
 /** Feed the governor `seconds` of frames at a fixed frame time and collect the steps it asks for. */
 function run(g: QualityGovernor, seconds: number, frameMs: number): string[] {
@@ -69,4 +69,22 @@ describe('first-run quality guess', () => {
     expect(QUALITY_PRESETS.low.shadows).toBe(false)
     expect(QUALITY_PRESETS.high.outlines).toBe(true)
   })
+})
+
+it('scales existing bloom targets along with the drawing buffer', () => {
+  const gl = { setPixelRatio: vi.fn(), setSize: vi.fn() }
+  const composer = { setPixelRatio: vi.fn(), setSize: vi.fn() }
+  const renderer: Renderer = Object.assign(Object.create(Renderer.prototype), {
+    gl, composer, canvas: { clientWidth: 800, clientHeight: 600 },
+    preset: QUALITY_PRESETS.high, resolutionScale: 1,
+  })
+  vi.stubGlobal('window', { devicePixelRatio: 2 })
+  try {
+    renderer.setResolutionScale(0.75)
+    expect(gl.setPixelRatio).toHaveBeenCalledWith(1.5)
+    expect(composer.setPixelRatio).toHaveBeenCalledWith(1.5)
+    expect(composer.setSize).toHaveBeenCalledWith(800, 600)
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

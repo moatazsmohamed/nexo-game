@@ -3,6 +3,7 @@ import type { Physics } from '../engine/physics'
 import { RAPIER } from '../engine/physics'
 import { ISLANDS, LETTERS_PER_ISLAND, SHIELDS_PER_ISLAND, type IslandSpec } from './content'
 import { Materials, type Role, type Theme } from './themes'
+import { NeonScenery } from './neonScenery'
 
 /**
  * Procedural «جُزُر نِكسو»: a central plaza with the Cloud Tower, one themed island per topic on cloud
@@ -53,6 +54,7 @@ export class World {
   private readonly skyMat: THREE.ShaderMaterial
   private readonly stars: THREE.Points
   private readonly cloudMat: THREE.MeshBasicMaterial
+  private readonly neon: NeonScenery
   private time = 0
 
   constructor(private readonly physics: Physics, shadowMapSize: number) {
@@ -83,6 +85,9 @@ export class World {
     this.buildHub(random)
     ISLANDS.forEach((isl, i) => this.buildIsland(isl, i, random))
     this.addClouds(random)
+    // Separate seed preserves the existing story/paper world and collectible layout.
+    this.neon = new NeonScenery(ISLANDS.map(bridgeEnds), rng(2047))
+    this.scene.add(this.neon.root)
   }
 
   // ─── runtime ───────────────────────────────────────────────────────────
@@ -103,6 +108,8 @@ export class World {
     this.hemi.intensity = theme.hemiI
     this.stars.visible = theme.stars
     this.recolorClouds(theme.cloudTop, theme.cloudBottom)
+    this.neon.root.visible = theme.id === 'neon'
+    if (theme.id === 'neon') for (const b of this.barriers) b.mesh.children[0].scale.y = 1
   }
 
   /** Open or close the barrier at the hub end of island `index`'s bridge. */
@@ -110,6 +117,7 @@ export class World {
     const b = this.barriers[index]
     if (!b) return
     b.mesh.visible = locked
+    this.neon?.setLocked(index, locked)
     if (locked && !b.collider) {
       const p = b.mesh.position
       const rot = b.mesh.quaternion
@@ -127,7 +135,7 @@ export class World {
       if (c.position.x > 140) c.position.x = -140
     }
     if (!reducedMotion) for (const s of this.spinners) s.rotation.y += dt * (s.userData.spin as number)
-    for (const b of this.barriers) if (b.mesh.visible) b.mesh.children[0].scale.y = 1 + Math.sin(this.time * 3) * 0.03
+    if (this.mats.theme.id !== 'neon') for (const b of this.barriers) if (b.mesh.visible) b.mesh.children[0].scale.y = 1 + Math.sin(this.time * 3) * 0.03
     this.sun.position.set(focus.x + 20, focus.y + 36, focus.z + 14)
     this.sun.target.position.copy(focus)
   }
@@ -479,6 +487,61 @@ export class World {
           flask.position.set(-3.2 + i * 0.9, 0.6, 2.4)
           g.add(flask)
         }
+        break
+      }
+      case 'permissions': {
+        // Permission Port: a compact harbour lighthouse with camera, mic and location controls.
+        // Its narrow footprint keeps the arrival route and inner collectible ring unobstructed.
+        g.name = 'permission-port'
+        const base = this.mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.4, 8), 'stone')
+        base.position.y = 0.2
+        const tower = this.mesh(new THREE.CylinderGeometry(0.9, 1.1, 4.8, 8), main)
+        tower.position.y = 2.8
+        const balcony = this.mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.3, 8), accent)
+        balcony.position.y = 5.35
+        const lantern = this.mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.1, 8), 'crystal', { outline: false })
+        lantern.position.y = 6.05
+        const roof = this.mesh(new THREE.ConeGeometry(1.25, 0.9, 8), accent)
+        roof.position.y = 7.05
+        g.add(base, tower, balcony, lantern, roof)
+
+        // Raised toggles and pictograms use only shared materials, so all three themes repaint them.
+        for (let i = 0; i < 3; i += 1) {
+          const a = (i / 3) * Math.PI * 2
+          const panel = new THREE.Group()
+          panel.position.set(Math.sin(a) * 1.03, 3.55, Math.cos(a) * 1.03)
+          panel.rotation.y = a
+          const plate = this.mesh(new THREE.BoxGeometry(0.85, 1.15, 0.12), 'wall')
+          const toggle = this.mesh(new THREE.BoxGeometry(0.6, 0.2, 0.14), accent)
+          toggle.position.set(0, -0.35, 0.12)
+          const knob = this.mesh(new THREE.IcosahedronGeometry(0.12, 0), 'gold', { outline: false })
+          knob.position.set(0.18, -0.35, 0.22)
+          panel.add(plate, toggle, knob)
+          if (i === 0) {
+            const camera = this.mesh(new THREE.BoxGeometry(0.5, 0.32, 0.12), main)
+            camera.position.set(0, 0.15, 0.14)
+            const lens = this.mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.12, 8), 'gold')
+            lens.rotation.x = Math.PI / 2
+            lens.position.set(0, 0.15, 0.25)
+            panel.add(camera, lens)
+          } else if (i === 1) {
+            const mic = this.mesh(new THREE.CapsuleGeometry(0.12, 0.22, 2, 6), main)
+            mic.position.set(0, 0.2, 0.15)
+            const stem = this.mesh(new THREE.BoxGeometry(0.08, 0.22, 0.1), 'gold')
+            stem.position.set(0, -0.06, 0.15)
+            panel.add(mic, stem)
+          } else {
+            const pin = this.mesh(new THREE.TorusGeometry(0.17, 0.07, 4, 8), main)
+            pin.position.set(0, 0.26, 0.15)
+            const tip = this.mesh(new THREE.ConeGeometry(0.17, 0.28, 3), main)
+            tip.rotation.z = Math.PI
+            tip.position.set(0, 0.02, 0.15)
+            panel.add(pin, tip)
+          }
+          g.add(panel)
+        }
+        radius = 1.3
+        height = 7.5
         break
       }
     }

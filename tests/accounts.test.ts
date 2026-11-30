@@ -34,7 +34,7 @@ class MemoryStore implements Store {
   }
 }
 
-const PEPPER = 'test-pepper'
+const PEPPER = crypto.randomUUID()
 
 async function newAccount(store: MemoryStore, nickname = 'صقر نِكسو') {
   const res = await createAccount(store, PEPPER, { nickname })

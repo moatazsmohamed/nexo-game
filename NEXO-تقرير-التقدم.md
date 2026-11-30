@@ -68,7 +68,6 @@
 
 - **مستودع اللعبة:** https://github.com/moatazsmohamed/nexo-game
 - **مستودع الهوية (من شات التصميم):** https://github.com/moatazsmohamed/nexo-brand-identity
-- **المعاينة:** https://cloudguards-7syswube.manus.game
 
 المجلدات: `src/game` منطق اللعبة، و`src/ui` الشاشات، و`src/i18n` النصوص، و`design` صور التصميم الخفيفة، و`design/mockups` شاشات البداية من شات التصميم، و`public/ui` صور الواجهة، و`assets/share` غلاف المشاركة والأيقونة.
 

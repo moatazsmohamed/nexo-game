@@ -50,6 +50,9 @@ function islandRoles(fn: (c: { color: string; accent: string; ground: string }) 
 
 const mix = (a: string, b: string, t: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()
 
+/** Opaque, unlit scenery colors; route symbols stay readable without bloom or outlines. */
+export const NEON_SCENERY_PALETTE = { body: '#24345c', cyan: '#5ef2ff', amber: '#ffc56b' } as const
+
 export const THEMES: Record<ThemeId, Theme> = {
   story: {
     id: 'story',
@@ -70,19 +73,19 @@ export const THEMES: Record<ThemeId, Theme> = {
   neon: {
     id: 'neon',
     ...THEME_NAMES.neon,
-    skyTop: '#0a0730', horizon: '#3b1f6e', fogNear: 50, fogFar: 170,
+    skyTop: '#080d26', horizon: '#18254d', fogNear: 65, fogFar: 270,
     sun: '#b9c8ff', sunI: 1.1, hemiSky: '#6c7cff', hemiGround: '#1a0f33', hemiI: 0.9, exposure: 1.15,
-    stars: true, edges: { color: '#5ef2ff', opacity: 0.85 }, cloudTop: '#5b4aa8', cloudBottom: '#24164f',
+    stars: true, edges: { color: '#5ef2ff', opacity: 0.85 }, cloudTop: '#34456e', cloudBottom: '#151d3d',
     roles: {
       grass: { color: '#1d2357', emissive: '#2b3a9c', ei: 0.35, rough: 0.4, metal: 0.4 }, grassDark: { color: '#141a44' },
       rock: { color: '#231a4a', rough: 0.5, metal: 0.3 }, rockDark: { color: '#170f33' },
       stone: { color: '#2c2f7a', emissive: '#3b5bff', ei: 0.6, metal: 0.4 }, trunk: { color: '#2a2060' },
-      leaf0: { color: '#1fe2c4', emissive: '#1fe2c4', ei: 0.9 }, leaf1: { color: '#ff4fd8', emissive: '#ff4fd8', ei: 0.9 }, leaf2: { color: '#5ef2ff', emissive: '#5ef2ff', ei: 0.9 },
-      bridge: { color: '#1b2a7a', emissive: '#4c7dff', ei: 0.8, metal: 0.5, rough: 0.3 }, rail: { color: '#5ef2ff', emissive: '#5ef2ff', ei: 2.2 },
-      wall: { color: '#20205a', metal: 0.5, rough: 0.35 }, roof: { color: '#ff4fd8', emissive: '#ff4fd8', ei: 1.4 },
+      leaf0: { color: '#1fe2c4', emissive: '#1fe2c4', ei: 0.9 }, leaf1: { color: '#ffc56b', emissive: '#ffc56b', ei: 0.7 }, leaf2: { color: '#5ef2ff', emissive: '#5ef2ff', ei: 0.9 },
+      bridge: { color: '#172746', emissive: '#294470', ei: 0.22, metal: 0.25, rough: 0.5 }, rail: { color: '#5ef2ff', emissive: '#5ef2ff', ei: 1.1 },
+      wall: { color: '#20205a', metal: 0.5, rough: 0.35 }, roof: { color: '#ffc56b', emissive: '#ffc56b', ei: 1.1 },
       crystal: { color: '#5ef2ff', emissive: '#5ef2ff', ei: 3 }, gold: { color: '#ffe066', emissive: '#ffcc33', ei: 2.6, rough: 0.2, metal: 0.3 },
-      white: { color: '#d8e4ff', emissive: '#8fb0ff', ei: 0.5 }, dark: { color: '#0d0a26' }, red: { color: '#ff3d7f', emissive: '#ff3d7f', ei: 1.6 },
-      barrier: { color: '#ff3d7f', emissive: '#ff3d7f', ei: 2.4 },
+      white: { color: '#d8e4ff', emissive: '#8fb0ff', ei: 0.5 }, dark: { color: '#0d0a26' }, red: { color: '#ffc56b', emissive: '#ffc56b', ei: 1.1 },
+      barrier: { color: '#ffc56b', emissive: '#ffc56b', ei: 1.2 },
       ...islandRoles(i => ({
         ground: { color: mix(i.color, '#10123a', 0.82), emissive: i.color, ei: 0.12, rough: 0.35, metal: 0.4 },
         main: { color: mix(i.color, '#202060', 0.45), emissive: i.color, ei: 1.2, metal: 0.4 },

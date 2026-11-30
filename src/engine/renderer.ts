@@ -112,7 +112,10 @@ export class Renderer {
 
   private applyPixelRatio(): void {
     const base = Math.min(window.devicePixelRatio || 1, this.preset.pixelRatio)
-    this.gl.setPixelRatio(Math.max(0.55, base * this.resolutionScale))
+    const ratio = Math.max(0.55, base * this.resolutionScale)
+    this.gl.setPixelRatio(ratio)
+    // Bloom render targets keep their own pixel ratio, separate from the canvas.
+    this.composer?.setPixelRatio(ratio)
     this.resize()
   }
 
@@ -120,12 +123,11 @@ export class Renderer {
     this.quality = quality
     this.preset = QUALITY_PRESETS[quality]
     this.gl.shadowMap.enabled = this.preset.shadows
-    this.applyPixelRatio()
     this.bloom?.dispose()
     this.composer?.dispose()
     this.composer = undefined
     this.bloom = undefined
-    this.resize()
+    this.applyPixelRatio()
   }
 
   private ensureComposer(scene: THREE.Scene, camera: THREE.PerspectiveCamera): EffectComposer | undefined {
