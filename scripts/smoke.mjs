@@ -256,6 +256,7 @@ async function signalIntro(page, count, { touch = false } = {}) {
   await signalLights(page, count)
   const action = count === 3 ? 'signal-replay' : count ? 'signal-resume' : 'signal-start'
   await page.waitForSelector(`[data-action="${action}"]`)
+  await page.waitForSelector('[data-action="lens-open"]')
   return action
 }
 
@@ -264,6 +265,118 @@ async function exitSignal(page, touch = false) {
   // endFlow may first show a queued dialog; do not take a HUD/state snapshot after just clicking.
   await playing(page)
   await page.waitForFunction(() => window.__game.ui.flow === null)
+}
+
+async function privacyLens(page, { touch = false, capture = false } = {}) {
+  const baseline = await state(page)
+  const originalURL = page.url()
+  const sharingRequests = []
+  const track = request => {
+    if (!['GET', 'HEAD'].includes(request.method()) || new URL(request.url()).origin !== new URL(url).origin) {
+      sharingRequests.push(`${request.method()} ${request.url()}`)
+    }
+  }
+  const spots = ['address', 'school', 'star', 'skyline']
+  let privateDetails = []
+  const click = action => activate(page, `[data-action="${action}"]`, touch)
+  const toggle = spot => activate(page, `button[data-lens-spot="${spot}"]`, touch)
+  const editor = async (covered = []) => {
+    await page.waitForSelector('.dialog-card[data-kind="lens-edit"]')
+    const buttons = await page.locator('.dialog-card [data-lens-spot]').evaluateAll(els =>
+      els.map(el => ({ tag: el.tagName, spot: el.dataset.lensSpot, pressed: el.getAttribute('aria-pressed') })))
+    assert.equal(buttons.length, 4, 'lens needs four native toggles')
+    assert.deepEqual(buttons.map(b => b.spot).sort(), [...spots].sort())
+    for (const b of buttons) {
+      assert.equal(b.tag, 'BUTTON', 'lens toggle is not a native button')
+      assert.equal(b.pressed, String(covered.includes(b.spot)), `wrong editor mask: ${b.spot}`)
+    }
+    assert.equal(await page.locator('[data-lens-preview]').count(), 0, 'editor leaked a preview')
+  }
+  const blocked = async covered => {
+    await click('lens-check')
+    await page.waitForFunction(() => !!document.querySelector('.lens-status')?.textContent.trim())
+    await editor(covered)
+  }
+  const preview = async covered => {
+    await click('lens-check')
+    await page.waitForSelector('.dialog-card[data-kind="lens-preview"] [data-lens-preview]')
+    assert.equal(await page.locator('.dialog-card [data-lens-spot]').count(), 0,
+      'preview still offers masking toggles')
+    const masks = await page.locator('.dialog-card[data-kind="lens-preview"] [data-spot-id]').evaluateAll(els =>
+      els.map(el => ({ spot: el.dataset.spotId, covered: el.dataset.covered })))
+    assert.equal(masks.length, 4, 'preview needs all four spots')
+    assert.deepEqual(masks.map(m => m.spot).sort(), [...spots].sort())
+    for (const m of masks) assert.equal(m.covered, String(covered.includes(m.spot)), `wrong preview mask: ${m.spot}`)
+    const photoMarkup = await page.locator('.lens-photo').evaluate(el => el.outerHTML)
+    for (const detail of privateDetails) assert.ok(!photoMarkup.includes(detail),
+      'masked fictional private detail remains in preview text or accessible markup')
+    assert.equal(await page.locator('.dialog-card a[href], .dialog-card form').count(), 0,
+      'practice preview must not offer real sharing')
+  }
+  page.on('request', track)
+  try {
+    await signalIntro(page, baseline.signalLights, { touch })
+    await click('lens-open')
+    await editor()
+    privateDetails = await page.locator('[data-lens-spot="address"] .lens-spot-detail, [data-lens-spot="school"] .lens-spot-detail').allTextContents()
+    assert.equal(privateDetails.length, 2, 'fresh photo needs fictional address and school details')
+    privateDetails = privateDetails.map(text => text.trim())
+    assert.ok(privateDetails.every(Boolean), 'fresh private details are empty')
+    if (!touch) {
+      await blocked([])
+      await toggle('school')
+      await blocked(['school']) // Address is still private.
+      await toggle('school')
+      await toggle('address')
+      await blocked(['address']) // School is still private.
+      await toggle('star') // A safe item may also be masked.
+      await editor(['address', 'star'])
+      await page.locator('button[data-lens-spot="school"]').focus()
+      await page.keyboard.press('Space')
+      await editor(['address', 'school', 'star'])
+      await page.keyboard.press('Space')
+      await editor(['address', 'star']) // Keyboard repeat must not alter the other masks.
+      if (capture) {
+        await page.locator('[data-action="lens-check"]').focus()
+        const photo = page.locator('.lens-photo')
+        if (await photo.count()) await photo.scrollIntoViewIfNeeded()
+        await shot(page, 'privacy-lens')
+      }
+    } else await toggle('address')
+    await toggle('school')
+    const covered = touch ? ['address', 'school'] : ['address', 'school', 'star']
+    await preview(covered)
+    if (!touch) {
+      await click('lens-edit')
+      await editor(covered)
+      await toggle('star')
+      await toggle('skyline')
+      await preview(['address', 'school', 'skyline'])
+      await click('lens-again')
+      await editor() // Fresh practice, not the previous masks.
+      await toggle('school') // The opposite masking order also succeeds.
+      await toggle('address')
+      await preview(['address', 'school'])
+    }
+    await click('lens-back')
+    await page.waitForSelector('.dialog-card[data-kind="signal-intro"] [data-action="lens-open"]')
+    await signalLights(page, baseline.signalLights)
+    await exitSignal(page, touch)
+    if (!touch) {
+      await signalIntro(page, baseline.signalLights)
+      await click('lens-open')
+      await page.keyboard.press('Escape')
+      await playing(page)
+    }
+    const after = await state(page)
+    unchangedProgress(baseline, after, 'optional Privacy Lens')
+    assert.equal(after.signalLights, baseline.signalLights, 'Privacy Lens changed real signal lights')
+    assert.equal(page.url(), originalURL, 'practice preview navigated away')
+    assert.deepEqual(sharingRequests, [], 'practice lens made sharing/external requests')
+  } finally {
+    page.off('request', track)
+  }
+  console.log(`smoke: Privacy Lens — ${touch ? 'touch' : 'desktop'}, private masks, safe preview and no scored progress`)
 }
 
 async function signalJourney(page, { touch = false, capture = false, narrow = false } = {}) {
@@ -474,6 +587,7 @@ try {
 
   await noSignalOutsideNeon(page)
   await signalJourney(page, { capture: true })
+  await privacyLens(page, { capture: true })
 
   const islands = await page.evaluate(() => [...new Set(window.__game.game.world.stations
     .filter(s => s.kind === 'decision').map(s => s.island))].sort((a, b) => a - b))
@@ -632,6 +746,7 @@ try {
   assert.equal((await state(phonePage)).mode, 'playing', 'phone did not start playing')
   await phonePage.waitForTimeout(1200)
   await shot(phonePage, '16-phone-hud')
+  await privacyLens(phonePage, { touch: true })
   await signalJourney(phonePage, { touch: true, narrow: true })
   await phonePage.tap('[data-action="hud-map"]')
   await screen(phonePage, 'map')
@@ -645,7 +760,7 @@ try {
   if (errors.length) throw new Error(`console/network errors:\n  ${errors.join('\n  ')}`)
   await browser.close()
   cleanup()
-  console.log(`smoke: OK — nine islands, Permission Port review/recap, boss unlock/reload, Signal Station desktop/touch/replay and narrow dialogs; screenshots in ${out}/`)
+  console.log(`smoke: OK — nine islands, Permission Port review/recap, boss unlock/reload, Signal Station desktop/touch/replay, Privacy Lens and narrow dialogs; screenshots in ${out}/`)
 } catch (err) {
   await fail(err?.message ?? String(err))
 }

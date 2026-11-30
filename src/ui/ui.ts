@@ -11,6 +11,8 @@ import { challengeUnlocked, challengeXp, formatClock, islandStars, levelInfo, qu
 import { THEME_ORDER, THEMES } from '../game/themes'
 import type { Station } from '../game/world'
 import { SIGNAL_ROUNDS } from '../game/signalRounds'
+import { LENS_SPOTS, missingLensSpots, toggleLensSpot, type LensSpot } from '../game/privacyLens'
+import { renderPrivacyLensView, updatePrivacyLensView } from './privacyLensView'
 
 export type Screen = 'boot' | 'title' | 'hero' | 'hud' | 'pause' | 'settings' | 'heroes' | 'map' | 'guide' | 'dialog' | 'account'
 
@@ -59,6 +61,8 @@ type Flow =
   | { kind: 'signal-intro' }
   | { kind: 'signal'; at: number; replay: boolean; answered: boolean; ok: boolean }
   | { kind: 'signal-result' }
+  | { kind: 'lens-edit'; mask: LensSpot[]; feedback: string }
+  | { kind: 'lens-preview'; mask: LensSpot[] }
 
 /**
  * DOM game UI (Arabic, RTL): title, hero select, HUD, decision/quiz/boss dialogs, map, settings,
@@ -106,7 +110,7 @@ export class Ui {
     this.root.addEventListener('focusin', e => {
       if ((e.target as HTMLElement).matches('.btn, .seg button, .toggle, .opt, .card-pick')) this.audio.play('ui')
       const target = e.target as HTMLElement
-      const card = target.closest<HTMLElement>('.dialog-card[data-kind^="signal"]')
+      const card = target.closest<HTMLElement>('.dialog-card[data-kind^="signal"], .dialog-card[data-kind^="lens"]')
       if (card) {
         // Scroll only the inner card, not the game/embedding page; focus remains visible on phones.
         const frame = card.getBoundingClientRect()
@@ -461,6 +465,38 @@ export class Ui {
     else this.startFlow({ kind: 'signal', at, replay, answered: false, ok: false })
   }
 
+  /** Lens state exists only in the open flow; it never touches saves, lamps or XP. */
+  private toggleLens(id: LensSpot): void {
+    const f = this.flow
+    if (this.screen !== 'dialog' || f?.kind !== 'lens-edit') return
+    f.mask = toggleLensSpot(f.mask, id)
+    f.feedback = ''
+    updatePrivacyLensView(this.q('.dialog-body'), key => this.t(key), f.mask, false)
+    this.audio.play('ui')
+    this.speak(`${this.t(`lens.spot.${id}`)}: ${this.t(f.mask.includes(id) ? 'lens.hidden' : 'lens.visible')}`)
+  }
+
+  private checkLens(): void {
+    const f = this.flow
+    if (f?.kind !== 'lens-edit') return
+    const missing = missingLensSpots(f.mask)
+    if (missing.length) {
+      const items = missing.map(id => this.t(`lens.spot.${id}`)).join(this.i18n.locale === 'ar' ? '، ' : ', ')
+      f.feedback = this.t('lens.missing', { items })
+      updatePrivacyLensView(this.q('.dialog-body'), key => this.t(key), f.mask, false, f.feedback)
+      this.audio.play('wrong')
+      this.speak(f.feedback)
+      return
+    }
+    this.audio.play('correct')
+    this.startFlow({ kind: 'lens-preview', mask: [...f.mask] })
+  }
+
+  private isSignalStationFlow(): boolean {
+    const kind = this.flow?.kind
+    return kind === 'signal-intro' || kind === 'signal' || kind === 'signal-result' || kind === 'lens-edit' || kind === 'lens-preview'
+  }
+
   private renderSignalCircuit(): void {
     const slot = this.root.querySelector('.signal-circuit')
     if (!slot) return
@@ -478,6 +514,8 @@ export class Ui {
     const f = this.flow
     const body = this.q('.dialog-body')
     const card = this.q('.dialog-card')
+    const wasLens = card.dataset.kind?.startsWith('lens-')
+    const scrollTop = card.scrollTop
     card.dataset.kind = f?.kind ?? ''
     if (!f) return
     const head = (kicker: string, title: string, emoji = '') => `<div class="d-head">${emoji ? `<span class="d-emoji">${emoji}</span>` : ''}<div><small>${kicker}</small><h2 id="dialog-title">${title}</h2></div><button class="d-speak" data-action="speak" aria-label="${this.t('quiz.readAloud')}">${ICON.speaker}</button></div>`
@@ -485,12 +523,27 @@ export class Ui {
     let html = ''
     const texts: string[] = []
 
+    if (f.kind === 'lens-edit' || f.kind === 'lens-preview') {
+      const preview = f.kind === 'lens-preview'
+      body.innerHTML = head(this.t('lens.kicker'), this.t(preview ? 'lens.preview' : 'lens.title')) + '<div class="lens-view-slot"></div>'
+      body.querySelector('.d-speak')?.setAttribute('data-nav', '')
+      renderPrivacyLensView(body.querySelector<HTMLElement>('.lens-view-slot')!, key => this.t(key), f.mask, preview, preview ? '' : f.feedback)
+      if (wasLens) card.scrollTop = scrollTop
+      this.speak([this.t('lens.title'), this.t(preview ? 'lens.ready' : 'lens.instruction'), this.t('lens.privacy')].join('. '))
+      requestAnimationFrame(() => {
+        if (this.flow !== f) return
+        const first = body.querySelector<HTMLElement>(preview ? '[data-action="lens-edit"]' : '[data-lens-spot]')
+        if (first && this.input.method !== 'touch') first.focus({ preventScroll: true })
+      })
+      return
+    }
+
     if (f.kind === 'signal-intro') {
       const lights = this.signalLights()
       const action = lights >= 3 ? 'signal-replay' : lights > 0 ? 'signal-resume' : 'signal-start'
       const label = lights >= 3 ? 'signal.replay' : lights > 0 ? 'signal.resume' : 'signal.start'
       html = head(this.t('signal.eyebrow'), this.t('signal.title'))
-        + `<div class="signal-circuit"></div><p class="d-setup signal-intro"></p><div class="d-actions"><button data-nav class="btn btn-primary" data-action="${action}"><span>${this.t(label)}</span></button><button data-nav class="btn" data-action="signal-exit"><span>${this.t('signal.exit')}</span></button></div>`
+        + `<div class="signal-circuit"></div><p class="d-setup signal-intro"></p><div class="d-actions"><button data-nav class="btn btn-primary" data-action="${action}"><span>${this.t(label)}</span></button><button type="button" data-nav class="btn" data-action="lens-open"><span>${this.t('lens.title')}</span></button><button data-nav class="btn" data-action="signal-exit"><span>${this.t('signal.exit')}</span></button></div>`
       texts.push(this.t('signal.intro'))
     } else if (f.kind === 'signal') {
       const round = SIGNAL_ROUNDS[this.i18n.locale][f.at]
@@ -499,7 +552,7 @@ export class Ui {
       texts.push(round.setup)
     } else if (f.kind === 'signal-result') {
       html = head(this.t('signal.eyebrow'), this.t('signal.done'))
-        + `<div class="signal-celebration" aria-hidden="true"><i>${ICON.check}</i><span></span><span></span><span></span></div><div class="signal-circuit"></div><p class="d-setup signal-result-body"></p><div class="d-actions"><button data-nav class="btn btn-primary" data-action="signal-exit"><span>${this.t('signal.exit')}</span></button><button data-nav class="btn" data-action="signal-replay"><span>${this.t('signal.replay')}</span></button></div>`
+        + `<div class="signal-celebration" aria-hidden="true"><i>${ICON.check}</i><span></span><span></span><span></span></div><div class="signal-circuit"></div><p class="d-setup signal-result-body"></p><div class="d-actions"><button data-nav class="btn btn-primary" data-action="signal-exit"><span>${this.t('signal.exit')}</span></button><button data-nav class="btn" data-action="signal-replay"><span>${this.t('signal.replay')}</span></button><button type="button" data-nav class="btn" data-action="lens-open"><span>${this.t('lens.title')}</span></button></div>`
       texts.push(this.t('signal.doneBody'))
     } else if (f.kind === 'decision') {
       const spec = ISLANDS[f.island]
@@ -1101,9 +1154,14 @@ export class Ui {
   // ─── events ─────────────────────────────────────────────────────────────
 
   private onClick(e: MouseEvent): void {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-theme-pick], [data-challenge]')
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-theme-pick], [data-challenge], [data-lens-spot]')
     if (!target) return
     this.audio.unlock()
+    if (target.dataset.lensSpot !== undefined) {
+      const id = target.dataset.lensSpot
+      if (LENS_SPOTS.some(spot => spot === id)) this.toggleLens(id as LensSpot)
+      return
+    }
     if (target.dataset.challenge) return this.judgeChallenge(target.dataset.challenge === 'fake')
     if (target.dataset.opt !== undefined) return this.pick(Number(target.dataset.opt))
     if (target.dataset.hero) {
@@ -1185,6 +1243,19 @@ export class Ui {
       case 'bonus': this.startBonus(); break
       case 'challenge': this.startChallenge(); break
       case 'challenge-again': this.startChallenge(); break
+      case 'lens-open':
+        if (this.save.data.theme === 'neon' && (this.flow?.kind === 'signal-intro' || this.flow?.kind === 'signal-result')) this.startFlow({ kind: 'lens-edit', mask: [], feedback: '' })
+        break
+      case 'lens-check': this.checkLens(); break
+      case 'lens-edit':
+        if (this.flow?.kind === 'lens-preview') this.startFlow({ kind: 'lens-edit', mask: [...this.flow.mask], feedback: '' })
+        break
+      case 'lens-again':
+        if (this.flow?.kind === 'lens-preview') this.startFlow({ kind: 'lens-edit', mask: [], feedback: '' })
+        break
+      case 'lens-back':
+        if (this.flow?.kind === 'lens-edit' || this.flow?.kind === 'lens-preview') this.startFlow({ kind: 'signal-intro' })
+        break
       case 'signal-start':
       case 'signal-resume':
         if (this.flow?.kind === 'signal-intro') this.beginSignal(false)
@@ -1204,7 +1275,7 @@ export class Ui {
         break
       }
       case 'signal-exit':
-        if (this.flow?.kind === 'signal-intro' || this.flow?.kind === 'signal' || this.flow?.kind === 'signal-result') this.endFlow()
+        if (this.isSignalStationFlow()) this.endFlow()
         break
       case 'flow-next': this.flowNext(); break
       case 'flow-retry': {
@@ -1269,7 +1340,7 @@ export class Ui {
       this.confirmHero()
       return
     }
-    const signal = this.screen === 'dialog' && (this.flow?.kind === 'signal-intro' || this.flow?.kind === 'signal' || this.flow?.kind === 'signal-result')
+    const signal = this.screen === 'dialog' && this.isSignalStationFlow()
     if (signal && e.code === 'Tab') {
       // Trap Tab inside this dialog, including its read-aloud and Exit controls.
       const items = this.navItems()
@@ -1324,7 +1395,7 @@ export class Ui {
     }
     if (this.input.consume('confirm')) (document.activeElement as HTMLElement | null)?.click()
     if (this.input.consume('back')) {
-      if (this.screen === 'dialog' && (this.flow?.kind === 'signal-intro' || this.flow?.kind === 'signal' || this.flow?.kind === 'signal-result')) this.endFlow()
+      if (this.screen === 'dialog' && this.isSignalStationFlow()) this.endFlow()
       else if (this.screen !== 'title' && this.screen !== 'dialog') this.back()
     }
   }

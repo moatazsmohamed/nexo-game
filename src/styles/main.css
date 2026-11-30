@@ -893,3 +893,184 @@ html[dir='ltr'] .learn-list li { text-align: left; }
 @media screen {
   body[data-theme='neon'].reduce-motion .signal-celebration i { animation: none !important; }
 }
+
+/* Lens postcard: the labels are objects in the picture, not a separate answer list.
+   The editor and the local preview share positions for each data-spot-id. */
+@media screen {
+  body[data-theme='neon'] .dialog-card[data-kind^='lens-'] {
+    width: min(680px, calc(100vw - 20px));
+    max-height: calc(100dvh - 20px - var(--safe-t) - var(--safe-b));
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 18px 18px 28px;
+    scroll-padding-block: 16px;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+  }
+  body[data-theme='neon'] .dialog-card[data-kind^='lens-'] .dialog-body { min-width: 0; }
+  body[data-theme='neon'] .dialog-card[data-kind^='lens-'] .d-head { gap: 8px; }
+  body[data-theme='neon'] .dialog-card[data-kind^='lens-'] .d-head h2 { overflow-wrap: anywhere; }
+  body[data-theme='neon'] :is(.lens-instruction, .lens-status, .lens-caption) {
+    margin: 0;
+    min-width: 0;
+    font-size: 0.95rem;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+    text-align: start;
+  }
+  body[data-theme='neon'] .lens-status {
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel-2);
+    color: var(--accent);
+    font-weight: 800;
+  }
+  body[data-theme='neon'] .lens-caption { color: var(--ink-soft); }
+  body[data-theme='neon'] .lens-photo {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto;
+    align-content: space-between;
+    gap: 2rem 12px;
+    min-height: 23rem;
+    width: 100%;
+    margin: 0;
+    padding: 16px;
+    border: 3px solid var(--ink);
+    border-radius: 12px;
+    background: var(--panel-2);
+    box-shadow: 0 5px 0 var(--accent-ink);
+  }
+  body[data-theme='neon'] .lens-art {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 8px;
+    pointer-events: none;
+  }
+  body[data-theme='neon'] .lens-spot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    align-self: start;
+    min-width: 44px;
+    min-height: 64px;
+    width: 100%;
+    padding: 12px 8px;
+    border: 2px solid var(--accent-ink);
+    border-radius: 6px;
+    background: var(--ink);
+    color: var(--accent-ink);
+    font: 800 0.88rem/1.5 var(--display);
+    text-align: center;
+    box-shadow: 0 4px 0 var(--accent-ink);
+    cursor: pointer;
+    touch-action: pan-y;
+    transition: box-shadow 120ms ease;
+  }
+  body[data-theme='neon'] .lens-spot[data-spot-id='address'] {
+    grid-column: 1; grid-row: 2;
+    align-self: end;
+    background: var(--ink);
+    border: 3px dashed var(--accent-ink);
+    border-radius: 3px;
+  }
+  body[data-theme='neon'] .lens-spot[data-spot-id='school'] {
+    grid-column: 2; grid-row: 1;
+    margin-block-start: 1.5rem;
+    background: var(--accent);
+    border-radius: 12px 12px 32px 32px;
+    border-bottom-width: 5px;
+  }
+  body[data-theme='neon'] .lens-spot[data-spot-id='star'] {
+    grid-column: 1; grid-row: 1;
+    justify-self: start;
+    width: 88%;
+    background: var(--accent-2);
+    border-radius: 28px 12px 28px 12px;
+  }
+  body[data-theme='neon'] .lens-spot[data-spot-id='skyline'] {
+    grid-column: 2; grid-row: 2;
+    align-self: end;
+    margin-block-end: 1.5rem;
+    background: var(--ink);
+    border-radius: 3px 16px 3px 3px;
+    background-image: repeating-linear-gradient(0deg, transparent 0 15px, var(--ink-soft) 15px 16px);
+  }
+  body[data-theme='neon'] .lens-spot-mark { display: grid; place-items: center; flex: none; width: 36px; height: 36px; font-style: normal; }
+  body[data-theme='neon'] .lens-spot-mark svg { display: block; width: 30px; height: 30px; }
+  body[data-theme='neon'] .lens-spot-label { display: block; min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; text-wrap: pretty; }
+  /* Envelope fold, school insignia, star die-cut, and a hand-drawn tower motif.
+     Empty marks still have a visual identity when no existing icon is supplied. */
+  body[data-theme='neon'] .lens-spot[data-spot-id='address'] .lens-spot-mark {
+    height: 24px; border: 2px solid currentColor; border-radius: 2px;
+    background: linear-gradient(35deg, transparent 48%, currentColor 49% 52%, transparent 53%) left top / 50% 100% no-repeat,
+      linear-gradient(-35deg, transparent 48%, currentColor 49% 52%, transparent 53%) right top / 50% 100% no-repeat;
+  }
+  body[data-theme='neon'] .lens-spot[data-spot-id='school'] .lens-spot-mark { border: 2px solid currentColor; border-radius: 50%; box-shadow: 0 0 0 2px var(--accent), 0 0 0 3px currentColor; }
+  body[data-theme='neon'] .lens-spot[data-spot-id='star'] .lens-spot-mark:empty { background: currentColor; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 94%, 50% 72%, 21% 94%, 32% 57%, 2% 35%, 39% 35%); }
+  body[data-theme='neon'] .lens-spot[data-spot-id='skyline'] .lens-spot-mark:empty {
+    width: 22px; height: 40px; border: 2px solid currentColor; border-radius: 10px 10px 0 0;
+    background: repeating-linear-gradient(0deg, transparent 0 7px, currentColor 7px 9px);
+  }
+  body[data-theme='neon'] .lens-spot[data-covered='true'] > * { visibility: hidden; }
+  body[data-theme='neon'] .lens-spot[data-covered='true']::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    display: grid;
+    place-items: center;
+    border: 3px solid var(--good);
+    border-radius: 7px;
+    background: repeating-linear-gradient(-35deg, var(--panel) 0 9px, var(--panel-2) 9px 12px);
+    color: var(--good);
+    font: 800 2rem/1 var(--display);
+    box-shadow: 0 4px 0 var(--accent-ink);
+    pointer-events: none;
+  }
+  body[data-theme='neon'] .lens-spot:not(:disabled):hover { box-shadow: 0 4px 0 var(--accent-ink), 0 0 0 3px var(--accent-2); }
+  body[data-theme='neon'] .lens-spot:focus-visible { z-index: 1; outline: 3px solid var(--accent-2); outline-offset: 5px; }
+  body[data-theme='neon'] .lens-spot:not(:disabled):active { box-shadow: 0 1px 0 var(--accent-ink); }
+  body[data-theme='neon'] .lens-spot:disabled { opacity: 1; cursor: default; }
+  body[data-theme='neon'] [data-lens-preview] .lens-spot { cursor: default; pointer-events: none; }
+  body[data-theme='neon'] .lens-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+  body[data-theme='neon'] .lens-actions .btn { flex: 1 1 160px; min-width: 0; min-height: 48px; padding-inline: 12px; white-space: normal; overflow-wrap: anywhere; }
+}
+@media screen and (max-width: 380px) {
+  body[data-theme='neon'] .dialog-card[data-kind^='lens-'] { padding: 12px 10px 26px; }
+  body[data-theme='neon'] .lens-photo { padding: 10px; gap: 2rem 10px; min-height: 25rem; }
+  body[data-theme='neon'] .lens-spot { padding: 10px 6px; }
+}
+
+/* The view retains its localized cover label; the redundant unmasked state is
+   already announced by each region's accessible name. */
+@media screen {
+  body[data-theme='neon'] .lens-view { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  body[data-theme='neon'] .lens-postcard { display: flex; flex-direction: column; gap: 10px; margin: 0; min-width: 0; }
+  body[data-theme='neon'] .lens-card-title { font: 800 1rem/1.6 var(--display); color: var(--accent-2); overflow-wrap: anywhere; }
+  body[data-theme='neon'] :is(.lens-privacy, .lens-summary, .lens-feedback) { margin: 0; font-size: 0.9rem; line-height: 1.7; text-align: start; overflow-wrap: anywhere; text-wrap: pretty; }
+  body[data-theme='neon'] :is(.lens-privacy, .lens-summary) { color: var(--ink-soft); }
+  body[data-theme='neon'] .lens-feedback:empty { display: none; }
+  body[data-theme='neon'] .lens-feedback:not(:empty) { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--ink); }
+  body[data-theme='neon'] .lens-board { position: absolute; inset: 0; z-index: -1; border-radius: 8px; pointer-events: none; }
+  body[data-theme='neon'] .lens-photo { min-height: 28rem; row-gap: 4rem; }
+  body[data-theme='neon'] .lens-spot { min-height: 11rem; }
+  body[data-theme='neon'] .lens-spot[data-spot-id='star'] { min-height: 8rem; }
+  body[data-theme='neon'] .lens-spot[data-spot-id='skyline'] { min-height: 10rem; }
+  body[data-theme='neon'] .lens-spot-detail { max-width: 100%; font: 700 0.8rem/1.65 var(--body); white-space: normal; overflow-wrap: anywhere; text-wrap: pretty; }
+  body[data-theme='neon'] .lens-spot-state { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body[data-theme='neon'] .lens-spot[data-covered='true'] .lens-mask { position: relative; z-index: 1; visibility: visible; max-width: 100%; color: var(--good); font: 800 1rem/1.6 var(--display); overflow-wrap: anywhere; }
+  body[data-theme='neon'] .lens-mask::before { content: '✓'; display: block; margin-bottom: 6px; font-size: 2rem; line-height: 1.2; }
+  body[data-theme='neon'] .lens-view .d-actions .btn { flex: 1 1 160px; min-width: 0; min-height: 48px; padding-inline: 10px; white-space: normal; overflow-wrap: anywhere; }
+}

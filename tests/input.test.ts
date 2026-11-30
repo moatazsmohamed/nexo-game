@@ -87,6 +87,19 @@ describe('controller input', () => {
 })
 
 describe('input lifecycle', () => {
+  it('leaves Space on a focused dialog button to the browser, but still jumps during play', () => {
+    const preventDefault = vi.fn()
+    emit('keydown', { code: 'Space', repeat: false, target: { closest: (selector: string) => selector === '[data-screen="dialog"] button' ? {} : null }, preventDefault })
+    input.update()
+    expect(preventDefault).not.toHaveBeenCalled()
+    expect(input.consume('jump')).toBe(false)
+    expect(input.held('jump')).toBe(false)
+    emit('keyup', { code: 'Space' })
+    emit('keydown', { code: 'Space', repeat: false, target: { closest: () => null }, preventDefault })
+    expect(preventDefault).toHaveBeenCalledOnce()
+    expect(input.consume('jump')).toBe(true)
+  })
+
   it('keeps analog movement, dead zone and diagonal normalization', () => {
     const axes = pads[0]!.axes as number[]
     axes[0] = 0.17; axes[1] = 0
