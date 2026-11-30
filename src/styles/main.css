@@ -1074,3 +1074,111 @@ html[dir='ltr'] .learn-list li { text-align: left; }
   body[data-theme='neon'] .lens-mask::before { content: '✓'; display: block; margin-bottom: 6px; font-size: 2rem; line-height: 1.2; }
   body[data-theme='neon'] .lens-view .d-actions .btn { flex: 1 1 160px; min-width: 0; min-height: 48px; padding-inline: 10px; white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* Optional verification desk: an amber-indexed archive inside the Neon station.
+   Disclosure visibility and read status remain owned by the dialog renderer. */
+@media screen {
+  body[data-theme='neon'] .dialog-card:is([data-kind='desk-case'], [data-kind='desk-result']) {
+    width: min(720px, calc(100vw - 20px));
+    max-height: calc(100dvh - 20px - var(--safe-t) - var(--safe-b));
+    padding: 16px 16px 24px;
+    border-top-color: var(--accent-2);
+    background-image: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-padding-block: 16px;
+    scrollbar-color: var(--line) var(--panel);
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  body[data-theme='neon'] .dialog-card:is([data-kind='desk-case'], [data-kind='desk-result']) :is(.d-head, .d-actions) { flex-wrap: wrap; }
+  body[data-theme='neon'] .dialog-card:is([data-kind='desk-case'], [data-kind='desk-result']) .d-head > div { flex-basis: 10rem; }
+  body[data-theme='neon'] .dialog-card:is([data-kind='desk-case'], [data-kind='desk-result']) :is(h2, p, small, button, span) { overflow-wrap: anywhere; white-space: normal; }
+  body[data-theme='neon'] :is(.desk-room, .desk-file, .desk-sources) { display: grid; gap: 12px; min-width: 0; }
+  body[data-theme='neon'] :is(.desk-room, .desk-file, .desk-source, .desk-entry, .desk-lock) {
+    color: var(--ink);
+    line-height: 1.8;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  body[data-theme='neon'] .desk-file {
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-inline-start: 4px solid var(--accent-2);
+    border-radius: 6px;
+    background: var(--panel-2);
+  }
+  body[data-theme='neon'] .desk-claim {
+    margin: 0;
+    padding: 12px;
+    border: 1px dashed var(--line);
+    border-radius: 4px;
+    background: var(--panel);
+    color: var(--ink);
+    font-weight: 700;
+    line-height: 1.9;
+    overflow-wrap: anywhere;
+  }
+  body[data-theme='neon'] .desk-sources { list-style: none; padding: 0; margin: 0; gap: 8px; }
+  body[data-theme='neon'] .desk-source { min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+  body[data-theme='neon'] .desk-source-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    width: 100%;
+    min-width: 44px;
+    min-height: 48px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--panel);
+    color: var(--ink);
+    font: 700 1rem/1.7 var(--body);
+    text-align: start;
+    cursor: pointer;
+  }
+  body[data-theme='neon'] .desk-source-toggle[aria-expanded='true'] { background: var(--panel-2); box-shadow: inset 0 -2px 0 var(--accent); }
+  body[data-theme='neon'] .desk-source-toggle[aria-expanded='false'] { border-inline-start: 3px solid var(--accent-2); }
+  body[data-theme='neon'] .desk-source-toggle svg { flex: none; width: 24px; height: 24px; }
+  body[data-theme='neon'] .desk-source:is(.is-read, [data-read='true']) { border-color: var(--good); }
+  body[data-theme='neon'] .desk-source:is(.is-read, [data-read='true']) .desk-source-toggle { border-inline-start: 3px solid var(--good); }
+  body[data-theme='neon'] :is(.desk-read, .desk-read-marker) { color: var(--good); font-weight: 800; }
+  body[data-theme='neon'] .desk-evidence { margin: 0; padding: 12px; color: var(--ink-soft); line-height: 1.9; overflow-wrap: anywhere; }
+  body[data-theme='neon'] .desk-evidence :is(p, ul, ol) { margin-block: 0 8px; }
+  body[data-theme='neon'] .desk-evidence :is(ul, ol) { padding-inline-start: 1.5em; }
+  body[data-theme='neon'] .desk-evidence > :last-child { margin-block-end: 0; }
+  body[data-theme='neon'] .desk-verdicts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 10px; min-width: 0; }
+  body[data-theme='neon'] .desk-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 12px; border-top: 1px solid var(--neon-track); }
+  body[data-theme='neon'] .desk-actions > button { flex: 1 1 12rem; }
+  body[data-theme='neon'] :is(.desk-verdicts, .desk-actions) button {
+    min-width: 44px;
+    min-height: 48px;
+    max-width: 100%;
+    padding: 10px 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.7;
+    text-align: start;
+  }
+  body[data-theme='neon'] .desk-verdicts button[aria-pressed='true'] { border-color: var(--accent); background: var(--panel-2); color: var(--ink); box-shadow: inset 0 0 0 2px var(--accent); }
+  body[data-theme='neon'] .desk-status { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); color: var(--ink-soft); line-height: 1.8; overflow-wrap: anywhere; }
+  body[data-theme='neon'] :is(.desk-entry, .desk-lock) { margin-block: 8px; padding: 12px; border: 1px solid var(--line); border-inline-start: 4px solid var(--accent-2); border-radius: 6px; background: var(--panel-2); }
+  body[data-theme='neon'] .desk-lock { border-style: dashed; color: var(--ink-soft); }
+  body[data-theme='neon'] :is(button.desk-entry, .desk-entry button) { min-width: 44px; min-height: 48px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.7; }
+  body[data-theme='neon'] :is(.desk-room, .desk-entry) button:disabled { opacity: 1; color: var(--ink-soft); background: var(--panel); border-color: var(--line); cursor: not-allowed; box-shadow: none; }
+  body[data-theme='neon'] .dialog-card:is([data-kind='desk-case'], [data-kind='desk-result']),
+  body[data-theme='neon'] .dialog-card:is([data-kind='desk-case'], [data-kind='desk-result']) *,
+  body[data-theme='neon'] :is(.desk-entry, .desk-entry button, .desk-lock) { animation: none; transition: none; touch-action: pan-y; }
+  body[data-theme='neon'] .dialog-card:is([data-kind='desk-case'], [data-kind='desk-result']) button:is(:hover, :focus-visible, :active) { transform: none; }
+  body[data-theme='neon'] :is(.desk-source-toggle, .desk-verdicts button, .desk-actions button, button.desk-entry, .desk-entry button):focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
+  body[data-theme='neon'] .desk-source-toggle:not(:disabled):hover { background: var(--panel-2); color: var(--ink); }
+}
+@media screen and (max-width: 380px) {
+  body[data-theme='neon'] .dialog-card:is([data-kind='desk-case'], [data-kind='desk-result']) { padding: 12px 10px 20px; }
+  body[data-theme='neon'] .desk-file { padding: 10px; }
+  body[data-theme='neon'] .desk-verdicts { grid-template-columns: minmax(0, 1fr); }
+}

@@ -13,6 +13,8 @@ import type { Station } from '../game/world'
 import { SIGNAL_ROUNDS } from '../game/signalRounds'
 import { LENS_SPOTS, missingLensSpots, toggleLensSpot, type LensSpot } from '../game/privacyLens'
 import { renderPrivacyLensView, updatePrivacyLensView } from './privacyLensView'
+import { DESK_CASES, assessDeskCase, type Verdict } from '../game/verificationDesk'
+import { renderVerificationDeskInvitation, renderVerificationDeskResult, renderVerificationDeskView, updateVerificationDeskView, type DeskSourceId } from './verificationDeskView'
 
 export type Screen = 'boot' | 'title' | 'hero' | 'hud' | 'pause' | 'settings' | 'heroes' | 'map' | 'guide' | 'dialog' | 'account'
 
@@ -63,6 +65,8 @@ type Flow =
   | { kind: 'signal-result' }
   | { kind: 'lens-edit'; mask: LensSpot[]; feedback: string }
   | { kind: 'lens-preview'; mask: LensSpot[] }
+  | { kind: 'desk-case'; at: number; replay: boolean; opened: DeskSourceId[]; expanded: DeskSourceId[]; verdict: Verdict | null; ok: boolean; feedback: string }
+  | { kind: 'desk-result' }
 
 /**
  * DOM game UI (Arabic, RTL): title, hero select, HUD, decision/quiz/boss dialogs, map, settings,
@@ -110,7 +114,7 @@ export class Ui {
     this.root.addEventListener('focusin', e => {
       if ((e.target as HTMLElement).matches('.btn, .seg button, .toggle, .opt, .card-pick')) this.audio.play('ui')
       const target = e.target as HTMLElement
-      const card = target.closest<HTMLElement>('.dialog-card[data-kind^="signal"], .dialog-card[data-kind^="lens"]')
+      const card = target.closest<HTMLElement>('.dialog-card[data-kind^="signal"], .dialog-card[data-kind^="lens"], .dialog-card[data-kind^="desk"]')
       if (card) {
         // Scroll only the inner card, not the game/embedding page; focus remains visible on phones.
         const frame = card.getBoundingClientRect()
@@ -465,6 +469,70 @@ export class Ui {
     else this.startFlow({ kind: 'signal', at, replay, answered: false, ok: false })
   }
 
+  private deskUnlocked(): boolean {
+    return this.save.data.theme === 'neon' && this.save.data.signalLights === 3
+  }
+
+  private deskCases(): number {
+    return Math.max(0, Math.min(2, this.save.data.deskCases))
+  }
+
+  private deskText(key: string, vars: Record<string, string | number> = {}): string {
+    return this.t(key, Object.fromEntries(Object.entries(vars).map(([name, value]) => [name, typeof value === 'number' ? this.i18n.n(value) : value])))
+  }
+
+  private beginDesk(replay = false): void {
+    if (!this.deskUnlocked()) return
+    const count = this.deskCases()
+    this.openDeskCase(replay || count >= 2 ? 0 : count, replay || count >= 2)
+  }
+
+  private openDeskCase(at: number, replay: boolean): void {
+    if (!this.deskUnlocked() || !DESK_CASES[this.i18n.locale][at]) return
+    this.startFlow({ kind: 'desk-case', at, replay, opened: [], expanded: [], verdict: null, ok: false, feedback: '' })
+  }
+
+  private toggleDeskSource(id: DeskSourceId): void {
+    const f = this.flow
+    if (this.screen !== 'dialog' || f?.kind !== 'desk-case' || !this.deskUnlocked()) return
+    const c = DESK_CASES[this.i18n.locale][f.at]
+    const source = c.sources.find(s => s.id === id)
+    if (!source) return
+    const wasExpanded = f.expanded.includes(id)
+    f.expanded = wasExpanded ? f.expanded.filter(s => s !== id) : [...f.expanded, id]
+    if (!f.opened.includes(id)) f.opened.push(id)
+    updateVerificationDeskView(this.q('.dialog-body'), (key, vars) => this.deskText(key, vars), c, f)
+    this.audio.play('ui')
+    if (!wasExpanded) this.speak(`${source.source}. ${source.detail}`)
+  }
+
+  private judgeDesk(verdict: Verdict): void {
+    const f = this.flow
+    if (this.screen !== 'dialog' || f?.kind !== 'desk-case' || f.ok || !this.deskUnlocked()) return
+    const c = DESK_CASES[this.i18n.locale][f.at]
+    const result = assessDeskCase(c, f.opened, verdict)
+    f.verdict = result === 'unread' ? null : verdict
+    f.ok = result === 'solved'
+    f.feedback = result === 'unread' ? this.t('desk.needSources') : result === 'retry' ? c.retry : ''
+    // Correct current cases persist immediately. Replay never rewrites any save field.
+    if (f.ok && !f.replay && f.at === this.deskCases()) {
+      this.save.update({ deskCases: Math.min(2, f.at + 1) })
+    }
+    updateVerificationDeskView(this.q('.dialog-body'), (key, vars) => this.deskText(key, vars), c, f)
+    this.audio.play(f.ok ? 'correct' : 'wrong')
+    this.speak(f.ok ? c.why : f.feedback)
+    if (f.ok) requestAnimationFrame(() => {
+      if (this.flow === f && this.input.method !== 'touch') this.q<HTMLElement>('[data-action="desk-next"]').focus({ preventScroll: true })
+    })
+  }
+
+  private nextDesk(): void {
+    const f = this.flow
+    if (f?.kind !== 'desk-case' || !f.ok || !this.deskUnlocked()) return
+    if (f.at + 1 < DESK_CASES[this.i18n.locale].length) this.openDeskCase(f.at + 1, f.replay)
+    else this.startFlow({ kind: 'desk-result' })
+  }
+
   /** Lens state exists only in the open flow; it never touches saves, lamps or XP. */
   private toggleLens(id: LensSpot): void {
     const f = this.flow
@@ -494,7 +562,7 @@ export class Ui {
 
   private isSignalStationFlow(): boolean {
     const kind = this.flow?.kind
-    return kind === 'signal-intro' || kind === 'signal' || kind === 'signal-result' || kind === 'lens-edit' || kind === 'lens-preview'
+    return kind === 'signal-intro' || kind === 'signal' || kind === 'signal-result' || kind === 'lens-edit' || kind === 'lens-preview' || kind === 'desk-case' || kind === 'desk-result'
   }
 
   private renderSignalCircuit(): void {
@@ -522,6 +590,27 @@ export class Ui {
     const dots = (n: number, at: number, states: string[] = []) => `<div class="d-dots">${Array.from({ length: n }, (_, k) => `<i class="${k === at ? 'is-now' : ''} ${states[k] ?? ''}"></i>`).join('')}</div>`
     let html = ''
     const texts: string[] = []
+
+    if (f.kind === 'desk-case' || f.kind === 'desk-result') {
+      body.innerHTML = head(this.t('desk.kicker'), this.t('desk.title')) + '<div class="desk-view-slot"></div>'
+      body.querySelector('.d-speak')?.setAttribute('data-nav', '')
+      const host = body.querySelector<HTMLElement>('.desk-view-slot')!
+      if (f.kind === 'desk-case') {
+        const c = DESK_CASES[this.i18n.locale][f.at]
+        renderVerificationDeskView(host, (key, vars) => this.deskText(key, vars), c, f, f.at, DESK_CASES[this.i18n.locale].length)
+        this.speak([c.title, c.claim, this.t('desk.instructions')].join('. '))
+      } else {
+        renderVerificationDeskResult(host, (key, vars) => this.deskText(key, vars))
+        this.speak(`${this.t('desk.done')}. ${this.t('desk.doneBody')}`)
+      }
+      card.scrollTop = 0
+      requestAnimationFrame(() => {
+        if (this.flow !== f) return
+        const first = body.querySelector<HTMLElement>(f.kind === 'desk-case' ? '[data-desk-source]' : '.desk-actions .btn-primary')
+        if (first && this.input.method !== 'touch') first.focus({ preventScroll: true })
+      })
+      return
+    }
 
     if (f.kind === 'lens-edit' || f.kind === 'lens-preview') {
       const preview = f.kind === 'lens-preview'
@@ -636,6 +725,9 @@ export class Ui {
       if (f.kind === 'signal') body.querySelector('.signal-round-title')!.textContent = SIGNAL_ROUNDS[this.i18n.locale][f.at].title
       // Include the read-aloud control in Signal Station's keyboard/gamepad focus order.
       body.querySelector('.d-speak')?.setAttribute('data-nav', '')
+    }
+    if (f.kind === 'signal-intro' || f.kind === 'signal-result') {
+      renderVerificationDeskInvitation(body, (key, vars) => this.deskText(key, vars), this.deskCases(), this.deskUnlocked())
     }
     if (f.kind === 'island-done') {
       this.audio.play('star')
@@ -1154,9 +1246,13 @@ export class Ui {
   // ─── events ─────────────────────────────────────────────────────────────
 
   private onClick(e: MouseEvent): void {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-theme-pick], [data-challenge], [data-lens-spot]')
-    if (!target) return
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-theme-pick], [data-challenge], [data-lens-spot], [data-desk-source]')
+    if (!target || (target as HTMLButtonElement).disabled) return
     this.audio.unlock()
+    if (target.dataset.deskSource !== undefined) {
+      this.toggleDeskSource(target.dataset.deskSource)
+      return
+    }
     if (target.dataset.lensSpot !== undefined) {
       const id = target.dataset.lensSpot
       if (LENS_SPOTS.some(spot => spot === id)) this.toggleLens(id as LensSpot)
@@ -1243,6 +1339,18 @@ export class Ui {
       case 'bonus': this.startBonus(); break
       case 'challenge': this.startChallenge(); break
       case 'challenge-again': this.startChallenge(); break
+      case 'desk-open':
+        if (this.flow?.kind === 'signal-intro' || this.flow?.kind === 'signal-result') this.beginDesk()
+        break
+      case 'desk-confirmed': this.judgeDesk('confirmed'); break
+      case 'desk-unverified': this.judgeDesk('unverified'); break
+      case 'desk-next': this.nextDesk(); break
+      case 'desk-back':
+        if (this.flow?.kind === 'desk-case' || this.flow?.kind === 'desk-result') this.startFlow({ kind: 'signal-intro' })
+        break
+      case 'desk-again':
+        if (this.flow?.kind === 'desk-result') this.beginDesk(true)
+        break
       case 'lens-open':
         if (this.save.data.theme === 'neon' && (this.flow?.kind === 'signal-intro' || this.flow?.kind === 'signal-result')) this.startFlow({ kind: 'lens-edit', mask: [], feedback: '' })
         break

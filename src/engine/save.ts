@@ -49,6 +49,8 @@ export type SaveData = {
   challengeBest: number
   /** Lit lamps on the optional Neon Signal Station, independent of campaign scoring. */
   signalLights: number
+  /** Number of resolved verification files, separate from XP and island answers. */
+  deskCases: number
   /** Islands whose bonus question was answered right (the XP is paid once each). */
   bonus: string[]
   /** Total seconds played, for the teacher report. */
@@ -92,6 +94,7 @@ export function defaultSave(): SaveData {
     legacyBossUnlocked: false,
     challengeBest: -1,
     signalLights: 0,
+    deskCases: 0,
     bonus: [],
     playSeconds: 0,
     correct: 0,
@@ -165,6 +168,7 @@ export function parseSave(raw: string | null): SaveData {
     ),
     challengeBest: typeof data.challengeBest === 'number' && Number.isInteger(data.challengeBest) && data.challengeBest >= -1 && data.challengeBest <= 20 ? data.challengeBest : -1,
     signalLights: typeof data.signalLights === 'number' && Number.isInteger(data.signalLights) && data.signalLights >= 0 && data.signalLights <= 3 ? data.signalLights : 0,
+    deskCases: data.signalLights === 3 && (data.deskCases === 1 || data.deskCases === 2) ? data.deskCases : 0,
     bonus: strs(data.bonus),
     playSeconds: nat(data.playSeconds),
     correct: nat(data.correct),
@@ -203,7 +207,10 @@ export function progressScore(d: SaveData): number {
 export function reconcileProgress(local: SaveData, remote: SaveData): SaveData {
   const winner = progressScore(remote) > progressScore(local) ? remote : local
   const signalLights = Math.max(local.signalLights, remote.signalLights)
-  return winner.signalLights === signalLights ? winner : { ...winner, signalLights }
+  const deskCases = Math.max(local.deskCases, remote.deskCases)
+  return winner.signalLights === signalLights && winner.deskCases === deskCases
+    ? winner
+    : { ...winner, signalLights, deskCases }
 }
 
 export function readStoredLocale(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Locale {

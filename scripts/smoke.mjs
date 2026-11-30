@@ -13,7 +13,7 @@ mkdirSync(out, { recursive: true })
 
 let server
 let browser
-const guard = setTimeout(() => fail('timed out'), 300_000)
+const guard = setTimeout(() => fail('timed out'), 420_000)
 
 function cleanup() {
   clearTimeout(guard)
@@ -67,7 +67,10 @@ const state = page => page.evaluate(() => {
     pos: { x: p.x, y: p.y, z: p.z }, islands: save.data.islands, bossOpen: progress.bossOpen,
     theme: save.data.theme, playerName: save.data.playerName, hero: save.data.hero,
     signalLights: save.data.signalLights, badges: save.data.badges, bonus: save.data.bonus,
-    bossDone: save.data.bossDone, challengeBest: save.data.challengeBest, leaderboard: save.data.leaderboard }
+    bossDone: save.data.bossDone, challengeBest: save.data.challengeBest, leaderboard: save.data.leaderboard,
+    deskCases: save.data.deskCases,
+    deskInvariant: Object.fromEntries(Object.entries(save.data)
+      .filter(([key]) => key !== 'deskCases' && key !== 'playSeconds')) }
 })
 
 const flow = page => page.evaluate(() => {
@@ -257,6 +260,15 @@ async function signalIntro(page, count, { touch = false } = {}) {
   const action = count === 3 ? 'signal-replay' : count ? 'signal-resume' : 'signal-start'
   await page.waitForSelector(`[data-action="${action}"]`)
   await page.waitForSelector('[data-action="lens-open"]')
+  const desk = page.locator('[data-action="desk-open"]')
+  if (count === 3) {
+    assert.equal((await state(page)).theme, 'neon', 'desk unlock requires Neon')
+    assert.equal(await desk.count(), 1, 'three lamps must unlock the verification desk')
+    assert.ok(await desk.isVisible() && await desk.isEnabled(), 'unlocked desk is not usable')
+  } else {
+    assert.ok(await desk.count() === 0 || await desk.isDisabled(),
+      `${count} lamps must not unlock the verification desk`)
+  }
   return action
 }
 
@@ -371,12 +383,200 @@ async function privacyLens(page, { touch = false, capture = false } = {}) {
     const after = await state(page)
     unchangedProgress(baseline, after, 'optional Privacy Lens')
     assert.equal(after.signalLights, baseline.signalLights, 'Privacy Lens changed real signal lights')
+    assert.equal(after.deskCases, baseline.deskCases, 'Privacy Lens changed verification cases')
     assert.equal(page.url(), originalURL, 'practice preview navigated away')
     assert.deepEqual(sharingRequests, [], 'practice lens made sharing/external requests')
   } finally {
     page.off('request', track)
   }
   console.log(`smoke: Privacy Lens — ${touch ? 'touch' : 'desktop'}, private masks, safe preview and no scored progress`)
+}
+
+async function verificationDesk(page, { touch = false, capture = false } = {}) {
+  const baseline = await state(page)
+  assert.equal(baseline.theme, 'neon', 'verification desk requires Neon')
+  assert.equal(baseline.signalLights, 3, 'verification desk requires three real lamps')
+  assert.equal(baseline.deskCases, 0, 'desk journey requires a fresh optional desk')
+  const click = action => activate(page, `[data-action="${action}"]`, touch)
+  const source = id => activate(page, `[data-desk-source="${id}"]`, touch)
+  const caseCard = page.locator('.dialog-card[data-kind="desk-case"]')
+  const verdicts = ['desk-confirmed', 'desk-unverified'] // Library, then parade.
+  const claims = []
+  const wrongFeedback = []
+  const unchanged = async label => {
+    const after = await state(page)
+    unchangedProgress(baseline, after, label)
+    assert.equal(after.signalLights, 3, `${label}: changed signal lamps`)
+    assert.deepEqual(after.deskInvariant, baseline.deskInvariant,
+      `${label}: changed save data outside deskCases/playSeconds`)
+  }
+  const persisted = async count => {
+    await page.waitForFunction(count => {
+      const raw = localStorage.getItem('nexo.save')
+      return window.__game.save.data.deskCases === count && raw && JSON.parse(raw).deskCases === count
+    }, count)
+    await unchanged(`desk progress ${count}`)
+  }
+  const currentCase = async at => {
+    await page.waitForSelector('.dialog-card[data-kind="desk-case"]')
+    await page.waitForFunction(at => {
+      const f = window.__game.ui.flow
+      return f?.kind === 'desk-case' && f.at === at
+    }, at)
+    assert.equal(await caseCard.locator('.quiz-timer').count(), 0, 'desk cases must be untimed')
+    const claim = (await caseCard.locator('.desk-claim').textContent()).trim()
+    assert.ok(claim.length > 20, 'desk needs a real, legible claim rather than a placeholder')
+    assert.match(claim, at === 0 ? /library|مكتبة/i : /parade|موكب/i,
+      'verification cases must be library then parade')
+    if (claims[at]) assert.equal(claim, claims[at], 'desk resume/replay changed the case order')
+    else claims[at] = claim
+    const controls = await caseCard.locator('[data-desk-source]').evaluateAll(els =>
+      els.map(el => ({ id: el.dataset.deskSource, tag: el.tagName })))
+    assert.deepEqual(controls.map(c => c.id).sort(), ['a', 'b', 'c'], 'desk needs three distinct sources')
+    assert.ok(controls.every(c => c.tag === 'BUTTON'), 'desk sources must be native controls')
+    if (touch) await dialogFits(page, `touch verification case ${at + 1}`)
+    return claim
+  }
+  const gated = async (at, count, label) => {
+    for (const action of verdicts) {
+      const button = page.locator(`[data-action="${action}"]`)
+      assert.equal(await button.count(), 1, `${label}: missing verdict control`)
+      if (await button.isEnabled()) await click(action) // Enabled controls must reject, never bypass the gate.
+      assert.equal((await flow(page))?.kind, 'desk-case', `${label}: bypassed source-read gate`)
+      assert.equal((await flow(page))?.at, at, `${label}: advanced without three distinct sources`)
+      const next = page.locator('[data-action="desk-next"]')
+      assert.ok(await next.count() === 0 || !await next.isVisible() || await next.isDisabled(),
+        `${label}: Next usable before reading`)
+      await persisted(count)
+    }
+  }
+  const readSources = async (at, count) => {
+    await gated(at, count, 'zero sources')
+    assert.equal(await caseCard.locator('.desk-source[data-read="true"]').count(), 0,
+      'new/replayed case must start with unread sources')
+    await source('a')
+    await page.waitForSelector('#desk-evidence-a:visible')
+    await source('a') // Repeat/collapse is not a second distinct source; remembered reads must survive it.
+    assert.equal(await caseCard.locator('.desk-source[data-read="true"]').count(), 1,
+      'repeated source counted twice or collapse forgot its read state')
+    await gated(at, count, 'repeated source A')
+    await source('b')
+    await page.waitForSelector('#desk-evidence-b:visible')
+    assert.equal(await caseCard.locator('.desk-source[data-read="true"]').count(), 2)
+    await gated(at, count, 'only sources A and B')
+    await source('c')
+    await page.waitForSelector('#desk-evidence-c:visible')
+    assert.equal(await caseCard.locator('.desk-source[data-read="true"]').count(), 3)
+    // Reopen collapsed evidence for actual reading and the screenshot, without resetting the read set.
+    for (const id of ['a', 'b', 'c']) {
+      const button = page.locator(`[data-desk-source="${id}"]`)
+      if (await button.getAttribute('aria-expanded') === 'false') await source(id)
+    }
+    for (const action of verdicts) assert.ok(await page.locator(`[data-action="${action}"]`).isEnabled(),
+      'three distinct sources did not enable verdicts (a collapsed read may have been forgotten)')
+    const evidence = caseCard.locator('.desk-evidence:visible')
+    assert.equal(await evidence.count(), 3, 'all three source details should remain readable when expanded')
+    for (const text of await evidence.allTextContents()) assert.ok(text.trim().length > 20,
+      'source detail is empty or placeholder text')
+  }
+  const wrong = async (at, count) => {
+    await click(verdicts[1 - at])
+    await page.waitForSelector('.desk-status[data-state="retry"]')
+    await page.waitForFunction(() => !!document.querySelector('.desk-status p')?.textContent.trim())
+    const feedback = (await caseCard.locator('.desk-status').textContent()).trim()
+    assert.ok(feedback.length > 30, 'wrong desk verdict needs contextual explanation')
+    assert.notEqual(feedback, claims[at], 'wrong verdict merely repeats the claim')
+    wrongFeedback[at] = feedback
+    assert.equal((await flow(page))?.kind, 'desk-case', 'wrong verdict left the case')
+    assert.equal((await flow(page))?.at, at, 'wrong verdict advanced the case')
+    const next = page.locator('[data-action="desk-next"]')
+    assert.ok(await next.count() === 0 || !await next.isVisible() || await next.isDisabled(),
+      'wrong verdict unlocked Next')
+    await persisted(count)
+  }
+  const correct = async (at, count) => {
+    await click(verdicts[at])
+    await page.waitForSelector('[data-action="desk-next"]:not([disabled])')
+    assert.equal((await flow(page))?.at, at, 'correct verdict advanced before Next')
+    await persisted(count) // Both memory and local storage must commit before Next or exit.
+  }
+  const enter = async at => {
+    await signalIntro(page, 3, { touch })
+    await click('desk-open')
+    await currentCase(at)
+  }
+  await enter(0)
+  await click('desk-back')
+  await page.waitForSelector('.dialog-card[data-kind="signal-intro"] [data-action="desk-open"]')
+  await persisted(0)
+  await click('desk-open')
+  await currentCase(0)
+  await readSources(0, 0)
+  await wrong(0, 0)
+  if (capture) {
+    const viewport = page.viewportSize()
+    try {
+      // A taller real desktop viewport makes the claim, all sources and contextual feedback legible.
+      await page.setViewportSize({ width: 1280, height: 1600 })
+      const contentHeight = await caseCard.evaluate(el => el.scrollHeight)
+      if (contentHeight > 1500) await page.setViewportSize({ width: 1280, height: contentHeight + 160 })
+      await caseCard.evaluate(el => { el.scrollTop = 0 })
+      const evidence = caseCard.locator('.desk-claim, .desk-evidence, .desk-status')
+      assert.equal(await evidence.count(), 5, 'verification screenshot needs claim, three details and feedback')
+      for (let i = 0; i < await evidence.count(); i += 1) {
+        assert.ok(await evidence.nth(i).evaluate(el => {
+          const r = el.getBoundingClientRect()
+          return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight
+            && r.left >= 0 && r.right <= innerWidth && parseFloat(getComputedStyle(el).fontSize) >= 12
+        }), 'verification screenshot would clip or hide claim/source/feedback')
+      }
+      await shot(page, 'verification-desk')
+    } finally {
+      await page.setViewportSize(viewport)
+    }
+  }
+  await correct(0, 1)
+  await exitSignal(page, touch) // Leave before Next; saved completion must resume the second case.
+  await enter(1)
+  await exitSignal(page, touch)
+  if (!touch) {
+    await page.reload()
+    await page.waitForSelector('[data-screen="title"].is-active', { timeout: 40_000 })
+    await page.waitForFunction(() => document.body.dataset.theme === 'neon'
+      && window.__game.save.data.theme === 'neon')
+    await persisted(1)
+    await activate(page, '[data-screen="title"] [data-action="play"]', touch)
+    await playing(page)
+    await enter(1)
+  } else await enter(1)
+  await readSources(1, 1)
+  await wrong(1, 1)
+  assert.notEqual(claims[0], claims[1], 'library and parade must have distinct claims')
+  assert.notEqual(wrongFeedback[0], wrongFeedback[1], 'wrong feedback must be case-specific')
+  await correct(1, 2)
+  await click('desk-next') // Last case's Next/Done must open the result, not award campaign progress.
+  await page.waitForSelector('.dialog-card[data-kind="desk-result"]')
+  assert.equal((await flow(page))?.kind, 'desk-result')
+  await persisted(2)
+  if (touch) await dialogFits(page, 'touch verification result')
+  await click('desk-again')
+  for (let at = 0; at < 2; at += 1) {
+    await currentCase(at)
+    await readSources(at, 2)
+    if (at === 0) await wrong(at, 2)
+    await correct(at, 2)
+    await click('desk-next')
+  }
+  await page.waitForSelector('.dialog-card[data-kind="desk-result"]')
+  await persisted(2)
+  await click('desk-back')
+  await page.waitForSelector('.dialog-card[data-kind="signal-intro"] [data-action="desk-open"]')
+  await click('desk-open')
+  await currentCase(0) // A completed desk reopens as fresh practice, retaining its saved two cases.
+  await gated(0, 2, 'completed desk reopening')
+  await exitSignal(page, touch)
+  await persisted(2)
+  console.log(`smoke: Verification Desk — ${touch ? 'touch' : 'desktop'}, distinct source gates, contextual retry, exit/resume${touch ? '' : '/reload'}, persisted cases and no-score replay`)
 }
 
 async function signalJourney(page, { touch = false, capture = false, narrow = false } = {}) {
@@ -439,6 +639,7 @@ async function signalJourney(page, { touch = false, capture = false, narrow = fa
   await page.waitForSelector('.dialog-card[data-kind="signal-result"]')
   assert.equal((await flow(page))?.kind, 'signal-result', 'three replies did not complete station')
   await signalLights(page, 3)
+  await page.waitForSelector('[data-action="desk-open"]:not([disabled])')
   if (narrow) await dialogFits(page, 'phone signal completion')
   await exitSignal(page, touch)
   action = await signalIntro(page, 3, { touch })
@@ -463,6 +664,7 @@ async function signalJourney(page, { touch = false, capture = false, narrow = fa
   await exitSignal(page, touch)
   unchangedProgress(baseline, await state(page), 'completed station and replay')
   assert.equal((await state(page)).signalLights, 3, 'replay lost completed signal progress')
+  assert.equal((await state(page)).deskCases, baseline.deskCases, 'signal journey changed verification cases')
   console.log(`smoke: signal station — ${touch ? 'touch' : 'E'}, retry, exit/resume/reload, three lights and no-score replay`)
 }
 
@@ -588,6 +790,7 @@ try {
   await noSignalOutsideNeon(page)
   await signalJourney(page, { capture: true })
   await privacyLens(page, { capture: true })
+  await verificationDesk(page, { capture: true })
 
   const islands = await page.evaluate(() => [...new Set(window.__game.game.world.stations
     .filter(s => s.kind === 'decision').map(s => s.island))].sort((a, b) => a - b))
@@ -717,12 +920,13 @@ try {
   await page.reload()
   await page.waitForSelector('[data-screen="title"].is-active', { timeout: 40_000 })
   const kept = await state(page)
-  for (const key of ['xp', 'answered', 'correct', 'islands', 'bossOpen', 'theme', 'hero', 'playerName', 'signalLights']) {
+  for (const key of ['xp', 'answered', 'correct', 'islands', 'bossOpen', 'theme', 'hero', 'playerName', 'signalLights', 'deskCases']) {
     assert.deepEqual(kept[key], saved[key], `reload lost ${key}`)
   }
   assert.equal(kept.theme, 'neon')
   await page.waitForFunction(() => document.body.dataset.theme === 'neon')
   assert.equal(kept.signalLights, 3, 'later campaign reload lost completed station')
+  assert.equal(kept.deskCases, 2, 'later campaign reload lost completed verification desk')
   assert.equal(kept.islands.permissions.done, true, 'reload lost Permission Port')
   await page.click('[data-screen="title"] [data-action="play"]')
   await screen(page, 'hud')
@@ -748,6 +952,7 @@ try {
   await shot(phonePage, '16-phone-hud')
   await privacyLens(phonePage, { touch: true })
   await signalJourney(phonePage, { touch: true, narrow: true })
+  await verificationDesk(phonePage, { touch: true })
   await phonePage.tap('[data-action="hud-map"]')
   await screen(phonePage, 'map')
   const key = phonePage.locator('.neon-route-key')
@@ -760,7 +965,7 @@ try {
   if (errors.length) throw new Error(`console/network errors:\n  ${errors.join('\n  ')}`)
   await browser.close()
   cleanup()
-  console.log(`smoke: OK — nine islands, Permission Port review/recap, boss unlock/reload, Signal Station desktop/touch/replay, Privacy Lens and narrow dialogs; screenshots in ${out}/`)
+  console.log(`smoke: OK — nine islands, Permission Port review/recap, boss unlock/reload, Signal Station desktop/touch/replay, Privacy Lens, Verification Desk read gates/resume/replay and narrow dialogs; screenshots in ${out}/`)
 } catch (err) {
   await fail(err?.message ?? String(err))
 }
