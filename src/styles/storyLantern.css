@@ -1,0 +1,212 @@
+body[data-theme='story'] .dialog-card[data-kind='storybook'] .lantern-book {
+  --lantern-ink: #35281f;
+  --lantern-lapis: #244c70;
+  --lantern-wood: #75502d;
+  --lantern-paper: #fff3d6;
+  position: relative;
+  min-width: 0;
+  color: var(--lantern-ink);
+  background: linear-gradient(115deg, #ffefc4, var(--lantern-paper) 42%, #f8e4b6);
+  border: 3px solid var(--lantern-wood);
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 3px #d9b675, 0 5px 0 #4d3521;
+  font-family: inherit;
+  text-align: start;
+  line-height: 1.65;
+  isolation: isolate;
+}
+
+body[data-theme='story'] .lantern-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 18px;
+  background: #f8e7bf;
+  border-bottom: 2px solid var(--lantern-lapis);
+  border-start-start-radius: 12px;
+  border-start-end-radius: 12px;
+}
+
+body[data-theme='story'] .lantern-progress {
+  margin: 0;
+  color: var(--lantern-lapis);
+  font-size: 0.9rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-theme='story'] .lantern-header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 22px 12px;
+}
+
+body[data-theme='story'] .lantern-portrait {
+  flex: none;
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffdb83 35%, #eeb766 70%, transparent 72%);
+  filter: drop-shadow(0 3px 0 #75502d33);
+}
+
+body[data-theme='story'] .lantern-titles {
+  min-width: 0;
+}
+
+body[data-theme='story'] .lantern-kicker {
+  margin: 0 0 4px;
+  color: #694921;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+body[data-theme='story'] .lantern-title {
+  margin: 0;
+  color: var(--lantern-lapis);
+  font-size: clamp(1.4rem, 4vw, 1.85rem);
+  line-height: 1.3;
+  text-shadow: none;
+}
+
+body[data-theme='story'] .lantern-page {
+  padding: 8px 22px 24px;
+  border-inline-start: 3px solid #c69a56;
+  margin-inline: 12px;
+}
+
+body[data-theme='story'] .lantern-page-title {
+  margin: 0 0 12px;
+  color: var(--lantern-lapis);
+  font-size: 1.2rem;
+  line-height: 1.5;
+}
+
+body[data-theme='story'] :is(.lantern-narrative, .lantern-question, .lantern-note) {
+  margin: 0 0 18px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+body[data-theme='story'] .lantern-narrative {
+  font-size: 1.05rem;
+}
+
+body[data-theme='story'] .lantern-question {
+  font-weight: 800;
+}
+
+body[data-theme='story'] .lantern-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+body[data-theme='story'] :is(.lantern-choice, .lantern-exit, .lantern-replay, .lantern-read) {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 2px solid var(--lantern-lapis);
+  border-radius: 10px;
+  color: var(--lantern-lapis);
+  background: #fffbef;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.5;
+  text-align: start;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 3px 0 #75502d;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+body[data-theme='story'] .lantern-choice {
+  min-height: 60px;
+  width: 100%;
+}
+
+body[data-theme='story'] :is(.lantern-exit, .lantern-replay) {
+  background: #244c70;
+  color: #fff3d6;
+  text-align: center;
+  font-size: 0.95rem;
+}
+
+body[data-theme='story'] .lantern-read { margin-top: 6px; padding: 4px 12px; font-size: 0.9rem; }
+
+body[data-theme='story'] .lantern-read:hover,
+body[data-theme='story'] .lantern-choice:hover {
+  background: #ffe4a6;
+}
+
+body[data-theme='story'] :is(.lantern-exit, .lantern-replay):hover {
+  background: #183b5c;
+}
+
+body[data-theme='story'] :is(.lantern-choice, .lantern-exit, .lantern-replay, .lantern-read):active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #75502d;
+}
+
+body[data-theme='story'] :is(.lantern-choice, .lantern-exit, .lantern-replay, .lantern-read):focus-visible,
+body[data-theme='story'] :is(.lantern-page-title, .lantern-status):focus {
+  outline: 3px solid #244c70;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 6px #fff3d6;
+}
+
+body[data-theme='story'] .lantern-status {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 2px solid #9b651b;
+  border-inline-start-width: 6px;
+  border-radius: 10px;
+  color: #4a341d;
+  background: #ffe5ae;
+}
+
+body[data-theme='story'] .lantern-status[hidden] {
+  display: none;
+}
+
+body[data-theme='story'] .lantern-feedback-title {
+  display: block;
+  margin-bottom: 6px;
+}
+
+body[data-theme='story'] .lantern-feedback-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+body[data-theme='story'] .lantern-note {
+  padding: 14px 16px;
+  background: #e8eddf;
+  border-inline-start: 4px solid #47694e;
+  border-radius: 8px;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 520px) {
+  body[data-theme='story'] .lantern-toolbar { padding: 10px 12px; }
+  body[data-theme='story'] .lantern-header { gap: 12px; padding: 18px 14px 10px; }
+  body[data-theme='story'] .lantern-portrait { width: 64px; height: 64px; }
+  body[data-theme='story'] .lantern-page { margin-inline: 8px; padding: 8px 12px 20px; }
+  body[data-theme='story'] .lantern-kicker { font-size: 0.8rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-theme='story'] :is(.lantern-choice, .lantern-exit, .lantern-replay, .lantern-read) { transition: none; }
+  body[data-theme='story'] :is(.lantern-choice, .lantern-exit, .lantern-replay, .lantern-read):active { transform: none; }
+}
+
+body.reduce-motion[data-theme='story'] .lantern-book button { transition: none; transform: none; }

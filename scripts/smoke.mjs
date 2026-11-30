@@ -1,6 +1,8 @@
 // End-to-end smoke: dist/ must already exist (`pnpm build`) and match the source.
 // Only travel is accelerated; decisions, quizzes, review and unlocks use the real UI.
 // Optional sandbox browser: CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium pnpm smoke
+// Focused optional activity coverage: SMOKE_SCOPE=themes pnpm smoke (no nine-island replay).
+// Touch-only coverage: SMOKE_SCOPE=phone pnpm smoke.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
@@ -9,11 +11,13 @@ import { chromium } from 'playwright'
 const port = 4300 + Math.floor(Math.random() * 500)
 const url = `http://127.0.0.1:${port}/`
 const out = process.env.SHOTS_DIR ?? 'shots'
+const themesOnly = process.env.SMOKE_SCOPE === 'themes'
+const phoneOnly = process.env.SMOKE_SCOPE === 'phone'
 mkdirSync(out, { recursive: true })
 
 let server
 let browser
-const guard = setTimeout(() => fail('timed out'), 420_000)
+const guard = setTimeout(() => fail('timed out'), 540_000)
 
 function cleanup() {
   clearTimeout(guard)
@@ -69,6 +73,8 @@ const state = page => page.evaluate(() => {
     signalLights: save.data.signalLights, badges: save.data.badges, bonus: save.data.bonus,
     bossDone: save.data.bossDone, challengeBest: save.data.challengeBest, leaderboard: save.data.leaderboard,
     deskCases: save.data.deskCases,
+    storyLanternDone: save.data.storyLanternDone, paperPostDone: save.data.paperPostDone,
+    activityInvariant: Object.fromEntries(Object.entries(save.data).filter(([key]) => key !== 'playSeconds')),
     deskInvariant: Object.fromEntries(Object.entries(save.data)
       .filter(([key]) => key !== 'deskCases' && key !== 'playSeconds')) }
 })
@@ -668,6 +674,241 @@ async function signalJourney(page, { touch = false, capture = false, narrow = fa
   console.log(`smoke: signal station — ${touch ? 'touch' : 'E'}, retry, exit/resume/reload, three lights and no-score replay`)
 }
 
+const themeActivities = {
+  story: { kind: 'storybook', flag: 'storyLanternDone', title: 'فانوس الحكايات' },
+  paper: { kind: 'paperpost', flag: 'paperPostDone', title: 'بريد الورق' },
+}
+
+async function activityMap(page, theme, touch) {
+  if (touch) await page.tap('[data-action="hud-map"]')
+  else {
+    await page.keyboard.press('Escape')
+    await screen(page, 'pause')
+    await page.click('[data-screen="pause"] [data-action="map"]')
+  }
+  await screen(page, 'map')
+  const hint = page.locator(`[data-map-activity="${themeActivities[theme].kind}"]`)
+  assert.equal(await hint.count(), 1, `${theme}: missing activity map hint`)
+  assert.ok(await hint.isVisible() && (await hint.textContent()).trim(), `${theme}: empty/hidden map hint`)
+  await activate(page, '[data-screen="map"] [data-action="back"]', touch)
+  // The HUD map button pauses the simulation before opening the map, just like Escape → Map.
+  await screen(page, 'pause')
+  await activate(page, '[data-screen="pause"] [data-action="resume"]', touch)
+  await playing(page)
+}
+
+async function activityVisibility(page, theme) {
+  const stations = await page.evaluate(() => {
+    const { world } = window.__game.game
+    const signal = world.stations.find(s => s.kind === 'signal' && s.island === -1)
+    return ['storybook', 'paperpost'].map(kind => {
+      const matches = world.stations.filter(s => s.kind === kind)
+      if (matches.length !== 1) throw new Error(`expected one ${kind} station; rebuild dist if stale`)
+      const s = matches[0]
+      return { kind, island: s.island, x: s.pos.x, y: s.pos.y, z: s.pos.z,
+        right: s.pos.x > world.spawn.x, kioskDistance: signal ? s.pos.distanceTo(signal.pos) : 0,
+        visible: s.mesh.visible }
+    })
+  })
+  for (const s of stations) {
+    assert.equal(s.island, -1, `${s.kind}: activity is not at the hub`)
+    assert.ok(s.right && s.kioskDistance > 2, `${s.kind}: station must be RIGHT of spawn, not at Neon kiosk`)
+    const active = themeActivities[theme]?.kind === s.kind
+    assert.equal(s.visible, active, `${theme}: wrong ${s.kind} visibility`)
+    if (active) continue
+    const tick = await page.evaluate(s => {
+      const { game } = window.__game
+      game.player.teleport(game.player.root.position.clone().set(s.x + 1.2, s.y + 0.5, s.z))
+      return game.simTime
+    }, s)
+    await page.waitForFunction(tick => window.__game.game.simTime > tick + 0.15, tick)
+    assert.notEqual(await page.evaluate(() => window.__game.game.near?.kind), s.kind,
+      `${theme}: inactive ${s.kind} still offers a station prompt`)
+    // Story/Paper may share the right-hand spot; Neon must have no prompt there at all.
+    if (theme === 'neon') assert.equal(await page.locator('.hud-prompt.is-active').count(), 0,
+      `Neon: inactive ${s.kind} location still has a prompt`)
+  }
+}
+
+async function activityShot(page, name, touch) {
+  const viewport = page.viewportSize()
+  try {
+    await page.setViewportSize({ width: touch ? 390 : 1280, height: touch ? 1000 : 960 })
+    const card = page.locator('.dialog-card')
+    const height = await card.evaluate(el => el.scrollHeight)
+    if (height > (touch ? 880 : 840)) await page.setViewportSize({ width: touch ? 390 : 1280, height: height + 160 })
+    await card.evaluate(el => { el.scrollTop = 0 })
+    await dialogFits(page, `${name} screenshot`)
+    await card.evaluate(el => { el.scrollTop = 0 })
+    if (name === 'story-lantern') await shot(page, 'story-lantern')
+    else await shot(page, 'paper-post')
+  } finally {
+    await page.setViewportSize(viewport)
+  }
+}
+
+async function themeActivity(page, theme, { touch = false, capture = false } = {}) {
+  const { kind, flag, title } = themeActivities[theme]
+  await gameTheme(page, theme, { touch })
+  await activityVisibility(page, theme)
+  await activityMap(page, theme, touch)
+  const baseline = await state(page)
+  assert.equal(baseline[flag], false, `${theme}: activity needs a fresh boolean completion flag`)
+  const click = selector => activate(page, selector, touch)
+  const persisted = async done => {
+    await page.waitForFunction(({ flag, done }) => {
+      const { save, game } = window.__game
+      const raw = localStorage.getItem('nexo.save')
+      const st = game.world.stations.find(s => s.kind === (flag === 'storyLanternDone' ? 'storybook' : 'paperpost'))
+      return save.data[flag] === done && !!raw && JSON.parse(raw)[flag] === done
+        && st?.mesh.userData.completed === done && st.mesh.visible
+    }, { flag, done })
+    const after = await state(page)
+    assert.deepEqual(after.activityInvariant, { ...baseline.activityInvariant, [flag]: done },
+      `${theme}: changed save fields outside ${flag}/playSeconds (including lamps, desk, islands or XP)`)
+    const disk = await page.evaluate(() => Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem('nexo.save')))
+      .filter(([key]) => key !== 'playSeconds')))
+    assert.deepEqual(disk, after.activityInvariant, `${theme}: draft leaked to storage or save was not committed`)
+  }
+  const enter = async () => {
+    await openStation(page, -1, kind, { touch })
+    await page.waitForSelector(`.dialog-card[data-kind="${kind}"]`)
+    assert.equal((await page.locator('#dialog-title').textContent()).trim(), title)
+    await page.waitForSelector('[data-activity-exit]')
+    assert.equal(await page.locator('.quiz-timer').count(), 0, `${theme}: optional activity must be untimed`)
+    if (touch) await dialogFits(page, `touch ${kind}`)
+  }
+  const exit = async () => {
+    await click('[data-activity-exit]')
+    await playing(page)
+    await page.waitForFunction(() => window.__game.ui.flow === null)
+  }
+  const feedback = async selector => {
+    await page.waitForFunction(selector => !!document.querySelector(selector)?.textContent.trim(), selector)
+    const text = (await page.locator(selector).textContent()).trim()
+    assert.ok(text.length > 12, `${theme}: missing explanatory feedback`)
+    return text
+  }
+  await enter()
+  if (theme === 'story') {
+    const choose = value => click(`[data-story-choice="${value}"]`)
+    for (const value of ['listen', 'guide']) {
+      const button = page.locator(`[data-story-choice="${value}"]`)
+      assert.ok(await button.isVisible() && await button.isEnabled(), `missing Story ${value} branch`)
+    }
+    // A native focused control is keyboard-operated; opening still uses the real E key.
+    if (!touch) {
+      await page.locator('[data-story-choice="listen"]').focus()
+      await page.keyboard.press('Enter')
+    } else await choose('listen')
+    await page.waitForSelector('[data-story-choice="retry"]')
+    const listen = (await page.locator('.dialog-card').textContent()).trim()
+    await choose('retry')
+    const listenFeedback = await feedback('[data-story-status]')
+    await choose('retry')
+    assert.equal(await feedback('[data-story-status]'), listenFeedback, 'repeated retry changed branch/feedback')
+    await page.waitForSelector('[data-story-choice="safe"]')
+    assert.equal(await page.locator('[data-story-complete]').count(), 0, 'retry wrongly completed Story')
+    await persisted(false)
+    await exit() // An unfinished branch is local draft, not resumable saved completion.
+    await persisted(false)
+    await enter()
+    await page.waitForSelector('[data-story-choice="listen"]')
+    assert.equal(await page.locator('[data-story-status]').innerText(), '', 'Story exit retained draft feedback')
+    await choose('guide')
+    await page.waitForSelector('[data-story-choice="retry"]')
+    const guide = (await page.locator('.dialog-card').textContent()).trim()
+    assert.notEqual(guide, listen, 'Story listen and guide render identical branch content/feedback')
+    await choose('retry')
+    assert.notEqual(await feedback('[data-story-status]'), listenFeedback, 'Story branch feedback is identical')
+    assert.equal(await page.locator('[data-story-complete]').count(), 0, 'guide retry wrongly completed Story')
+    await persisted(false)
+    if (capture) await activityShot(page, 'story-lantern', touch)
+    await choose('safe')
+    await page.waitForSelector('[data-story-complete]')
+    await persisted(true)
+    await exit()
+    await enter()
+    await choose('listen')
+    await page.waitForSelector('[data-story-choice="safe"]')
+    await choose('safe')
+    await page.waitForSelector('[data-story-complete]')
+  } else {
+    const card = at => page.waitForSelector(`[data-post-card="${at}"]`)
+    const stamp = value => click(`[data-post-stamp="${value}"]`)
+    const order = ['me', 'team', 'all']
+    const claims = [], wrongFeedback = []
+    await card(0)
+    await stamp('all')
+    await feedback('[data-post-status]')
+    await card(0) // Wrong recipient cannot advance.
+    await persisted(false)
+    await stamp('me')
+    await page.waitForSelector('[data-post-next]:not([disabled])')
+    await persisted(false)
+    await exit() // Even a correctly stamped first card must not persist an unfinished draft.
+    await persisted(false)
+    await enter()
+    for (let at = 0; at < 3; at += 1) {
+      await card(at)
+      if (at === 0) {
+        assert.equal(await page.locator('[data-post-next]').count(), 0, 'Paper exit retained a sealed draft/Next')
+        assert.equal(await page.locator('[data-post-stamp]:disabled').count(), 0, 'Paper fresh draft has sealed stamps')
+      }
+      claims.push((await page.locator(`[data-post-card="${at}"]`).textContent()).trim())
+      const buttons = await page.locator('[data-post-stamp]').evaluateAll(els => els.map(el => ({ value: el.dataset.postStamp, tag: el.tagName })))
+      assert.deepEqual(buttons.map(b => b.value).sort(), [...order].sort(), 'Paper needs three recipient choices')
+      assert.ok(buttons.every(b => b.tag === 'BUTTON'), 'Paper stamps are not native buttons')
+      await stamp(['team', 'me', 'team'][at]) // Also test that a smaller audience can miss the stated purpose.
+      wrongFeedback.push(await feedback('[data-post-status]'))
+      await card(at)
+      await persisted(false)
+      if (capture && at === 1) await activityShot(page, 'paper-post', touch)
+      await stamp(order[at])
+      if (at < 2) {
+        await page.waitForSelector('[data-post-next]:not([disabled])')
+        await persisted(false)
+        await click('[data-post-next]')
+      } else if (!await page.locator('[data-post-complete]').count()) {
+        // The final correct stamp may complete immediately or present an explicit Done/Next.
+        await page.waitForSelector('[data-post-next]:not([disabled])')
+        await click('[data-post-next]')
+      }
+    }
+    assert.equal(new Set(claims).size, 3, 'Paper cards are not distinct')
+    assert.equal(new Set(wrongFeedback).size, 3, 'Paper wrong-recipient feedback is not card-specific')
+    await page.waitForSelector('[data-post-complete]')
+    await persisted(true)
+    await exit()
+    await enter()
+    for (let at = 0; at < 3; at += 1) {
+      await card(at)
+      await stamp(order[at])
+      if (at < 2 || !await page.locator('[data-post-complete]').count()) {
+        await page.waitForSelector('[data-post-next]:not([disabled])')
+        await click('[data-post-next]')
+      }
+    }
+    await page.waitForSelector('[data-post-complete]')
+  }
+  await persisted(true) // Replaying never adds XP, lamps, cases, island progress or another reward.
+  await exit()
+  const completed = await state(page)
+  await gameTheme(page, 'neon', { touch })
+  await activityVisibility(page, 'neon')
+  const neon = await state(page)
+  assert.deepEqual(neon.activityInvariant, { ...completed.activityInvariant, theme: 'neon' },
+    `${theme}: switching back to Neon changed current activities`)
+  await page.reload()
+  await page.waitForSelector('[data-screen="title"].is-active', { timeout: 40_000 })
+  await page.waitForFunction(() => document.body.dataset.theme === 'neon' && window.__game.save.data.theme === 'neon')
+  assert.deepEqual((await state(page)).activityInvariant, neon.activityInvariant, `${theme}: reload lost activity flags/progress`)
+  await activate(page, '[data-screen="title"] [data-action="play"]', touch)
+  await playing(page)
+  await activityVisibility(page, 'neon')
+  console.log(`smoke: ${title} — ${touch ? 'touch' : 'E/keyboard'}, branch/stamp feedback, unsaved exit, isolated completion/replay, map and Neon reload`)
+}
+
 async function decisions(page, island, { review = false, capture = false } = {}) {
   const start = await flow(page)
   assert.equal(start?.kind, 'decision')
@@ -747,6 +988,7 @@ try {
     ? await chromium.launch({ args, executablePath })
     : await chromium.launch({ args }).catch(() => chromium.launch({ args, channel: 'chrome' }))
   const errors = []
+  if (!phoneOnly) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'ar-EG' })
   const page = await openGame(ctx, errors)
   await shot(page, '01-title-story')
@@ -769,6 +1011,8 @@ try {
   const before = await state(page)
   assert.equal(before.xp, 0, 'desktop context is not a new save')
   assert.equal(before.bossOpen, false, 'boss is open in a new save')
+  assert.equal(before.storyLanternDone, false, 'fresh save needs boolean storyLanternDone=false')
+  assert.equal(before.paperPostDone, false, 'fresh save needs boolean paperPostDone=false')
   await page.keyboard.down('KeyW')
   try {
     await page.waitForFunction(pos => {
@@ -787,11 +1031,16 @@ try {
   await shot(page, '05-hud')
   console.log(`smoke: moved ${moved.toFixed(1)} m`)
 
-  await noSignalOutsideNeon(page)
-  await signalJourney(page, { capture: true })
-  await privacyLens(page, { capture: true })
-  await verificationDesk(page, { capture: true })
+  if (!themesOnly) {
+    await noSignalOutsideNeon(page)
+    await signalJourney(page, { capture: true })
+    await privacyLens(page, { capture: true })
+    await verificationDesk(page, { capture: true })
+  }
+  await themeActivity(page, 'story', { capture: true })
+  await themeActivity(page, 'paper')
 
+  if (!themesOnly) {
   const islands = await page.evaluate(() => [...new Set(window.__game.game.world.stations
     .filter(s => s.kind === 'decision').map(s => s.island))].sort((a, b) => a - b))
   assert.equal(islands.length, 9, 'expected nine islands including Permission Port; rebuild dist if stale')
@@ -920,7 +1169,7 @@ try {
   await page.reload()
   await page.waitForSelector('[data-screen="title"].is-active', { timeout: 40_000 })
   const kept = await state(page)
-  for (const key of ['xp', 'answered', 'correct', 'islands', 'bossOpen', 'theme', 'hero', 'playerName', 'signalLights', 'deskCases']) {
+  for (const key of ['xp', 'answered', 'correct', 'islands', 'bossOpen', 'theme', 'hero', 'playerName', 'signalLights', 'deskCases', 'storyLanternDone', 'paperPostDone']) {
     assert.deepEqual(kept[key], saved[key], `reload lost ${key}`)
   }
   assert.equal(kept.theme, 'neon')
@@ -932,7 +1181,9 @@ try {
   await screen(page, 'hud')
   await openStation(page, -1, 'boss')
   assert.equal((await flow(page))?.kind, 'boss-intro', 'boss unlock lost after reload')
+  }
   await ctx.close()
+  }
 
   const phone = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2,
     isMobile: true, hasTouch: true, locale: 'ar-EG' })
@@ -950,6 +1201,10 @@ try {
   assert.equal((await state(phonePage)).mode, 'playing', 'phone did not start playing')
   await phonePage.waitForTimeout(1200)
   await shot(phonePage, '16-phone-hud')
+  assert.equal((await state(phonePage)).storyLanternDone, false, 'fresh phone Story flag is not false')
+  assert.equal((await state(phonePage)).paperPostDone, false, 'fresh phone Paper flag is not false')
+  await themeActivity(phonePage, 'paper', { touch: true, capture: true })
+  if (!themesOnly) {
   await privacyLens(phonePage, { touch: true })
   await signalJourney(phonePage, { touch: true, narrow: true })
   await verificationDesk(phonePage, { touch: true })
@@ -960,12 +1215,14 @@ try {
   assert.equal(await key.locator('b').count(), 2)
   assert.ok(await key.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'route key overflows on mobile')
   await shot(phonePage, '17-neon-phone-map')
+  }
   await phone.close()
 
   if (errors.length) throw new Error(`console/network errors:\n  ${errors.join('\n  ')}`)
   await browser.close()
   cleanup()
-  console.log(`smoke: OK — nine islands, Permission Port review/recap, boss unlock/reload, Signal Station desktop/touch/replay, Privacy Lens, Verification Desk read gates/resume/replay and narrow dialogs; screenshots in ${out}/`)
+  if (phoneOnly) console.log('smoke: OK — touch: Paper Post, Privacy Lens, Signal Station, Verification Desk and Neon map')
+  else console.log(`smoke: OK — ${themesOnly ? 'focused themes' : 'nine islands, Permission Port review/recap, boss unlock/reload, Signal Station desktop/touch/replay, Privacy Lens, Verification Desk read gates/resume/replay and narrow dialogs'}; Story Lantern keyboard and Paper Post desktop/touch, isolated flags/replay, unsaved drafts, theme map hints and Neon reload; screenshots in ${out}/`)
 } catch (err) {
-  await fail(err?.message ?? String(err))
+  await fail(err?.stack ?? String(err))
 }

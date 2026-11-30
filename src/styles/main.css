@@ -1182,3 +1182,14 @@ html[dir='ltr'] .learn-list li { text-align: left; }
   body[data-theme='neon'] .desk-file { padding: 10px; }
   body[data-theme='neon'] .desk-verdicts { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Keep optional plaza activities separate from the island progress list. */
+.theme-activity-hint { display: grid; gap: 3px; text-align: start; padding: 10px 14px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 10px; }
+.theme-activity-hint b { font-family: var(--display); }
+.theme-activity-hint span { color: var(--ink-soft); }
+.theme-activity-hint small { font-weight: 700; }
+body[data-theme='story'] .theme-activity-hint { border-inline-start: 5px solid #9c5e29; }
+body[data-theme='paper'] .theme-activity-hint { border: 2px dashed var(--ink-soft); }
+
+/* A stationary touch target is easier to hit when the plaza station comes into reach. */
+body.can-talk[data-theme-activity-near] .touch-talk { animation: none; }

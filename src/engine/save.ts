@@ -51,6 +51,9 @@ export type SaveData = {
   signalLights: number
   /** Number of resolved verification files, separate from XP and island answers. */
   deskCases: number
+  /** Keepsakes for the two optional themed hub activities; never part of the island score. */
+  storyLanternDone: boolean
+  paperPostDone: boolean
   /** Islands whose bonus question was answered right (the XP is paid once each). */
   bonus: string[]
   /** Total seconds played, for the teacher report. */
@@ -95,6 +98,8 @@ export function defaultSave(): SaveData {
     challengeBest: -1,
     signalLights: 0,
     deskCases: 0,
+    storyLanternDone: false,
+    paperPostDone: false,
     bonus: [],
     playSeconds: 0,
     correct: 0,
@@ -169,6 +174,8 @@ export function parseSave(raw: string | null): SaveData {
     challengeBest: typeof data.challengeBest === 'number' && Number.isInteger(data.challengeBest) && data.challengeBest >= -1 && data.challengeBest <= 20 ? data.challengeBest : -1,
     signalLights: typeof data.signalLights === 'number' && Number.isInteger(data.signalLights) && data.signalLights >= 0 && data.signalLights <= 3 ? data.signalLights : 0,
     deskCases: data.signalLights === 3 && (data.deskCases === 1 || data.deskCases === 2) ? data.deskCases : 0,
+    storyLanternDone: data.storyLanternDone === true,
+    paperPostDone: data.paperPostDone === true,
     bonus: strs(data.bonus),
     playSeconds: nat(data.playSeconds),
     correct: nat(data.correct),
@@ -208,9 +215,12 @@ export function reconcileProgress(local: SaveData, remote: SaveData): SaveData {
   const winner = progressScore(remote) > progressScore(local) ? remote : local
   const signalLights = Math.max(local.signalLights, remote.signalLights)
   const deskCases = Math.max(local.deskCases, remote.deskCases)
+  const storyLanternDone = local.storyLanternDone || remote.storyLanternDone
+  const paperPostDone = local.paperPostDone || remote.paperPostDone
   return winner.signalLights === signalLights && winner.deskCases === deskCases
+    && winner.storyLanternDone === storyLanternDone && winner.paperPostDone === paperPostDone
     ? winner
-    : { ...winner, signalLights, deskCases }
+    : { ...winner, signalLights, deskCases, storyLanternDone, paperPostDone }
 }
 
 export function readStoredLocale(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Locale {

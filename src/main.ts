@@ -1,4 +1,6 @@
 import './styles/main.css'
+import './styles/storyLantern.css'
+import './styles/paperPost.css'
 import { Audio } from './engine/audio'
 import { Accounts } from './engine/accounts'
 import { I18n } from './engine/i18n'

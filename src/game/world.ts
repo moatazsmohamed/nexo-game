@@ -5,15 +5,21 @@ import { ISLANDS, LETTERS_PER_ISLAND, SHIELDS_PER_ISLAND, type IslandSpec } from
 import { Materials, type Role, type Theme } from './themes'
 import { NeonScenery } from './neonScenery'
 import { SignalBeacon } from './signalBeacon'
+import { ThemeStands, THEME_STAND_SITE } from './themeStands'
 
 /**
  * Procedural «جُزُر نِكسو»: a central plaza with the Cloud Tower, one themed island per topic on cloud
  * bridges, stations (decision mailbox, quiz gate) and collectible spots. Built from primitives
  * with a seeded RNG; every mesh takes a shared role material so themes repaint without rebuilds.
  */
-export type StationKind = 'decision' | 'quiz' | 'boss' | 'signal'
+export type StationKind = 'decision' | 'quiz' | 'boss' | 'signal' | 'storybook' | 'paperpost'
 export type Station = { kind: StationKind; island: number; pos: THREE.Vector3; mesh: THREE.Object3D }
 export type Spot = { island: number; index: number; pos: THREE.Vector3 }
+
+/** Hub activities are optional and exclusive; island stations retain their existing rules. */
+export function stationTheme(kind: StationKind): Theme['id'] | null {
+  return kind === 'signal' ? 'neon' : kind === 'storybook' ? 'story' : kind === 'paperpost' ? 'paper' : null
+}
 
 export const HUB = { x: 0, z: 0, top: 0, r: 15 }
 const BRIDGE_W = 3.4
@@ -57,6 +63,7 @@ export class World {
   private readonly cloudMat: THREE.MeshBasicMaterial
   private readonly neon: NeonScenery
   private readonly signal = new SignalBeacon()
+  private readonly keepsakes = new ThemeStands()
   private time = 0
 
   constructor(private readonly physics: Physics, shadowMapSize: number) {
@@ -96,6 +103,14 @@ export class World {
     this.signal.root.rotation.y = Math.PI / 2 // Face the spawn, on the kiosk's east side.
     this.scene.add(this.signal.root)
     this.stations.push({ kind: 'signal', island: -1, pos: new THREE.Vector3(-4.8, HUB.top + 1, 8.6), mesh: this.signal.root })
+    // Opposite the Neon kiosk, beyond spawn interaction reach and inside the tree ring.
+    // Mutually exclusive props share a site; neither creates a physics collider.
+    for (const [kind, mesh] of [['storybook', this.keepsakes.story], ['paperpost', this.keepsakes.paper]] as const) {
+      mesh.position.set(THEME_STAND_SITE.x, HUB.top, THEME_STAND_SITE.z)
+      mesh.rotation.y = -Math.PI / 2 // Face west towards spawn and the plaza path.
+      this.scene.add(mesh)
+      this.stations.push({ kind, island: -1, pos: mesh.position.clone().setY(HUB.top + 1), mesh })
+    }
   }
 
   // ─── runtime ───────────────────────────────────────────────────────────
@@ -118,12 +133,19 @@ export class World {
     this.recolorClouds(theme.cloudTop, theme.cloudBottom)
     this.neon.root.visible = theme.id === 'neon'
     this.signal.root.visible = theme.id === 'neon'
+    this.keepsakes.story.visible = theme.id === 'story'
+    this.keepsakes.paper.visible = theme.id === 'paper'
     if (theme.id === 'neon') for (const b of this.barriers) b.mesh.children[0].scale.y = 1
   }
 
   /** Restore optional hub progress without allocating or rebuilding station geometry. */
   setSignalLights(count: number): void {
     this.signal.setLights(count)
+  }
+
+  /** Project saved optional completion into fixed physical markers, independently of gates. */
+  setThemeKeepsakes(storyDone: boolean, paperDone: boolean): void {
+    this.keepsakes.setCompleted(storyDone, paperDone)
   }
 
   /** Open or close the barrier at the hub end of island `index`'s bridge. */

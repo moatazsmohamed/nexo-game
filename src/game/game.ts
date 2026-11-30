@@ -16,7 +16,7 @@ import { Player, type PlayerEvent } from './player'
 import type { Progress } from './progress'
 import { THEMES } from './themes'
 import { tuning } from './tuning'
-import { World, type Station } from './world'
+import { World, stationTheme, type Station } from './world'
 import { signalLightCount } from './signalBeacon'
 
 export type Mode = 'attract' | 'playing' | 'paused' | 'dialog'
@@ -63,6 +63,8 @@ export class Game {
   private near: Station | null = null
   private lastIsland = -2
   private lastSignalLights = -1
+  private lastStoryLanternDone: boolean | undefined
+  private lastPaperPostDone: boolean | undefined
   /** Metres walked since the last footstep. */
   private stepDist = 0
   private readonly down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
@@ -102,6 +104,7 @@ export class Game {
     this.shields.restore(i => this.progress.island(i).shields)
     this.goldLetters.restore(i => this.progress.island(i).letters)
     this.syncSignalLights(true)
+    this.syncThemeKeepsakes(true)
   }
 
   /** Progress may change while a dialog is open or while remaining beside the kiosk. */
@@ -114,8 +117,32 @@ export class Game {
     this.world.setSignalLights?.(count)
   }
 
+  /** Save fields and projection are optional for legacy saves and lightweight scene stubs. */
+  private syncThemeKeepsakes(force = false): void {
+    const data = this.progress.save?.data as { storyLanternDone?: boolean; paperPostDone?: boolean } | undefined
+    const story = data?.storyLanternDone === true
+    const paper = data?.paperPostDone === true
+    if (!force && story === this.lastStoryLanternDone && paper === this.lastPaperPostDone) return
+    this.lastStoryLanternDone = story
+    this.lastPaperPostDone = paper
+    this.world.setThemeKeepsakes?.(story, paper)
+  }
+
+  private stationInTheme(station: Station): boolean {
+    const theme = stationTheme(station.kind)
+    return theme === null || theme === this.world.mats.theme.id
+  }
+
+  private clearInactivePrompt(): void {
+    if (!this.near || this.stationInTheme(this.near)) return
+    this.near = null
+    this.owl.alert = false
+    this.hooks.prompt(null)
+  }
+
   setTheme(id: ThemeId): void {
     this.world.applyTheme(THEMES[id])
+    this.clearInactivePrompt()
     this.renderer.gl.toneMappingExposure = THEMES[id].exposure
     this.renderer.setBloom(id === 'neon' ? 0.9 : 0.35)
   }
@@ -151,6 +178,8 @@ export class Game {
     if (this.mode !== 'paused' && this.mode !== 'dialog') return
     this.mode = 'playing'
     this.syncSignalLights()
+    this.syncThemeKeepsakes()
+    this.clearInactivePrompt()
     this.input.endFrame()
     this.input.takeLook()
   }
@@ -201,6 +230,8 @@ export class Game {
   step(dt: number): void {
     this.simTime += dt
     this.syncSignalLights()
+    this.syncThemeKeepsakes()
+    this.clearInactivePrompt()
     const jumpPressed = this.input.consume('jump')
     const dashPressed = this.input.consume('dash')
     const playing = this.mode === 'playing'
@@ -260,7 +291,7 @@ export class Game {
     let near: Station | null = null
     let best = CONFIG.run.reach
     for (const s of this.world.stations) {
-      if (s.kind === 'signal' && this.world.mats.theme.id !== 'neon') continue
+      if (!this.stationInTheme(s)) continue
       if (s.kind === 'boss' && (!this.progress.bossOpen || this.bossPhase)) continue
       if (s.island >= 0 && !this.progress.unlocked(s.island)) continue
       const d = Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z)
@@ -301,6 +332,8 @@ export class Game {
   render(alpha: number, frameSeconds: number): void {
     this.time += frameSeconds
     this.syncSignalLights()
+    this.syncThemeKeepsakes()
+    this.clearInactivePrompt()
     this.physics.sync(alpha)
     const target = this.player.root.position
     if (this.mode === 'attract') {
@@ -325,7 +358,7 @@ export class Game {
     this.goldLetters.animate(frameSeconds, this.reducedMotion)
     this.boss.animate(frameSeconds, this.cam.camera, this.reducedMotion)
     for (const s of this.world.stations) {
-      if (s.kind !== 'signal') s.mesh.visible = s.kind !== 'boss' || this.progress.bossOpen
+      s.mesh.visible = this.stationInTheme(s) && (s.kind !== 'boss' || this.progress.bossOpen)
     }
     this.fx.update(frameSeconds)
     this.world.update(frameSeconds, target, this.reducedMotion)

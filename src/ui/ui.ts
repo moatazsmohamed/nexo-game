@@ -13,6 +13,8 @@ import type { Station } from '../game/world'
 import { SIGNAL_ROUNDS } from '../game/signalRounds'
 import { LENS_SPOTS, missingLensSpots, toggleLensSpot, type LensSpot } from '../game/privacyLens'
 import { renderPrivacyLensView, updatePrivacyLensView } from './privacyLensView'
+import { mountStoryLantern } from './storyLantern'
+import { mountPaperPost } from './paperPost'
 import { DESK_CASES, assessDeskCase, type Verdict } from '../game/verificationDesk'
 import { renderVerificationDeskInvitation, renderVerificationDeskResult, renderVerificationDeskView, updateVerificationDeskView, type DeskSourceId } from './verificationDeskView'
 
@@ -49,7 +51,18 @@ const GLYPH = {
   gamepad: { keys: '<kbd class="round">L</kbd>', stickR: '<kbd class="round">R</kbd>', jump: '<kbd class="round a">A</kbd>', talk: '<kbd class="round y">Y</kbd>' },
 }
 
+const THEME_ACTIVITIES = {
+  storybook: { theme: 'story', flag: 'storyLanternDone', mount: mountStoryLantern },
+  paperpost: { theme: 'paper', flag: 'paperPostDone', mount: mountPaperPost },
+} as const
+
+type ThemeActivity = keyof typeof THEME_ACTIVITIES
+function isThemeActivity(kind: string | undefined): kind is ThemeActivity {
+  return kind === 'storybook' || kind === 'paperpost'
+}
+
 type Flow =
+  | { kind: ThemeActivity }
   | { kind: 'decision'; island: number; order: number[]; seed: number; at: number; answered: boolean; review: boolean }
   | { kind: 'quiz'; island: number; qs: { q: Question; opts: Option[] }[]; at: number; correct: number; shownAt: number; answered: boolean; speed: number }
   | { kind: 'boss-intro' }
@@ -82,6 +95,7 @@ export class Ui {
   private lastMethod = ''
   private flow: Flow | null = null
   private queue: Flow[] = []
+  private releaseActivity: (() => void) | null = null
   private owlTimer = 0
   private owlIdle = 18
   private tipIndex = 0
@@ -114,7 +128,7 @@ export class Ui {
     this.root.addEventListener('focusin', e => {
       if ((e.target as HTMLElement).matches('.btn, .seg button, .toggle, .opt, .card-pick')) this.audio.play('ui')
       const target = e.target as HTMLElement
-      const card = target.closest<HTMLElement>('.dialog-card[data-kind^="signal"], .dialog-card[data-kind^="lens"], .dialog-card[data-kind^="desk"]')
+      const card = target.closest<HTMLElement>('.dialog-card[data-kind^="signal"], .dialog-card[data-kind^="lens"], .dialog-card[data-kind^="desk"], .dialog-card[data-kind="storybook"], .dialog-card[data-kind="paperpost"]')
       if (card) {
         // Scroll only the inner card, not the game/embedding page; focus remains visible on phones.
         const frame = card.getBoundingClientRect()
@@ -153,6 +167,7 @@ export class Ui {
   }
 
   private setScreen(screen: Screen): void {
+    if (this.screen === 'dialog' && screen !== 'dialog') this.unmountActivity()
     this.screen = screen
     const overHud = screen === 'pause' || screen === 'dialog' || ((screen === 'settings' || screen === 'map') && this.stack.includes('pause')) || (screen === 'map' && this.stack.includes('hud'))
     for (const el of this.root.querySelectorAll<HTMLElement>('[data-screen]')) {
@@ -173,6 +188,7 @@ export class Ui {
     if (screen === 'settings') this.refreshSettings()
     if (screen === 'account') this.renderAccount()
     requestAnimationFrame(() => {
+      if (this.screen !== screen || (screen === 'dialog' && isThemeActivity(this.flow?.kind))) return
       const first = this.navItems()[0]
       if (first && this.input.method !== 'touch') first.focus({ preventScroll: true })
       else (document.activeElement as HTMLElement | null)?.blur?.()
@@ -301,14 +317,16 @@ export class Ui {
   }
 
   setPrompt(station: Station | null): void {
-    // The optional station is a real Neon hub interaction, never a story/paper prompt.
+    // Hub activities belong only to the matching world and can never be island prompts.
     if (station?.kind === 'signal' && (this.save.data.theme !== 'neon' || station.island !== -1)) station = null
+    if (station && isThemeActivity(station.kind) && (station.island !== -1 || THEME_ACTIVITIES[station.kind].theme !== this.save.data.theme)) station = null
     this.prompt = station
     const el = this.q('.hud-prompt')
     el.classList.toggle('is-active', !!station)
     document.body.classList.toggle('can-talk', !!station)
+    document.body.toggleAttribute('data-theme-activity-near', isThemeActivity(station?.kind))
     if (!station) return
-    const label = station.kind === 'signal' ? this.t('station.signal') : station.kind === 'decision' ? this.t('station.decision') : station.kind === 'quiz' ? this.t('station.quiz') : this.t('station.boss')
+    const label = this.t(`station.${station.kind}`)
     const g = this.input.method === 'gamepad' ? GLYPH.gamepad.talk : GLYPH.keyboard.talk
     el.innerHTML = `${this.input.method === 'touch' ? '' : `<span>${this.t('prompt.key', { key: g })}</span>`}<b>${label}</b>`
     if (this.save.data.hints) this.owlSay(this.t(`owl.near.${station.kind}`), 4)
@@ -385,6 +403,12 @@ export class Ui {
   // ─── dialogs ────────────────────────────────────────────────────────────
 
   openStation(station: Station): void {
+    if (isThemeActivity(station.kind)) {
+      if (station.island !== -1 || this.save.data.theme !== THEME_ACTIVITIES[station.kind].theme) return
+      this.audio.play('open')
+      this.startFlow({ kind: station.kind })
+      return
+    }
     if (station.kind === 'signal') {
       if (this.save.data.theme !== 'neon' || station.island !== -1) return
       this.audio.play('open')
@@ -560,9 +584,9 @@ export class Ui {
     this.startFlow({ kind: 'lens-preview', mask: [...f.mask] })
   }
 
-  private isSignalStationFlow(): boolean {
+  private isHubActivityFlow(): boolean {
     const kind = this.flow?.kind
-    return kind === 'signal-intro' || kind === 'signal' || kind === 'signal-result' || kind === 'lens-edit' || kind === 'lens-preview' || kind === 'desk-case' || kind === 'desk-result'
+    return isThemeActivity(kind) || kind === 'signal-intro' || kind === 'signal' || kind === 'signal-result' || kind === 'lens-edit' || kind === 'lens-preview' || kind === 'desk-case' || kind === 'desk-result'
   }
 
   private renderSignalCircuit(): void {
@@ -578,7 +602,15 @@ export class Ui {
     })
   }
 
+  private unmountActivity(): void {
+    if (!this.releaseActivity) return
+    this.releaseActivity()
+    this.releaseActivity = null
+    window.speechSynthesis?.cancel()
+  }
+
   private renderFlow(): void {
+    this.unmountActivity()
     const f = this.flow
     const body = this.q('.dialog-body')
     const card = this.q('.dialog-card')
@@ -586,6 +618,23 @@ export class Ui {
     const scrollTop = card.scrollTop
     card.dataset.kind = f?.kind ?? ''
     if (!f) return
+    if (isThemeActivity(f.kind)) {
+      const activity = THEME_ACTIVITIES[f.kind]
+      card.scrollTop = 0
+      this.releaseActivity = activity.mount(body, this.i18n.locale, {
+        narrate: (text: string, force = false) => {
+          if (this.flow !== f || this.screen !== 'dialog') return
+          if (force) this.speakForce(text)
+          else this.speak(text)
+        },
+        complete: () => {
+          if (this.flow !== f || this.screen !== 'dialog' || this.save.data.theme !== activity.theme) return
+          if (!this.save.data[activity.flag]) this.save.update({ [activity.flag]: true })
+        },
+        exit: () => { if (this.flow === f && this.screen === 'dialog') this.endFlow() },
+      })
+      return
+    }
     const head = (kicker: string, title: string, emoji = '') => `<div class="d-head">${emoji ? `<span class="d-emoji">${emoji}</span>` : ''}<div><small>${kicker}</small><h2 id="dialog-title">${title}</h2></div><button class="d-speak" data-action="speak" aria-label="${this.t('quiz.readAloud')}">${ICON.speaker}</button></div>`
     const dots = (n: number, at: number, states: string[] = []) => `<div class="d-dots">${Array.from({ length: n }, (_, k) => `<i class="${k === at ? 'is-now' : ''} ${states[k] ?? ''}"></i>`).join('')}</div>`
     let html = ''
@@ -1063,6 +1112,19 @@ export class Ui {
       status.textContent = this.t('signal.progress', { n: this.i18n.n(this.signalLights()), m: this.i18n.n(3) })
       hint.append(title, description, status)
       this.q('.map-list').prepend(hint)
+    } else {
+      const kind = d.theme === 'story' ? 'storybook' : 'paperpost'
+      const entry = document.createElement('li')
+      entry.className = 'theme-activity-hint'
+      entry.dataset.mapActivity = kind
+      const title = document.createElement('b')
+      title.textContent = this.t(`station.${kind}`)
+      const detail = document.createElement('span')
+      detail.textContent = this.t(`activity.hint.${kind}`)
+      const status = document.createElement('small')
+      status.textContent = this.t(d[THEME_ACTIVITIES[kind].flag] ? 'activity.revisit' : 'activity.optional')
+      entry.append(title, detail, status)
+      this.q('.map-list').prepend(entry)
     }
     this.q('.badge-grid').innerHTML = BADGES.map(b => {
       const has = d.badges.includes(b.id)
@@ -1383,7 +1445,7 @@ export class Ui {
         break
       }
       case 'signal-exit':
-        if (this.isSignalStationFlow()) this.endFlow()
+        if (this.isHubActivityFlow()) this.endFlow()
         break
       case 'flow-next': this.flowNext(); break
       case 'flow-retry': {
@@ -1448,8 +1510,8 @@ export class Ui {
       this.confirmHero()
       return
     }
-    const signal = this.screen === 'dialog' && this.isSignalStationFlow()
-    if (signal && e.code === 'Tab') {
+    const inHubActivity = this.screen === 'dialog' && this.isHubActivityFlow()
+    if (inHubActivity && e.code === 'Tab') {
       // Trap Tab inside this dialog, including its read-aloud and Exit controls.
       const items = this.navItems()
       const at = items.indexOf(document.activeElement as HTMLElement)
@@ -1459,7 +1521,7 @@ export class Ui {
       }
     }
     if ((e.code === 'Escape' || (e.code === 'Backspace' && !typing)) && this.screen !== 'title') {
-      if (signal) {
+      if (inHubActivity) {
         e.preventDefault()
         this.input.consume('pause')
         this.endFlow()
@@ -1503,7 +1565,7 @@ export class Ui {
     }
     if (this.input.consume('confirm')) (document.activeElement as HTMLElement | null)?.click()
     if (this.input.consume('back')) {
-      if (this.screen === 'dialog' && this.isSignalStationFlow()) this.endFlow()
+      if (this.screen === 'dialog' && this.isHubActivityFlow()) this.endFlow()
       else if (this.screen !== 'title' && this.screen !== 'dialog') this.back()
     }
   }
