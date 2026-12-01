@@ -104,6 +104,19 @@ export const MUSIC_PLANS: Record<ThemeId, MusicPlan> = {
     drums: 'soft',
     ambience: 'paper',
   },
+  // Robot factory: bright and tidy. A clean square lead over a soft pad, gentle blips, a quiet hum.
+  robots: {
+    chords: [[261.6, 329.6, 392], [220, 277.2, 329.6], [246.9, 311.1, 370], [220, 293.7, 349.2]],
+    bar: 3,
+    wave: 'triangle',
+    pad: 0.055,
+    arp: 'blips',
+    melody: [2, 4, 3, -1, 4, 3, 2, -1],
+    lead: { wave: 'square', vol: 0.06 },
+    bass: 0.05,
+    drums: 'soft',
+    ambience: 'hum',
+  },
 }
 
 export function musicPlan(theme: ThemeId): MusicPlan {

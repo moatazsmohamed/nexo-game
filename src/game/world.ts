@@ -210,7 +210,9 @@ export class World {
     this.addLantern(lanternSpot)
     const postSpot = this.hubSpot([Math.atan2(lanternSpot.z, lanternSpot.x)])
     this.addPostBox(postSpot)
-    this.addSignalTower(this.hubSpot([Math.atan2(lanternSpot.z, lanternSpot.x), Math.atan2(postSpot.z, postSpot.x)]))
+    const towerSpot = this.hubSpot([Math.atan2(lanternSpot.z, lanternSpot.x), Math.atan2(postSpot.z, postSpot.x)])
+    this.addSignalTower(towerSpot)
+    this.addHelperBot(this.hubSpot([lanternSpot, postSpot, towerSpot].map(v => Math.atan2(v.z, v.x))))
 
     // Decorative trees and lamps around the plaza.
     for (let i = 0; i < 10; i += 1) {
@@ -356,6 +358,41 @@ export class World {
       }
     }
     return new THREE.Vector3(Math.cos(bestA) * 9.5, HUB.top, Math.sin(bestA) * 9.5)
+  }
+
+  /** Helper Bot: a friendly robot with a square head, steady cyan eyes and orange arms. */
+  private addHelperBot(p: THREE.Vector3): void {
+    const g = new THREE.Group()
+    const foot = this.mesh(new THREE.BoxGeometry(1.5, 0.35, 1.1), 'dark')
+    foot.position.y = 0.18
+    const body = this.mesh(new THREE.BoxGeometry(1.3, 1.3, 0.95), 'white')
+    body.position.y = 1.0
+    const panel = this.mesh(new THREE.BoxGeometry(0.7, 0.45, 0.06), 'crystal', { outline: false })
+    panel.position.set(0, 1.05, 0.5)
+    const head = this.mesh(new THREE.BoxGeometry(1.05, 0.8, 0.85), 'stone')
+    head.position.y = 2.1
+    const eyeGeo = new THREE.BoxGeometry(0.2, 0.2, 0.06)
+    const eyeL = this.mesh(eyeGeo, 'crystal', { outline: false })
+    eyeL.position.set(-0.24, 2.15, 0.45)
+    const eyeR = this.mesh(eyeGeo, 'crystal', { outline: false })
+    eyeR.position.set(0.24, 2.15, 0.45)
+    const mouth = this.mesh(new THREE.BoxGeometry(0.4, 0.06, 0.05), 'dark', { outline: false })
+    mouth.position.set(0, 1.9, 0.45)
+    const armGeo = new THREE.BoxGeometry(0.28, 0.9, 0.28)
+    const armL = this.mesh(armGeo, 'red')
+    armL.position.set(-0.85, 1.0, 0)
+    const armR = this.mesh(armGeo, 'red')
+    armR.position.set(0.85, 1.0, 0)
+    const stalk = this.mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.4, 6), 'dark', { outline: false })
+    stalk.position.y = 2.7
+    const bulb = this.mesh(new THREE.SphereGeometry(0.13, 8, 6), 'gold', { outline: false })
+    bulb.position.y = 2.95
+    g.add(foot, body, panel, head, eyeL, eyeR, mouth, armL, armR, stalk, bulb)
+    g.position.copy(p)
+    g.rotation.y = Math.atan2(-p.x, -p.z)
+    this.scene.add(g)
+    this.physics.addStaticCylinder(new THREE.Vector3(p.x, p.y + 1, p.z), 0.9, 2.5)
+    this.stations.push({ kind: 'activity', island: -1, pos: p.clone().setY(p.y + 1), mesh: g, theme: 'robots', activity: 'robot' })
   }
 
   /** Signal Station: a small antenna tower with three glowing rings (steady light, no blinking). */

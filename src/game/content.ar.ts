@@ -635,6 +635,7 @@ export const NICKS: string[] = ['صقر نِكسو', 'نجمة الأمان', '�
 /** World names and one-line descriptions. */
 export const THEME_NAMES: ThemeNames = {
   story: { name: 'عالم الحواديت', desc: 'جزر دافئة وقت الغروب، هادية وودودة' },
+  robots: { name: 'مصنع الروبوتات', desc: 'مصنع روبوتات نضيف وودود، فيه معدن لامع وأضواء هادية' },
   neon: { name: 'مدينة النيون', desc: 'مدينة رقمية متوهجة بالليل، حماسية وتِك' },
   paper: { name: 'سماء الورق المصري', desc: 'جزر من ورق وكرتون بزخارف مصرية' },
 }
