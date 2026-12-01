@@ -208,7 +208,9 @@ export class World {
     // Optional hub activities, each in its own world, in the widest gap between bridges.
     const lanternSpot = this.hubSpot([])
     this.addLantern(lanternSpot)
-    this.addPostBox(this.hubSpot([Math.atan2(lanternSpot.z, lanternSpot.x)]))
+    const postSpot = this.hubSpot([Math.atan2(lanternSpot.z, lanternSpot.x)])
+    this.addPostBox(postSpot)
+    this.addSignalTower(this.hubSpot([Math.atan2(lanternSpot.z, lanternSpot.x), Math.atan2(postSpot.z, postSpot.x)]))
 
     // Decorative trees and lamps around the plaza.
     for (let i = 0; i < 10; i += 1) {
@@ -354,6 +356,31 @@ export class World {
       }
     }
     return new THREE.Vector3(Math.cos(bestA) * 9.5, HUB.top, Math.sin(bestA) * 9.5)
+  }
+
+  /** Signal Station: a small antenna tower with three glowing rings (steady light, no blinking). */
+  private addSignalTower(p: THREE.Vector3): void {
+    const g = new THREE.Group()
+    const base = this.mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.7, 10), 'stone')
+    base.position.y = 0.35
+    const mast = this.mesh(new THREE.CylinderGeometry(0.12, 0.2, 3.2, 8), 'gold')
+    mast.position.y = 2.1
+    g.add(base, mast)
+    for (let k = 0; k < 3; k += 1) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45 + k * 0.28, 0.06, 6, 20), this.mats.mat('crystal'))
+      ring.position.y = 3.0 + k * 0.05
+      ring.rotation.x = Math.PI / 2
+      g.add(ring)
+    }
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), this.mats.mat('crystal'))
+    tip.position.y = 3.85
+    tip.userData.spin = 0.7
+    this.spinners.push(tip)
+    g.add(tip)
+    g.position.copy(p)
+    this.scene.add(g)
+    this.physics.addStaticCylinder(new THREE.Vector3(p.x, p.y + 1, p.z), 1, 2)
+    this.stations.push({ kind: 'activity', island: -1, pos: p.clone().setY(p.y + 1), mesh: g, theme: 'neon', activity: 'signal' })
   }
 
   /** Paper Post: a red mailbox with a gold flag, in the paper world's hub. */

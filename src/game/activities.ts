@@ -3,11 +3,12 @@
  * list and never changes stars, XP, badges or island progress. Text lives in the i18n files
  * (`lantern.*`), this module holds the structure so it can be tested without a browser.
  */
-export type ActivityId = 'lantern' | 'post'
+export type ActivityId = 'lantern' | CardActivityId
 
 export const ACTIVITIES: { id: ActivityId; emoji: string }[] = [
   { id: 'lantern', emoji: '🏮' },
   { id: 'post', emoji: '📮' },
+  { id: 'signal', emoji: '📡' },
 ]
 
 export type LanternNode = {
@@ -54,46 +55,65 @@ export function otherEnding(node: string): string | null {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Paper Post: three imaginary cards, each gets a stamp that says who may see it. Nothing is sent.
+// Card activities (Paper Post, Signal Station): a few imaginary cards, one choice each. A wrong
+// choice gets a short explanation and a retry. Nothing is ever sent anywhere.
 
-export type Audience = 'me' | 'team' | 'all'
-export const AUDIENCES: Audience[] = ['me', 'team', 'all']
+export type CardActivityId = 'post' | 'signal'
 
-/** The right audience for each card, in order. Text keys are `post.card<N>` and `post.card<N>.why.<audience>`. */
-export const POST_CARDS: { correct: Audience }[] = [{ correct: 'me' }, { correct: 'team' }, { correct: 'all' }]
+export type CardSpec = {
+  /** i18n prefix of every text of this activity (`<prefix>.card0`, `<prefix>.intro`, ...). */
+  prefix: CardActivityId
+  /** i18n prefix of the option labels: `<optKey>.<option>`. */
+  optKey: string
+  options: string[]
+  /** The right option for each card, in order. */
+  cards: string[]
+}
 
-/** What the player sees at a Paper Post step. Steps: intro, c<N>, ok<N>, w<N>:<audience>, end. */
-export type PostView =
+export const CARD_ACTIVITIES: Record<CardActivityId, CardSpec> = {
+  post: { prefix: 'post', optKey: 'post.aud', options: ['me', 'team', 'all'], cards: ['me', 'team', 'all'] },
+  signal: { prefix: 'signal', optKey: 'signal.opt', options: ['reply', 'block', 'adult'], cards: ['reply', 'block', 'adult'] },
+}
+
+export function isCardActivity(id: string): id is CardActivityId {
+  return id in CARD_ACTIVITIES
+}
+
+/** What the player sees at a step. Steps: intro, c<N>, ok<N>, w<N>:<option>, end. */
+export type CardView =
   | { kind: 'intro' }
   | { kind: 'card'; n: number }
   | { kind: 'good'; n: number; last: boolean }
-  | { kind: 'wrong'; n: number; audience: Audience }
+  | { kind: 'wrong'; n: number; option: string }
   | { kind: 'end' }
 
-export function postView(node: string): PostView | null {
+export function cardView(id: CardActivityId, node: string): CardView | null {
+  const spec = CARD_ACTIVITIES[id]
   if (node === 'start' || node === 'intro') return { kind: 'intro' }
   if (node === 'end') return { kind: 'end' }
-  const m = /^(c|ok|w)(\d+)(?::(me|team|all))?$/.exec(node)
+  const m = /^(c|ok|w)(\d+)(?::(\w+))?$/.exec(node)
   if (!m) return null
   const n = Number(m[2])
-  if (n >= POST_CARDS.length) return null
+  if (n >= spec.cards.length) return null
   if (m[1] === 'c') return { kind: 'card', n }
-  if (m[1] === 'ok') return { kind: 'good', n, last: n === POST_CARDS.length - 1 }
-  if (!m[3] || m[3] === POST_CARDS[n].correct) return null
-  return { kind: 'wrong', n, audience: m[3] as Audience }
+  if (m[1] === 'ok') return { kind: 'good', n, last: n === spec.cards.length - 1 }
+  if (!m[3] || !spec.options.includes(m[3]) || m[3] === spec.cards[n]) return null
+  return { kind: 'wrong', n, option: m[3] }
 }
 
-/** The step after stamping card `n` with `audience`: the next one when right, an explanation when wrong. */
-export function postAnswer(n: number, audience: Audience): string {
-  return POST_CARDS[n].correct === audience ? `ok${n}` : `w${n}:${audience}`
+/** The step after choosing `option` on card `n`: the next one when right, an explanation when wrong. */
+export function cardAnswer(id: CardActivityId, n: number, option: string): string {
+  return CARD_ACTIVITIES[id].cards[n] === option ? `ok${n}` : `w${n}:${option}`
 }
 
-export function postKeys(): string[] {
-  const keys = ['post.intro', 'post.start', 'post.end', 'post.end.lesson', 'post.again', 'post.next', 'post.finish', 'post.retry', 'post.right', 'post.stamp']
-  for (const a of AUDIENCES) keys.push(`post.aud.${a}`)
-  POST_CARDS.forEach((c, n) => {
-    keys.push(`post.card${n}`)
-    for (const a of AUDIENCES) if (a !== c.correct) keys.push(`post.card${n}.why.${a}`)
+export function cardKeys(id: CardActivityId): string[] {
+  const spec = CARD_ACTIVITIES[id]
+  const p = spec.prefix
+  const keys = ['title', 'intro', 'start', 'end', 'end.lesson', 'again', 'next', 'finish', 'retry', 'right', 'stamp', 'saved', 'done'].map(k => `${p}.${k}`)
+  for (const o of spec.options) keys.push(`${spec.optKey}.${o}`)
+  spec.cards.forEach((right, n) => {
+    keys.push(`${p}.card${n}`)
+    for (const o of spec.options) if (o !== right) keys.push(`${p}.card${n}.why.${o}`)
   })
   return keys
 }
