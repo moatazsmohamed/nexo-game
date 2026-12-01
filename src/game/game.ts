@@ -12,6 +12,7 @@ import { Collectibles } from './collectibles'
 import type { CompanionId } from './companions'
 import { CONFIG } from './config'
 import { ISLANDS } from './content'
+import type { LayoutId } from './layouts'
 import { Effects } from './fx'
 import { Player, type PlayerEvent } from './player'
 import type { Progress, ProgressEvent } from './progress'
@@ -72,9 +73,10 @@ export class Game {
     private readonly audio: Audio,
     private readonly progress: Progress,
     private readonly hooks: GameHooks,
+    layoutId: LayoutId = 'ring',
   ) {
     this.physics = new Physics(CONFIG.player.gravity)
-    this.world = new World(this.physics, renderer.shadowMapSize)
+    this.world = new World(this.physics, renderer.shadowMapSize, layoutId)
     this.player = new Player(this.physics, this.world.spawn, [])
     this.cam = new FollowCamera(this.physics, this.player.collider)
     this.shields = new Collectibles('shield', this.world.shields, this.world.mats)
