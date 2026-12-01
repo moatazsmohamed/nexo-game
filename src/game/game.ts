@@ -107,7 +107,7 @@ export class Game {
     this.themeId = id
     this.world.applyTheme(THEMES[id])
     this.renderer.gl.toneMappingExposure = THEMES[id].exposure
-    this.renderer.setBloom(id === 'neon' ? 0.9 : 0.35)
+    this.renderer.setBloom(id === 'neon' ? 0.1 : 0.35)
   }
 
   setHero(hero: Hero): void {
