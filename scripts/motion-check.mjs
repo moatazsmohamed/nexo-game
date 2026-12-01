@@ -60,7 +60,7 @@ async function reset(page, flying = false, hero = 'boy') {
   }, { flying, hero })
   await page.waitForTimeout(600)
   await page.waitForFunction(() => window.__game.game.player.grounded)
-  await page.evaluate(() => { window.__game.game.testMotion = { peak: 0, airborne: false, events: {} } })
+  await page.evaluate(() => { window.__game.game.testMotion = { peak: 0, airborne: false, events: {}, owlEvents: {} } })
 }
 
 try {
@@ -87,7 +87,13 @@ try {
     await page.evaluate(mobile => {
       const { game } = window.__game
       game.tutorial = null
-      game.testMotion = { peak: 0, airborne: false, events: {} }
+      game.testMotion = { peak: 0, airborne: false, events: {}, owlEvents: {} }
+      const react = game.owl.react
+      game.owl.react = function (event) {
+        const events = game.testMotion.owlEvents
+        events[event] = (events[event] || 0) + 1
+        return react.call(this, event)
+      }
       const step = game.player.step
       game.player.step = function (...args) {
         const result = step.apply(this, args)
@@ -150,6 +156,7 @@ try {
     validateFrames(jump.concat(land), name + ' jump/land')
     const jumpingPhysics = await page.evaluate(() => window.__game.game.testMotion)
     assert(jumpingPhysics.events.jump > 0 && jumpingPhysics.airborne, 'jump never became airborne in physics')
+    assert(jumpingPhysics.owlEvents.jump > 0, 'jump reaction never reached the live owl')
     assert(land.some(value => value.grounded), 'player did not land')
 
     await reset(page, true)
@@ -163,6 +170,24 @@ try {
     // A 160ms dash can start and hit a wall between software-WebGL render frames.
     assert(await page.evaluate(() => window.__game.game.testMotion.events.dash > 0), 'dash input did not reach the physics simulation')
 
+    const recovery = await page.evaluate(() => {
+      const { game } = window.__game
+      game.input.move.x = game.input.move.y = 0
+      game.testMotion.owlEvents = {}
+      game.player.safe.set(0, -100, 9)
+      game.player.teleport(game.world.spawn.clone().setY(-100))
+      for (let i = 0; i < 6; i += 1) game.step(1 / 60)
+      return { position: game.player.position.toArray(), safe: game.player.safe.toArray(), reactions: game.testMotion.owlEvents }
+    })
+    assert(recovery.position[1] > -18 && recovery.safe[1] > -18, 'rescue reused an invalid recovery point')
+    assert(recovery.reactions.fall === 1, 'rescue did not emit exactly one fall reaction')
+
+    // A slow software-GPU sample can carry the dash off an edge. Test paused gait on solid
+    // ground; a frozen airborne arm pose is not running in place.
+    await reset(page, true)
+    await page.keyboard.down('KeyA')
+    await page.waitForTimeout(180)
+    await page.keyboard.up('KeyA')
     await page.evaluate(() => window.__game.game.pause())
     await page.waitForTimeout(900)
     const stopped = await samples(page, 8)
@@ -214,7 +239,7 @@ try {
     await page.waitForTimeout(250)
     await page.screenshot({ path: `${out}/${name}-companions.png` })
     const all = { idle, walk, run, jump, land, dash, stopped, quiet }
-    result.cases.push({ name, viewport: [width, height], portraits, runningPhysics, jumpingPhysics, ...all })
+    result.cases.push({ name, viewport: [width, height], portraits, runningPhysics, jumpingPhysics, recovery, ...all })
     await context.close()
     console.log(`motion-check: ${name} OK — idle, perch, walk, run, turn/dash, jump/land, flight, pause, reduced motion, 12 portraits`)
   }
@@ -231,6 +256,12 @@ try {
       return {
         mode: window.__game?.game.mode,
         motion: window.__game?.game.testMotion,
+        player: window.__game ? {
+          position: window.__game.game.player.position.toArray(),
+          safe: window.__game.game.player.safe.toArray(),
+          grounded: window.__game.game.player.grounded,
+          arm: window.__game.game.player.root.getObjectByName('arm-left').rotation.x,
+        } : null,
         locked: document.pointerLockElement?.id,
         reducedMotion: window.__game?.game.reducedMotion,
         savedReducedMotion: window.__game?.save.data.reducedMotion,

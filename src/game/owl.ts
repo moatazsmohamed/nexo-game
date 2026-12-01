@@ -2,9 +2,13 @@ import * as THREE from 'three'
 import { getCompanion, type Companion, type CompanionId } from './companions'
 
 type Wing = { side: number; shoulder: THREE.Group; tip: THREE.Group }
+type Reaction = 'none' | 'success' | 'jump' | 'land' | 'fall'
 const TAU = Math.PI * 2
+const REACTION_TRANSITION = 0.12
 const shortest = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle))
 const damp = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt))
+const reactionPriority = (reaction: Exclude<Reaction, 'none'>): number => reaction === 'fall' ? 3 : reaction === 'success' ? 2 : 1
+const reactionDuration = (reaction: Exclude<Reaction, 'none'>): number => reaction === 'fall' ? 0.82 : reaction === 'success' ? 0.72 : reaction === 'jump' ? 0.42 : 0.38
 
 /** Lightweight articulated owls. Only the logical root travels; the rig animates in place. */
 export class Owl {
@@ -17,6 +21,7 @@ export class Owl {
   private readonly feet: THREE.Group[] = []
   private readonly want = new THREE.Vector3()
   private readonly previousTarget = new THREE.Vector3()
+  private readonly attention = new THREE.Vector3()
   private body!: THREE.Mesh
   private eyes!: THREE.MeshStandardMaterial
   private companion: Companion
@@ -25,6 +30,20 @@ export class Owl {
   private flightMix = 1
   private speed = 0
   private hasTarget = false
+  private hasAttention = false
+  private reaction: Reaction = 'none'
+  private reactionRemaining = 0
+  private reactionLength = 0
+  private reactionCooldown = 0
+  private reactionTransitionRemaining = 0
+  private reactionFromLift = 0
+  private reactionFromWing = 0
+  private reactionFromRoll = 0
+  private reactionFromEye = 0
+  private reactionCurrentLift = 0
+  private reactionCurrentWing = 0
+  private reactionCurrentRoll = 0
+  private reactionCurrentEye = 0
   alert = false
 
   constructor(companionId: CompanionId | string = 'rafeeq') {
@@ -221,6 +240,35 @@ export class Owl {
     }
   }
 
+  /** Brief, in-place feedback. Higher-priority reactions replace lower ones; pickup celebrations cool down. */
+  react(event: 'success' | 'jump' | 'land' | 'fall'): void {
+    if (event === 'success' && this.reactionCooldown > 0) return
+    if (this.reaction !== 'none') {
+      const currentPriority = reactionPriority(this.reaction)
+      const nextPriority = reactionPriority(event)
+      if (nextPriority < currentPriority || (nextPriority === currentPriority && event === this.reaction)) return
+      this.reactionFromLift = this.reactionCurrentLift
+      this.reactionFromWing = this.reactionCurrentWing
+      this.reactionFromRoll = this.reactionCurrentRoll
+      this.reactionFromEye = this.reactionCurrentEye
+      this.reactionTransitionRemaining = REACTION_TRANSITION
+    }
+    this.reaction = event
+    this.reactionLength = reactionDuration(event)
+    this.reactionRemaining = this.reactionLength
+    if (event === 'success') this.reactionCooldown = 0.82
+  }
+
+  /** Point the eyes/head at a world-space station without allocating during animation frames. */
+  setAttention(target: THREE.Vector3 | null): void {
+    if (target === null) {
+      this.hasAttention = false
+      return
+    }
+    this.attention.copy(target)
+    this.hasAttention = true
+  }
+
   update(frameSeconds: number, target: THREE.Vector3, facing: number, reducedMotion: boolean, flying = true): void {
     const dt = Number.isFinite(frameSeconds) ? THREE.MathUtils.clamp(frameSeconds, 0, 0.05) : 0
     if (!Number.isFinite(facing)) facing = this.root.rotation.y
@@ -230,6 +278,17 @@ export class Owl {
     this.previousTarget.copy(target)
     this.time += dt
     this.phase = (this.phase + dt * TAU * (2.55 + Math.min(1, this.speed / 10) * 0.95)) % TAU
+    if (dt > 0) {
+      this.reactionCooldown = Math.max(0, this.reactionCooldown - dt)
+      this.reactionTransitionRemaining = Math.max(0, this.reactionTransitionRemaining - dt)
+      if (this.reactionRemaining > 0) {
+        this.reactionRemaining = Math.max(0, this.reactionRemaining - dt)
+        if (this.reactionRemaining === 0) {
+          this.reaction = 'none'
+          this.reactionLength = 0
+        }
+      }
+    }
     this.flightMix = damp(this.flightMix, flying ? 1 : 0, 9, dt)
     const dx = this.want.x - this.root.position.x
     const dz = this.want.z - this.root.position.z
@@ -259,26 +318,88 @@ export class Owl {
     this.root.userData.flightState = flying ? 'flying' : 'perched'
     this.root.userData.flightSpeed = this.speed
     this.root.userData.flapPhase = this.phase
+    this.root.userData.owlReaction = this.reaction
   }
 
   private pose(dt: number, reducedMotion: boolean, bank = 0): void {
     const mix = this.flightMix
     const energy = Math.min(1, this.speed / 10)
     const wave = Math.sin(this.phase) + 0.16 * Math.sin(this.phase * 2)
-    this.rig.position.set(0, reducedMotion ? 0 : mix * Math.sin(this.phase - 0.7) * 0.018 + Math.sin(this.time * 1.8) * 0.009, 0)
+    const reactionProgress = this.reactionLength > 0 ? THREE.MathUtils.clamp(1 - this.reactionRemaining / this.reactionLength, 0, 1) : 1
+    const reactionPulse = this.reaction === 'none' ? 0 : Math.sin(reactionProgress * Math.PI)
+    let reactionLift = 0
+    let reactionWing = 0
+    let reactionRoll = 0
+    let reactionEye = 0
+    if (!reducedMotion) {
+      if (this.reaction === 'success') {
+        reactionLift = reactionPulse * 0.006
+        reactionWing = reactionPulse * 0.18
+        reactionRoll = reactionPulse * 0.035
+        reactionEye = reactionPulse * 0.18
+      } else if (this.reaction === 'jump') {
+        reactionLift = reactionPulse * 0.012
+        reactionWing = reactionPulse * 0.12
+        reactionRoll = reactionPulse * 0.018
+      } else if (this.reaction === 'land') {
+        reactionLift = -reactionPulse * 0.006
+        reactionWing = -reactionPulse * 0.1
+        reactionRoll = -reactionPulse * 0.018
+      } else if (this.reaction === 'fall') {
+        reactionLift = -reactionPulse * 0.008
+        reactionWing = -reactionPulse * 0.14
+        reactionRoll = -reactionPulse * 0.045
+        reactionEye = reactionPulse * 0.1
+      }
+    } else if (this.reaction === 'success' || this.reaction === 'fall') {
+      reactionEye = reactionPulse * 0.07
+      reactionRoll = (this.reaction === 'success' ? 1 : -1) * reactionPulse * 0.018
+    }
+    const reactionTransition = this.reactionTransitionRemaining > 0
+      ? THREE.MathUtils.clamp(1 - this.reactionTransitionRemaining / REACTION_TRANSITION, 0, 1)
+      : 1
+    reactionLift = this.reactionFromLift + (reactionLift - this.reactionFromLift) * reactionTransition
+    reactionWing = this.reactionFromWing + (reactionWing - this.reactionFromWing) * reactionTransition
+    reactionRoll = this.reactionFromRoll + (reactionRoll - this.reactionFromRoll) * reactionTransition
+    reactionEye = this.reactionFromEye + (reactionEye - this.reactionFromEye) * reactionTransition
+    this.reactionCurrentLift = reactionLift
+    this.reactionCurrentWing = reactionWing
+    this.reactionCurrentRoll = reactionRoll
+    this.reactionCurrentEye = reactionEye
+    this.rig.position.set(0, reducedMotion ? 0 : mix * Math.sin(this.phase - 0.7) * 0.018 + Math.sin(this.time * 1.8) * 0.009 + reactionLift, 0)
     this.rig.rotation.x = damp(this.rig.rotation.x, reducedMotion ? 0 : -energy * 0.18 * mix, 8, dt)
     this.rig.rotation.z = damp(this.rig.rotation.z, reducedMotion ? 0 : bank * mix, 7, dt)
-    this.head.rotation.y = damp(this.head.rotation.y, reducedMotion ? 0 : Math.sin(this.time * 0.7) * 0.1 * (1 - energy * 0.6), 7, dt)
-    this.head.rotation.x = damp(this.head.rotation.x, reducedMotion ? 0 : -this.rig.rotation.x * 0.5 + Math.sin(this.time * 1.1) * 0.035, 7, dt)
+    let attentionYaw = 0
+    let attentionPitch = 0
+    if (this.hasAttention) {
+      const rootYaw = this.root.rotation.y
+      const cosYaw = Math.cos(rootYaw)
+      const sinYaw = Math.sin(rootYaw)
+      const scale = Math.max(Math.abs(this.root.scale.x), 0.001)
+      const headWorldX = this.root.position.x + sinYaw * this.head.position.z * scale
+      const headWorldZ = this.root.position.z + cosYaw * this.head.position.z * scale
+      const dx = this.attention.x - headWorldX
+      const dz = this.attention.z - headWorldZ
+      const localX = (cosYaw * dx - sinYaw * dz) / scale
+      const localZ = (sinYaw * dx + cosYaw * dz) / scale
+      const horizontal = Math.hypot(localX, localZ)
+      if (horizontal > 0.001) attentionYaw = THREE.MathUtils.clamp(Math.atan2(-localX, -localZ), -0.52, 0.52)
+      attentionPitch = THREE.MathUtils.clamp(Math.atan2((this.attention.y - this.root.position.y) / scale - this.rig.position.y - this.head.position.y, Math.max(horizontal, 0.001)), -0.3, 0.3)
+    }
+    const idleYaw = reducedMotion ? 0 : Math.sin(this.time * 0.7) * 0.1 * (1 - energy * 0.6)
+    const idlePitch = reducedMotion ? 0 : Math.sin(this.time * 1.1) * 0.035
+    this.head.rotation.y = damp(this.head.rotation.y, THREE.MathUtils.clamp(attentionYaw + idleYaw, -0.58, 0.58), 7, dt)
+    this.head.rotation.x = damp(this.head.rotation.x, THREE.MathUtils.clamp(attentionPitch + (reducedMotion ? 0 : -this.rig.rotation.x * 0.5 + idlePitch), -0.36, 0.36), 7, dt)
+    this.head.rotation.z = damp(this.head.rotation.z, reactionRoll, 7, dt)
     this.tail.rotation.x = reducedMotion ? 0 : -0.12 - energy * 0.2 * mix + Math.sin(this.phase - 0.9) * 0.08 * mix
     this.tail.rotation.y = reducedMotion ? 0 : -this.rig.rotation.z * 0.65
-    this.body.scale.y = 1.12 + (reducedMotion ? 0 : Math.sin(this.time * 2) * 0.008)
+    this.body.scale.y = 1.12 + (reducedMotion ? 0 : Math.sin(this.time * 2) * 0.008 + reactionPulse * 0.012)
     const blinkTime = this.time % 4.7
     const blink = !reducedMotion && blinkTime < 0.16 ? Math.sin(blinkTime / 0.16 * Math.PI) : 0
-    for (const eye of this.eyeGroups) eye.scale.y = Math.max(0.06, 1 - blink * 0.97)
+    for (const eye of this.eyeGroups) eye.scale.y = Math.max(0.06, 1 - blink * 0.97 - reactionEye)
     const stretch = reducedMotion ? 0 : Math.pow(Math.max(0, Math.sin(this.time * 0.8)), 12) * 0.1 * (1 - mix)
     for (const { side, shoulder, tip } of this.wings) {
-      const flap = reducedMotion ? 0.15 : 0.12 + wave * (0.67 + energy * 0.12)
+      const flap = reducedMotion ? 0.15 : 0.12 + wave * (0.67 + energy * 0.12) + reactionWing
       shoulder.rotation.z = side * (-0.76 * (1 - mix) + flap * mix + stretch)
       shoulder.rotation.y = -side * 1.12 * (1 - mix) + (reducedMotion ? 0 : side * Math.cos(this.phase) * 0.12 * mix)
       shoulder.rotation.x = reducedMotion ? 0 : Math.cos(this.phase - 0.25) * 0.1 * mix
@@ -298,8 +419,26 @@ export class Owl {
     this.hasTarget = true
     this.speed = 0
     this.flightMix = flying ? 1 : 0
+    this.hasAttention = false
+    this.attention.set(0, 0, 0)
+    this.reaction = 'none'
+    this.reactionRemaining = 0
+    this.reactionLength = 0
+    this.reactionCooldown = 0
+    this.reactionTransitionRemaining = 0
+    this.reactionFromLift = 0
+    this.reactionFromWing = 0
+    this.reactionFromRoll = 0
+    this.reactionFromEye = 0
+    this.reactionCurrentLift = 0
+    this.reactionCurrentWing = 0
+    this.reactionCurrentRoll = 0
+    this.reactionCurrentEye = 0
+    this.root.userData.owlReaction = 'none'
     this.rig.position.set(0, 0, 0)
     this.rig.rotation.set(0, 0, 0)
+    this.head.rotation.set(0, 0, 0)
     this.pose(0, false)
+    this.root.userData.flapPhase = this.phase
   }
 }

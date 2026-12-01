@@ -14,7 +14,7 @@ import { CONFIG } from './config'
 import { ISLANDS } from './content'
 import { Effects } from './fx'
 import { Player, type PlayerEvent } from './player'
-import type { Progress } from './progress'
+import type { Progress, ProgressEvent } from './progress'
 import { THEMES } from './themes'
 import { tuning } from './tuning'
 import { World, type Station } from './world'
@@ -84,6 +84,8 @@ export class Game {
     this.cam.reset(this.world.spawn, 0)
     this.snapOwl(this.world.spawn)
     this.restore()
+    // Game and Progress share the page lifetime. Subscribe once, never on start/restart.
+    this.progress.on(e => this.onProgress(e))
   }
 
   get playerPosition(): THREE.Vector3 {
@@ -125,6 +127,9 @@ export class Game {
     this.cam.pitch = 0.35
     this.cam.reset(this.world.spawn, 0)
     this.snapOwl(this.world.spawn)
+    this.near = null
+    this.owl.alert = false
+    this.hooks.prompt(null)
     this.mode = 'playing'
     this.lastIsland = -2
     this.input.endFrame()
@@ -137,11 +142,13 @@ export class Game {
 
   pause(): void {
     if (this.mode === 'playing') this.mode = 'paused'
+    this.owl.setAttention(null)
   }
 
   resume(): void {
     if (this.mode !== 'paused' && this.mode !== 'dialog') return
     this.mode = 'playing'
+    this.owl.setAttention(this.near?.pos ?? null)
     this.input.endFrame()
     this.input.takeLook()
   }
@@ -149,6 +156,8 @@ export class Game {
   toTitle(): void {
     this.mode = 'attract'
     this.endBoss()
+    this.owl.setAttention(null)
+    this.owl.alert = false
     this.hooks.hint(null)
     this.hooks.prompt(null)
   }
@@ -235,6 +244,7 @@ export class Game {
         const at = l.mesh.position.clone().setY(l.mesh.position.y + 0.6)
         if (l.fake) {
           this.audio.play('pop')
+          this.owl.react('success')
           this.fx.burst(at, '#b58cff', 40, 9)
         } else {
           this.audio.play('oops')
@@ -264,6 +274,7 @@ export class Game {
     if (near !== this.near) {
       this.near = near
       this.owl.alert = !!near
+      this.owl.setAttention(near?.pos ?? null)
       this.hooks.prompt(near)
       if (near) this.audio.play('ui')
     }
@@ -271,6 +282,8 @@ export class Game {
       this.mode = 'dialog'
       this.hooks.prompt(null)
       this.near = null
+      this.owl.alert = false
+      this.owl.setAttention(null)
       this.hooks.open(near)
     }
 
@@ -282,9 +295,18 @@ export class Game {
 
     if (pos.y < CONFIG.run.killY) {
       this.audio.play('whoosh')
+      // Decorative lower geometry can be reported as grounded. Never respawn below the rescue
+      // plane or at a corrupt coordinate, otherwise every fixed step would rescue again.
+      const safe = this.player.safe
+      if (![safe.x, safe.y, safe.z].every(Number.isFinite) || safe.y <= CONFIG.run.killY + 2) safe.copy(this.world.spawn)
       this.player.teleport(this.player.safe)
       this.cam.reset(this.player.safe)
       this.snapOwl(this.player.safe)
+      this.near = null
+      this.owl.alert = false
+      this.owl.setAttention(null)
+      this.hooks.prompt(null)
+      this.owl.react('fall')
       this.hooks.popup('الدرع الطاير لقطك! رجّعناك 😄', this.project(this.player.safe.clone().setY(this.player.safe.y + 1)), 'info')
     }
 
@@ -381,10 +403,12 @@ export class Game {
   private onPlayerEvent(e: PlayerEvent, pos: THREE.Vector3): void {
     const feet = this.feet.copy(pos).setY(pos.y - CONFIG.player.halfHeight - CONFIG.player.radius)
     if (e.type === 'jump') {
+      this.owl.react('jump')
       this.audio.play('jump')
       this.fx.puff(feet, 0.3)
       if (this.tutorial === 'jump') this.advanceTutorial('explore')
     } else if (e.type === 'land') {
+      if (e.impact > 0.25) this.owl.react('land')
       this.audio.play('land')
       this.fx.puff(feet, e.impact)
       if (e.impact > 0.5) this.cam.addShake(e.impact * 0.4)
@@ -392,6 +416,12 @@ export class Game {
       this.audio.play('dash')
       this.fx.burst(pos, '#7ef9ff', 10, 3)
     }
+  }
+
+  private onProgress(e: ProgressEvent): void {
+    // Ignore routine shield pickups; Owl owns cooldown and priority for clustered achievements.
+    if (e.type === 'level' || e.type === 'island' || e.type === 'boss-unlock'
+      || (e.type === 'xp' && e.reason !== 'shield')) this.owl.react('success')
   }
 
   private updateTutorial(pos: THREE.Vector3): void {
