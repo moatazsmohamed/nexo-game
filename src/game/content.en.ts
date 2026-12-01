@@ -497,8 +497,8 @@ export const ISLANDS: IslandSpec[] = [
         wrong('I play a bit first, homework after', '"A bit" turns into an hour, and homework gets done tired.'),
         wrong('I do both at the same time', 'Both take longer and come out worse.'),
       ], 'Homework first, then play for a set time.'),
-      d('screentime-3', 'A grown-up says stop', 'Your mum says put the phone down now, and you are right in the middle of something you love.', 'What do you do?', [
-        right('I stop, tell her I was mid-thing, and agree a time with her', 'Right! Calm words get you more than sulking does.'),
+      d('screentime-3', 'A grown-up says stop', 'A grown-up at home says put the phone down now, and you are right in the middle of something you love.', 'What do you do?', [
+        right('I stop, say I was mid-thing, and agree a time with them', 'Right! Calm words get you more than sulking does.'),
         wrong('I get upset and shut my door', 'Being upset does not buy extra time; it just makes the day bad for everyone.'),
         wrong('I keep going and say "one minute" every time', '"One minute" repeats, and calm words get there faster.'),
       ], 'Agree a time instead of sulking.'),
