@@ -32,3 +32,14 @@ describe('world layouts', () => {
     expect(distToSegment(20, 0, -10, 0, 10, 0)).toBeCloseTo(10)
   })
 })
+
+describe('Robot Factory map', () => {
+  it('differs from the ring and uses the factory layout', () => {
+    expect(layoutOf('robots')).toBe('factory')
+    expect(LAYOUTS.factory).not.toEqual(LAYOUTS.ring)
+  })
+  it('keeps the first four lessons close to the hub and the last four on the far ring', () => {
+    const d = LAYOUTS.factory.map(p => Math.hypot(p.x, p.z))
+    expect(Math.max(...d.slice(0, 4))).toBeLessThan(Math.min(...d.slice(4)))
+  })
+})

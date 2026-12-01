@@ -10,7 +10,7 @@ import { ISLANDS } from './content'
 import type { ThemeId } from '../engine/save'
 
 export type Place = { x: number; z: number; top: number; r: number }
-export type LayoutId = 'ring'
+export type LayoutId = 'ring' | 'factory'
 
 /** The hub every layout is built around. */
 export const HUB_PLACE = { x: 0, z: 0, top: 0, r: 15 }
@@ -20,7 +20,7 @@ export const LAYOUT_OF_THEME: Record<ThemeId, LayoutId> = {
   story: 'ring',
   neon: 'ring',
   paper: 'ring',
-  robots: 'ring',
+  robots: 'factory',
   ocean: 'ring',
 }
 
@@ -28,10 +28,24 @@ export function layoutOf(theme: ThemeId): LayoutId {
   return LAYOUT_OF_THEME[theme] ?? 'ring'
 }
 
+function polar(deg: number, dist: number, top: number, r: number): Place {
+  const a = (deg * Math.PI) / 180
+  return { x: Math.round(Math.cos(a) * dist), z: Math.round(Math.sin(a) * dist), top, r }
+}
+
 /** The original map: the places the island data was written with. */
 const RING: Place[] = ISLANDS.map(i => ({ x: i.x, z: i.z, top: i.top, r: i.r }))
 
-export const LAYOUTS: Record<LayoutId, Place[]> = { ring: RING }
+/**
+ * Robot Factory: two rings like the floors of a factory. Four small islands close to the hub
+ * (the first four lessons), then four bigger ones out on the far ring, each a little higher.
+ */
+const FACTORY: Place[] = [
+  ...[45, 135, 225, 315].map(deg => polar(deg, 38, 2, 10)),
+  ...[0, 90, 180, 270].map(deg => polar(deg, 60, 4, 12)),
+]
+
+export const LAYOUTS: Record<LayoutId, Place[]> = { ring: RING, factory: FACTORY }
 
 export function placesFor(id: LayoutId): Place[] {
   return LAYOUTS[id] ?? RING
