@@ -43,3 +43,11 @@ describe('Robot Factory map', () => {
     expect(Math.max(...d.slice(0, 4))).toBeLessThan(Math.min(...d.slice(4)))
   })
 })
+
+describe('Calm Sea map', () => {
+  it('winds outward: each island is farther from the hub than the one before', () => {
+    expect(layoutOf('ocean')).toBe('archipelago')
+    const d = LAYOUTS.archipelago.map(p => Math.hypot(p.x, p.z))
+    for (let i = 1; i < d.length; i += 1) expect(d[i]).toBeGreaterThan(d[i - 1])
+  })
+})
