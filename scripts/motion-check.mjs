@@ -59,6 +59,8 @@ async function reset(page, flying = false, hero = 'boy') {
     game.snapOwl(game.world.spawn)
   }, { flying, hero })
   await page.waitForTimeout(600)
+  await page.waitForFunction(() => window.__game.game.player.grounded)
+  await page.evaluate(() => { window.__game.game.testMotion = { peak: 0, airborne: false, events: {} } })
 }
 
 try {
@@ -85,6 +87,20 @@ try {
     await page.evaluate(mobile => {
       const { game } = window.__game
       game.tutorial = null
+      game.testMotion = { peak: 0, airborne: false, events: {} }
+      const step = game.player.step
+      game.player.step = function (...args) {
+        const result = step.apply(this, args)
+        game.testMotion.peak = Math.max(game.testMotion.peak, this.resolvedSpeed)
+        game.testMotion.airborne ||= !this.grounded
+        return result
+      }
+      const onEvent = game.onPlayerEvent
+      game.onPlayerEvent = function (event, position) {
+        const events = this.testMotion.events
+        events[event.type] = (events[event.type] || 0) + 1
+        return onEvent.call(this, event, position)
+      }
       if (!mobile) {
         game.cam.update = function (target) {
           const yaw = game.player.facing
@@ -104,20 +120,22 @@ try {
     const walk = await samples(page)
     await page.keyboard.up('KeyW')
     validateFrames(walk, name + ' walk')
-    assert(walk.some(value => value.speed > 3), 'walking did not resolve physical travel')
+    assert(await page.evaluate(() => window.__game.game.testMotion.peak > 3), 'walking did not resolve physical travel')
     assert(new Set(walk.map(value => value.arm.toFixed(2))).size > 3, 'walk arms are not animated')
     await page.screenshot({ path: `${out}/${name}-walk.png` })
 
     await reset(page, true, 'girl')
     await page.keyboard.down('ShiftLeft')
-    await page.keyboard.down('KeyW')
-    await page.waitForTimeout(350)
-    const run = await samples(page)
+    // Strafe across the clear front of the plaza, not toward its central pillar.
+    await page.keyboard.down('KeyA')
+    await page.waitForTimeout(150)
+    const run = await samples(page, 12)
     await page.screenshot({ path: `${out}/${name}-run-flight.png` })
-    await page.keyboard.up('KeyW')
+    await page.keyboard.up('KeyA')
     await page.keyboard.up('ShiftLeft')
     validateFrames(run, name + ' run')
-    assert(Math.max(...run.map(value => value.speed)) > 7, 'sprint did not reach run speed')
+    const runningPhysics = await page.evaluate(() => window.__game.game.testMotion)
+    assert(runningPhysics.peak > 7, 'sprint did not reach run speed')
     assert(run.every(value => value.owlState === 'flying'), 'level five flight not active')
     assert(new Set(run.map(value => value.wing.toFixed(2))).size > 5, 'wings did not flap')
     assert(run.some(value => Math.abs(value.wing - value.tip) > 0.1), 'wing tips did not articulate')
@@ -130,28 +148,20 @@ try {
     await page.waitForTimeout(900)
     const land = await samples(page, 8)
     validateFrames(jump.concat(land), name + ' jump/land')
-    assert(jump.some(value => !value.grounded), 'jump never became airborne')
+    const jumpingPhysics = await page.evaluate(() => window.__game.game.testMotion)
+    assert(jumpingPhysics.events.jump > 0 && jumpingPhysics.airborne, 'jump never became airborne in physics')
     assert(land.some(value => value.grounded), 'player did not land')
 
     await reset(page, true)
     await page.keyboard.down('KeyD')
     await page.waitForTimeout(100)
-    await page.evaluate(() => {
-      const { game } = window.__game
-      const original = game.onPlayerEvent
-      game.testDashSeen = false
-      game.onPlayerEvent = function (event, position) {
-        if (event.type === 'dash') this.testDashSeen = true
-        return original.call(this, event, position)
-      }
-    })
     await page.keyboard.down('KeyF')
     const dash = await samples(page, 6)
     await page.keyboard.up('KeyF')
     await page.keyboard.up('KeyD')
     validateFrames(dash, name + ' turn/dash')
     // A 160ms dash can start and hit a wall between software-WebGL render frames.
-    assert(await page.evaluate(() => window.__game.game.testDashSeen), 'dash input did not reach the physics simulation')
+    assert(await page.evaluate(() => window.__game.game.testMotion.events.dash > 0), 'dash input did not reach the physics simulation')
 
     await page.evaluate(() => window.__game.game.pause())
     await page.waitForTimeout(900)
@@ -204,7 +214,7 @@ try {
     await page.waitForTimeout(250)
     await page.screenshot({ path: `${out}/${name}-companions.png` })
     const all = { idle, walk, run, jump, land, dash, stopped, quiet }
-    result.cases.push({ name, viewport: [width, height], portraits, ...all })
+    result.cases.push({ name, viewport: [width, height], portraits, runningPhysics, jumpingPhysics, ...all })
     await context.close()
     console.log(`motion-check: ${name} OK — idle, perch, walk, run, turn/dash, jump/land, flight, pause, reduced motion, 12 portraits`)
   }
@@ -220,6 +230,7 @@ try {
       const box = button?.getBoundingClientRect()
       return {
         mode: window.__game?.game.mode,
+        motion: window.__game?.game.testMotion,
         locked: document.pointerLockElement?.id,
         reducedMotion: window.__game?.game.reducedMotion,
         savedReducedMotion: window.__game?.save.data.reducedMotion,
