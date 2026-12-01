@@ -11,7 +11,24 @@ describe('content parity between Arabic and English', () => {
   it('has the same islands, in the same order, with the same ids', () => {
     expect(EN.ISLANDS.map(i => i.id)).toEqual(AR.ISLANDS.map(i => i.id))
     expect(EN.ISLANDS.length).toBe(AR.ISLANDS.length)
-    expect(EN.ISLANDS.length).toBeGreaterThanOrEqual(5)
+    expect(EN.ISLANDS.map(i => i.id).slice(0, 9)).toEqual([
+      'mail', 'locks', 'privacy', 'friends', 'lab', 'strangers', 'images', 'screentime', 'permissions',
+    ])
+  })
+
+  it.each([['ar', AR], ['en', EN]] as const)('provides a playable lesson for each island (%s)', (_, bundle) => {
+    for (const island of bundle.ISLANDS) {
+      expect(bundle.BADGES.some(b => b.id === `${island.id}-champ`), island.id).toBe(true)
+      expect(island.decisions, island.id).toHaveLength(4)
+      expect(island.quiz, island.id).toHaveLength(5)
+      for (const d of island.decisions) expect(d.tip.trim(), d.id).not.toBe('')
+      for (const { options } of [...island.decisions, ...island.quiz, island.bonus]) {
+        expect(options, island.id).toHaveLength(3)
+        expect(options.filter(o => o.correct), island.id).toHaveLength(1)
+        expect(new Set(options.map(o => o.text.trim())).size, island.id).toBe(options.length)
+        for (const o of options) expect(o.text.trim() && o.feedback.trim(), island.id).not.toBe('')
+      }
+    }
   })
 
   it('keeps the same decision ids, option counts and correct answers', () => {

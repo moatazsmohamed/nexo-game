@@ -57,10 +57,10 @@ export const ISLANDS: IslandSpec[] = [
         wrong('The message is long', 'Length is not a sign. Focus on what the message asks for.'),
         wrong('The colour of the text', 'Colour has nothing to do with it. Ask yourself: is it rushing me?'),
       ]),
-      q('Which of these is the real address of the "Game Star" store?', [
-        right('gamestar.com', 'Right! A simple address, spelled correctly, with no extra words.'),
-        wrong('gamestar-free-gifts.com', 'Extra words like free and gifts are a well-known trick.'),
-        wrong('gamestarr.com', 'There is an extra r! Scammers love that move.'),
+      q('An email from an address you do not recognise says: "The class trip photos are in the attached file." What do you do?', [
+        right('Leave the file unopened and ask my teacher directly', 'Right! Ask your teacher the usual way before opening the file; mentioning the class trip does not prove they sent it.'),
+        wrong('Open the file to look at the photos first', 'It is natural to want to see the photos, but an unexpected file could harm your device. Check with your teacher before opening it.'),
+        wrong('Send the file to my friend to check it', 'Wanting to check is good, but sending the file could put your friend at risk. Ask your teacher without forwarding it.'),
       ]),
       q('You tapped a suspicious link by mistake and it asks for your details. What now?', [
         right('Close the page and tell an adult right away', 'Right! The sooner you say it, the easier it is to fix.'),
@@ -123,10 +123,10 @@ export const ISLANDS: IslandSpec[] = [
         wrong('Mohamed2015', 'It holds a name and a year, and that is easy to guess.'),
         wrong('password', 'One of the most common weak passwords in the world.'),
       ]),
-      q('What does two-step verification mean?', [
-        right('One more step at sign-in, like a code on your phone', 'Exactly! Even if someone knows the password, they still need that second step.'),
-        wrong('Typing the password twice', 'That only confirms you typed it, it adds no protection.'),
-        wrong('Changing your password every day', 'Useful, but that is not two-step verification.'),
+      q('While doing homework, your phone asks you to approve a sign-in to your account, but you are not signing in. What do you do?', [
+        right('Reject it and tell an adult I trust', 'Right! Do not approve a sign-in you did not request. Check the account\'s security settings together.'),
+        wrong('Approve it so the notification goes away', 'Approving could let someone else into your account. Choose reject instead to dismiss the request safely.'),
+        wrong('Ignore it and assume it appeared by mistake', 'Someone may be trying to sign in; it may not be a mistake. Reject the request and tell an adult who can help you check.'),
       ]),
       q('You use the same password everywhere. What is the risk?', [
         right('If one account is stolen, every account is at risk', 'Right! Every account needs its own password.'),
@@ -184,10 +184,10 @@ export const ISLANDS: IslandSpec[] = [
       wrong('Allow everything and delete the game later', 'The data is already out before you delete it.'),
     ]),
     quiz: [
-      q('Which detail is safe to share in an online game?', [
-        right('A secret nickname like "NEXO Falcon"', 'Right! A nickname does not reveal who you are.'),
-        wrong('Your school name', 'That points to roughly where you are.'),
-        wrong('Your home number', 'That is a direct risk.'),
+      q('Your friend privately sent you their phone number so you could study together. Someone in the class group asks for it. What do you do?', [
+        right('Suggest they ask my friend for it', 'Right! Your friend gets to choose who receives their number, without you passing it on.'),
+        wrong('Send it only to the class group', 'Even the class group includes people your friend has not chosen to share their number with. Let your friend decide first.'),
+        wrong('Send it privately to the person asking', 'A private message still passes their number to someone else. Ask your friend before sharing the number.'),
       ]),
       q('A stranger asks you to "share your live location". What do you do?', [
         right('Say no and tell an adult', 'Right! Sharing your location with a stranger is very dangerous.'),
@@ -265,10 +265,10 @@ export const ISLANDS: IslandSpec[] = [
         wrong('Tell them not to make a big deal of it', 'That leaves them feeling alone.'),
         wrong('Confront the bully myself', 'That can put you in danger too.'),
       ]),
-      q('Kind words online:', [
-        right('Have the same effect as kind words in person', 'Right! One good word makes a real difference.'),
-        wrong('Do not matter since we cannot see each other', 'Feelings do not need us to be in the same room.'),
-        wrong('Are never read', 'Every word lands.'),
+      q('You told an adult someone was bothering you in the game chat, but you got no help and the messages keep coming. What do you do?', [
+        right('Tell another adult I trust', 'Right! You deserve help. Try another adult, like a family member or a teacher, and explain that the messages are still coming.'),
+        wrong('Wait without asking for help again', 'You might feel discouraged, but you do not have to put up with this alone. Ask for help again rather than waiting while it continues.'),
+        wrong('Ask my friend to handle it alone', 'Your friend can listen and support you, but they do not have to handle this alone. You can go together to an adult you both trust.'),
       ]),
       q('If you got it wrong with a friend online:', [
         right('Apologise and make it right', 'Right! Apologising is strength, not weakness.'),
@@ -331,10 +331,10 @@ export const ISLANDS: IslandSpec[] = [
         wrong('From the first link in a search', 'It might be a fake ad.'),
         wrong('From a group that shares files', 'Nothing guarantees those files are safe.'),
       ]),
-      q('When does a backup help you?', [
-        right('When the device breaks or files get lost', 'Right! It brings your files back fast.'),
-        wrong('When the internet goes down', 'Not related.'),
-        wrong('When you start a new game', 'Not related.'),
+      q('Your tablet is going for repairs tomorrow, and you finished your school project today. Your last backup was a month ago. What do you do?', [
+        right('Save a new copy off the tablet and check it opens', 'Right! Ask a trusted adult to help save the copy somewhere private and safe. Open it to check that your latest work is saved.'),
+        wrong('Rely on last month\'s copy and send it for repairs', 'It\'s good that you have a copy, but last month\'s copy won\'t include today\'s work. Save a new copy before the repairs.'),
+        wrong('Copy the project into another folder on the same tablet', 'Another folder on the same device could be lost along with the original during repairs. Keep the copy somewhere safe off the tablet.'),
       ]),
       q('Your device got slow and windows open by themselves. What do you do?', [
         right('Tell an adult and get the device checked', 'Right! Something harmful may be on it.'),
@@ -397,10 +397,10 @@ export const ISLANDS: IslandSpec[] = [
         wrong('I send a blurry photo', 'Any photo opens the door to bigger requests.'),
         wrong('I send one and delete it after', 'Once it is sent it is out of your hands; deleting does not bring it back.'),
       ]),
-      q('Who is the grown-up to go to when someone online upsets you?', [
-        right('Any grown-up you trust who listens to you', 'Right! A parent, a teacher, an aunt: someone grown-up you trust.'),
-        wrong('Anyone who talks to me online', 'The person online is the problem, not the answer.'),
-        wrong('A friend my own age', 'A friend can help, but a grown-up has to act on it.'),
+      q('A new teammate says, “Please use my player name.” Another teammate wants their real name. What do you do?', [
+        right('Use their player name and keep playing', 'Exactly! You can be a good teammate without knowing their real name.'),
+        wrong('Ask for their name privately instead of in team chat', 'Even in a private chat, they get to choose which name to use.'),
+        wrong('Offer my real name in exchange for theirs', 'You do not need to trade personal details to play together.'),
       ]),
       q('You are scared to tell a grown-up in case they get upset?', [
         right('I tell them anyway, my safety comes first', 'Right! Someone who loves you is glad you told them.'),
@@ -453,10 +453,10 @@ export const ISLANDS: IslandSpec[] = [
         wrong('Check how many shares it has', 'Lots of shares prove nothing, and often cause the spread.'),
         wrong('Check whether the photo is sharp', 'Fake photos are often very sharp too.'),
       ]),
-      q('What is a video that looks real but says something that never happened called?', [
-        right('A fake video made with AI', 'Right! A deepfake uses a real person voice and face.'),
-        wrong('An old video', 'An old video is real, just old. A fake is made now.'),
-        wrong('A blurry video', 'Sharpness is irrelevant; a fake can be sharper than the real thing.'),
+      q('In your family chat, a photo of a crowded amusement park is captioned “Right now,” and you plan to go. What do you do before believing it?', [
+        right('Check the photo’s date and location with an adult', 'Right! The photo could be real but old or from somewhere else. Check today’s updates from the park too.'),
+        wrong('Believe it is happening now because the photo is clear', 'A clear photo does not tell you when it was taken. Look for the original photo’s date with an adult.'),
+        wrong('Send it to my friends as fresh news so they know', 'It is kind to want to help them, but the caption could be wrong. Wait for confirmation before sharing it as news.'),
       ]),
       q('A photo of your friend was edited to make people laugh. Best move?', [
         right('I do not forward it and I stand with my friend', 'Right! And if it grows, a grown-up needs to know.'),
@@ -514,10 +514,10 @@ export const ISLANDS: IslandSpec[] = [
       wrong('Sleep during class to catch up', 'That makes it worse; the fix is at night, not in class.'),
     ]),
     quiz: [
-      q('About how much sleep do you need at your age?', [
-        right('8 to 10 hours', 'Right! That is what keeps focus and mood steady.'),
-        wrong('4 or 5 hours is enough', 'That is far too little, and school shows it.'),
-        wrong('12 hours every day', 'That is a lot; the body likes a steady routine.'),
+      q('You are drawing on a tablet and your eyes feel tired. What do you do?', [
+        right('Put it down for a bit and look away from the screen', 'Right! Take a screen break, and if your eyes still feel tired, tell an adult you trust.'),
+        wrong('Lower the screen brightness and keep drawing', 'Lowering the brightness may feel more comfortable, but it does not replace a break. Stop drawing and rest.'),
+        wrong('Switch to a phone and keep drawing', 'A phone is a screen too, so switching does not give your eyes a break. Put both screens aside for a bit.'),
       ]),
       q('What does the phone do right before bed?', [
         right('It makes falling asleep harder', 'Right! Light and stimulation keep your brain awake.'),
@@ -538,6 +538,72 @@ export const ISLANDS: IslandSpec[] = [
         right('Move, play outside or read', 'Right! Your body and your head both get a break from the screen.'),
         wrong('Scroll until I get bored of it', 'Same thing, only longer.'),
         wrong('Sleep because I am bored', 'Bored is not tired, and daytime sleep wrecks night sleep.'),
+      ]),
+    ],
+  },
+  {
+    id: 'permissions',
+    name: 'Permission Port',
+    topic: 'App permissions on devices',
+    emoji: '⚓',
+    color: '#238e99',
+    accent: '#f4b183',
+    ground: '#e3d2ab',
+    blurb: 'At Permission Port, apps dock only where needed: a mic for recording and a photo you choose, not everything on your device.',
+    x: -34, z: -47, top: 3, r: 11,
+    summary: 'A permission lets an app use something on your device. Choose only what the feature needs, for an appropriate short time, and deny unrelated requests. If you allow something by mistake, review permissions in settings with a trusted adult.',
+    decisions: [
+      d('permissions-1', 'A voice message from the port', 'In the NEXO Wave app, you want to record a message about the sea. Your device offers microphone permission for "only this time" or "while using the app".', 'Which choice fits this recording?', [
+        right('Choose only this time, record, and stop recording when done', 'Right! The mic is relevant to a voice message, and temporary permission fits this task. Stop recording when you finish.'),
+        wrong('Allow while using and leave the recording running after the message', 'While using does not mean only while recording. Stop recording, and review permission if you no longer need the mic.'),
+        wrong('Deny the mic and expect my voice message to record normally', 'Recording your voice needs the mic. You can deny it and write a message instead, or allow it just for this task.'),
+      ], 'Use the mic for the recording you chose; permission names and choices vary by device.'),
+      d('permissions-2', 'A puzzle at the pier', 'The Port Shells game requests contacts and location to sort drawn shells. This puzzle does not use your friends or your whereabouts.', 'How do you handle both requests?', [
+        right('Deny contacts and location, and try the puzzle without them', 'Exactly! Neither request relates to sorting shells. If the game will not continue, pause and ask a trusted adult.'),
+        wrong('Allow both because the game looks friendly', 'Friendly artwork is not a reason to access names or your location. Look at what the feature actually needs.'),
+        wrong('Allow location only because the device is near the sea', 'Being near the sea is not a need for this puzzle. Deny location too when the feature does not need it.'),
+      ], 'Ask: why does this feature need this permission? You do not have to accept every request.'),
+      d('permissions-3', 'One photo for the lighthouse', 'In the Lighthouse Card app, you are adding one photo of a drawing. Your device supports selected photos instead of access to the whole gallery.', 'What do you choose?', [
+        right('Allow only the photo I selected', 'Right! The card needs this drawing, not your other photos. Selected access limits the photos available to the app.'),
+        wrong('Allow the whole gallery because I need one photo', 'One photo does not need whole-gallery access when selected access is available.'),
+        wrong('Select lots of unrelated photos to prepare for later', 'Prepare for the current card only. You can select more photos later if needed and the choice is available.'),
+      ], 'If your device supports selected photos, choose only what you need.'),
+      d('permissions-4', 'An accidental allow', 'In the Trip Notebook app, you accidentally allowed location while writing a note that does not need your whereabouts.', 'What do you do now?', [
+        right('Ask a trusted adult to help turn off location access', 'Good! Mistakes can be fixed calmly. Open the app permissions in device settings and deny the access you do not need.'),
+        wrong('Lock the screen and assume the permission is gone', 'Locking the screen alone does not show that permission was revoked. Review settings to check the current choice.'),
+        wrong('Leave it because allowing once cannot be changed', 'Many permissions can be changed in settings. A trusted adult can help find the choice on your device.'),
+      ], 'Allowed by mistake? Ask a trusted adult and review settings together without blame.'),
+    ],
+    bonus: q('You sent your lighthouse card, then turned off photo access. Does that delete the photo you sent?', [
+      right('No, I need to check the sent photo in the app', 'Exactly! Changing device permission is not an undo-send button. Removing a sent photo depends on app options, so review them together.'),
+      wrong('Yes; revoking automatically takes back every photo already sent', 'Permission controls access from the device, but it does not automatically undo a previous send. Review the photo options in the app.'),
+      wrong('No, because the app still has photo permission', 'Revoking changes the access that permission allows going forward. A photo sent before revoking is a different matter.'),
+    ]),
+    quiz: [
+      q('What does an app permission mean?', [
+        right('Allowing use of a particular thing on the device, such as the mic', 'Right! Permission has a specific purpose, and you choose it based on the feature you want to use.'),
+        wrong('A promise that the app is suitable for every age', 'Permission is not an age rating. Choosing a suitable app needs a separate review with a trusted adult.'),
+        wrong('I must agree for any app to work in any way', 'Not every feature needs every permission. Some work without them, and some may need an alternative.'),
+      ]),
+      q('Is mic permission "while using the app" the same as "only while recording"?', [
+        right('No. I can still use the app after I stop recording', 'Right! App use can last longer than a recording. Choose temporary permission if available, and review settings as needed.'),
+        wrong('Yes; it guarantees mic access only for that one message', 'The choice name does not guarantee that it is tied to one message. Recording and permission are different things.'),
+        wrong('No; it means the app can use the mic forever at all times', 'That is broader than the choice means. While using is not all times, and choices vary by device.'),
+      ]),
+      q('A drawing app asks for contacts, but the drawing does not need your friends. What do you choose?', [
+        right('Deny the request that is unrelated to drawing', 'Right! Names and phone numbers are not needed for drawing. If the feature stops, ask a trusted adult about an alternative.'),
+        wrong('Allow it because all permissions are necessary', 'Each permission has a different use; an app request does not prove the drawing needs it.'),
+        wrong('Allow it if the app is free', 'Price does not show whether permission is needed. Ask how it relates to drawing.'),
+      ]),
+      q('You want to add one photo, but selected-photo access is not shown on your device. What do you do?', [
+        right('Skip the photo for now and ask about another way', 'Right! Devices and apps do not all show the same choices. You do not have to allow the whole gallery to continue right now.'),
+        wrong('Automatically allow the whole gallery because it is the only choice', 'You do not have to accept broader access. You can pause and review a suitable alternative with an adult.'),
+        wrong('Keep looking because every device has a selected-photos button', 'This choice is not available in every device or app. Its absence is not your mistake; ask about alternatives.'),
+      ]),
+      q('You accidentally allowed a permission you do not need. Which step helps?', [
+        right('Review app permissions in device settings with a trusted adult', 'Right! You can check the current permission and calmly change it together; the choice may be in different places on different devices.'),
+        wrong('Just close the app without checking', 'Closing the app does not always revoke a saved permission. Settings show the current choice.'),
+        wrong('Allow the remaining requests so they all match', 'Permissions do not have to match. Review each request according to whether it is needed.'),
       ]),
     ],
   },
@@ -606,6 +672,7 @@ export const BADGES: Badge[] = [
   { id: 'strangers-champ', name: 'Garden Guardian', desc: 'Finished New Friends Garden', emoji: '🌱' },
   { id: 'images-champ', name: 'Fake Spotter', desc: 'Finished the Image Factory', emoji: '🖼️' },
   { id: 'screentime-champ', name: 'Sleep Hero', desc: 'Finished Screen Time', emoji: '⏰' },
+  { id: 'permissions-champ', name: 'Port Guardian', desc: 'Finished Permission Port', emoji: '⚓' },
   { id: 'challenge-ace', name: 'Trap Hunter', desc: "Scored 10 of 12 in Haku's challenge", emoji: '🕵️' },
   { id: 'boss', name: 'NEXO Hero', desc: 'Defeated Haku', emoji: '🏆' },
 ]
