@@ -10,7 +10,7 @@ import { ISLANDS } from './content'
 import type { ThemeId } from '../engine/save'
 
 export type Place = { x: number; z: number; top: number; r: number }
-export type LayoutId = 'ring' | 'factory'
+export type LayoutId = 'ring' | 'factory' | 'archipelago'
 
 /** The hub every layout is built around. */
 export const HUB_PLACE = { x: 0, z: 0, top: 0, r: 15 }
@@ -21,7 +21,7 @@ export const LAYOUT_OF_THEME: Record<ThemeId, LayoutId> = {
   neon: 'ring',
   paper: 'ring',
   robots: 'factory',
-  ocean: 'ring',
+  ocean: 'archipelago',
 }
 
 export function layoutOf(theme: ThemeId): LayoutId {
@@ -45,7 +45,13 @@ const FACTORY: Place[] = [
   ...[0, 90, 180, 270].map(deg => polar(deg, 60, 4, 12)),
 ]
 
-export const LAYOUTS: Record<LayoutId, Place[]> = { ring: RING, factory: FACTORY }
+/**
+ * Calm Sea: a slow spiral. The islands wind outward from the hub like a shell, each one a bit
+ * farther than the last, so the lessons feel like swimming out along a current.
+ */
+const ARCHIPELAGO: Place[] = Array.from({ length: 8 }, (_, i) => polar(-90 + i * 47, 36 + i * 3.4, 2 + (i % 3), 10 + (i % 2)))
+
+export const LAYOUTS: Record<LayoutId, Place[]> = { ring: RING, factory: FACTORY, archipelago: ARCHIPELAGO }
 
 export function placesFor(id: LayoutId): Place[] {
   return LAYOUTS[id] ?? RING
