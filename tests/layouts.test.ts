@@ -60,3 +60,11 @@ describe('Neon City map', () => {
     expect(new Set(LAYOUTS.skyline.map(p => p.top)).size).toBeGreaterThan(3)
   })
 })
+
+describe('Paper Sky map', () => {
+  it('fans out over one side of the hub and leaves the other side open', () => {
+    expect(layoutOf('paper')).toBe('trail')
+    const zs = LAYOUTS.trail.map(p => p.z)
+    expect(zs.filter(z => z < 0).length).toBeGreaterThanOrEqual(7)
+  })
+})
