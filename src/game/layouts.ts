@@ -10,7 +10,7 @@ import { ISLANDS } from './content'
 import type { ThemeId } from '../engine/save'
 
 export type Place = { x: number; z: number; top: number; r: number }
-export type LayoutId = 'ring' | 'factory' | 'archipelago'
+export type LayoutId = 'ring' | 'factory' | 'archipelago' | 'skyline'
 
 /** The hub every layout is built around. */
 export const HUB_PLACE = { x: 0, z: 0, top: 0, r: 15 }
@@ -18,7 +18,7 @@ export const HUB_PLACE = { x: 0, z: 0, top: 0, r: 15 }
 /** Layout of each world. */
 export const LAYOUT_OF_THEME: Record<ThemeId, LayoutId> = {
   story: 'ring',
-  neon: 'ring',
+  neon: 'skyline',
   paper: 'ring',
   robots: 'factory',
   ocean: 'archipelago',
@@ -51,7 +51,16 @@ const FACTORY: Place[] = [
  */
 const ARCHIPELAGO: Place[] = Array.from({ length: 8 }, (_, i) => polar(-90 + i * 47, 36 + i * 3.4, 2 + (i % 3), 10 + (i % 2)))
 
-export const LAYOUTS: Record<LayoutId, Place[]> = { ring: RING, factory: FACTORY, archipelago: ARCHIPELAGO }
+/**
+ * Neon City: a skyline. Uneven gaps like city blocks, near and far islands taking turns, and the
+ * heights going up and down like towers of different sizes.
+ */
+const SKYLINE: Place[] = [
+  polar(-80, 40, 1, 10), polar(-35, 58, 5, 11), polar(8, 42, 2, 10), polar(52, 58, 6, 12),
+  polar(100, 40, 1, 10), polar(150, 58, 5, 11), polar(195, 42, 3, 10), polar(240, 58, 4, 12),
+]
+
+export const LAYOUTS: Record<LayoutId, Place[]> = { ring: RING, factory: FACTORY, archipelago: ARCHIPELAGO, skyline: SKYLINE }
 
 export function placesFor(id: LayoutId): Place[] {
   return LAYOUTS[id] ?? RING

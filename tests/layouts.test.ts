@@ -51,3 +51,12 @@ describe('Calm Sea map', () => {
     for (let i = 1; i < d.length; i += 1) expect(d[i]).toBeGreaterThan(d[i - 1])
   })
 })
+
+describe('Neon City map', () => {
+  it('is a skyline: near and far islands take turns and heights vary', () => {
+    expect(layoutOf('neon')).toBe('skyline')
+    const d = LAYOUTS.skyline.map(p => Math.hypot(p.x, p.z))
+    for (let i = 1; i < d.length; i += 1) expect(Math.abs(d[i] - d[i - 1])).toBeGreaterThan(10)
+    expect(new Set(LAYOUTS.skyline.map(p => p.top)).size).toBeGreaterThan(3)
+  })
+})
