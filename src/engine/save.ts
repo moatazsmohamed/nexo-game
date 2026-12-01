@@ -1,3 +1,4 @@
+import { emptyDistrict, mergeDistrict, parseDistrict, type AdventureMode, type DistrictProgress } from '../game/district'
 import { isHero, type Hero } from './heroes'
 
 /**
@@ -40,6 +41,8 @@ export type SaveData = {
   playerName: string
   hero: Hero
   theme: ThemeId
+  adventureMode: AdventureMode
+  district: DistrictProgress
   started: boolean
   xp: number
   badges: string[]
@@ -91,6 +94,8 @@ export function defaultSave(): SaveData {
     playerName: '',
     hero: 'boy',
     theme: 'story',
+    adventureMode: 'district',
+    district: emptyDistrict(),
     started: false,
     xp: 0,
     badges: [],
@@ -163,6 +168,9 @@ export function parseSave(raw: string | null): SaveData {
     playerName: typeof data.playerName === 'string' ? data.playerName.trim().slice(0, 16) : '',
     hero: isHero(data.hero) ? data.hero : base.hero,
     theme: data.theme === 'neon' || data.theme === 'paper' ? data.theme : 'story',
+    adventureMode: data.adventureMode === 'classic' || data.adventureMode === 'district' ? data.adventureMode
+      : data.started === true || nat(data.xp) > 0 || Object.keys(islands).length > 0 ? 'classic' : 'district',
+    district: parseDistrict(data.district),
     started: data.started === true,
     xp: nat(data.xp),
     badges: strs(data.badges),
@@ -219,10 +227,11 @@ export function reconcileProgress(local: SaveData, remote: SaveData): SaveData {
   const deskCases = Math.max(local.deskCases, remote.deskCases)
   const storyLanternDone = local.storyLanternDone || remote.storyLanternDone
   const paperPostDone = local.paperPostDone || remote.paperPostDone
-  return winner.signalLights === signalLights && winner.deskCases === deskCases
+  const district = mergeDistrict(winner.district, winner === local ? remote.district : local.district)
+  return winner.district === district && winner.signalLights === signalLights && winner.deskCases === deskCases
     && winner.storyLanternDone === storyLanternDone && winner.paperPostDone === paperPostDone
     ? winner
-    : { ...winner, signalLights, deskCases, storyLanternDone, paperPostDone }
+    : { ...winner, district, signalLights, deskCases, storyLanternDone, paperPostDone }
 }
 
 export function readStoredLocale(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Locale {
@@ -280,6 +289,6 @@ export class SaveStore {
   resetProgress(): void {
     const d = defaultSave()
     const s = this.data
-    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, quality: s.quality, autoQuality: s.autoQuality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, theme: s.theme, leaderboard: s.leaderboard })
+    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, quality: s.quality, autoQuality: s.autoQuality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, theme: s.theme, adventureMode: s.adventureMode, locale: s.locale, leaderboard: s.leaderboard })
   }
 }
