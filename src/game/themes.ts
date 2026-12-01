@@ -90,6 +90,30 @@ export const THEMES: Record<ThemeId, Theme> = {
       })),
     },
   },
+  // Robot Factory: bright steel and white panels, warm orange trim, steady cyan "eyes". Nothing blinks.
+  robots: {
+    id: 'robots',
+    ...THEME_NAMES.robots,
+    skyTop: '#6fb2cf', horizon: '#e6f1f4', fogNear: 65, fogFar: 200,
+    sun: '#ffffff', sunI: 2.1, hemiSky: '#dff1f7', hemiGround: '#6d7b86', hemiI: 1.1, exposure: 1,
+    stars: false, edges: { color: '#2f4552', opacity: 0.55 }, cloudTop: '#f4fbfd', cloudBottom: '#c6dbe3',
+    roles: {
+      grass: { color: '#8fa7b3', rough: 0.55, metal: 0.35 }, grassDark: { color: '#6f8896', rough: 0.55, metal: 0.35 },
+      rock: { color: '#7d8d98', rough: 0.6, metal: 0.4 }, rockDark: { color: '#566672', rough: 0.6, metal: 0.4 },
+      stone: { color: '#dfe8ec', rough: 0.45, metal: 0.3 }, trunk: { color: '#62727d', rough: 0.5, metal: 0.5 },
+      leaf0: { color: '#ff8a3d', rough: 0.5, metal: 0.2 }, leaf1: { color: '#3fc1d8', rough: 0.5, metal: 0.2 }, leaf2: { color: '#f2c94c', rough: 0.5, metal: 0.2 },
+      bridge: { color: '#cfdbe1', rough: 0.4, metal: 0.45 }, rail: { color: '#ff8a3d', rough: 0.4, metal: 0.3 },
+      wall: { color: '#eef4f6', rough: 0.4, metal: 0.3 }, roof: { color: '#ff8a3d', rough: 0.45, metal: 0.3 },
+      crystal: { color: '#5fe3f5', emissive: '#5fe3f5', ei: 1.4 }, gold: { color: '#ffb02e', emissive: '#ff9a1a', ei: 0.9, rough: 0.35, metal: 0.5 },
+      white: { color: '#ffffff', rough: 0.4 }, dark: { color: '#27343d', rough: 0.5, metal: 0.3 }, red: { color: '#e8573f', rough: 0.45, metal: 0.2 },
+      barrier: { color: '#ff8a3d', emissive: '#ff8a3d', ei: 0.7 },
+      ...islandRoles(i => ({
+        ground: { color: mix(i.ground, '#aebfc8', 0.55), rough: 0.55, metal: 0.3 },
+        main: { color: mix(i.color, '#dfe8ec', 0.35), rough: 0.45, metal: 0.35 },
+        accent: { color: '#3fc1d8', emissive: '#3fc1d8', ei: 0.6 },
+      })),
+    },
+  },
   paper: {
     id: 'paper',
     ...THEME_NAMES.paper,
@@ -112,7 +136,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
 }
 
-export const THEME_ORDER: ThemeId[] = ['story', 'neon', 'paper']
+export const THEME_ORDER: ThemeId[] = ['story', 'neon', 'paper', 'robots']
 
 /**
  * Shared material registry. `mat(role)` returns the same material for every mesh with that role;

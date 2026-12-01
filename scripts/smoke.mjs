@@ -70,8 +70,9 @@ try {
   const page = await openGame(ctx, errors)
   await page.screenshot({ path: `${out}/01-title-story.png` })
 
-  // All three worlds repaint from the title screen.
-  for (const [i, id] of ['neon', 'paper', 'story'].entries()) {
+  // Exercise every current world; finish on story for the gameplay checks below.
+  const worlds = await page.locator('.title-worlds [data-theme-pick]').evaluateAll(nodes => nodes.map(node => node.dataset.themePick).filter(id => id !== 'story'))
+  for (const [i, id] of [...worlds, 'story'].entries()) {
     await page.click(`.title-worlds [data-theme-pick="${id}"]`)
     await page.waitForTimeout(500)
     if ((await page.evaluate(() => document.body.dataset.theme)) !== id) throw new Error(`theme ${id} not applied`)

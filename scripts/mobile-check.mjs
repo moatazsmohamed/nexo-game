@@ -112,6 +112,9 @@ try {
   await offline.setOffline(true)
   await page.reload()
   await page.waitForSelector('[data-screen="title"].is-active', { timeout: 60000 })
+  await page.click('.title-worlds [data-theme-pick="robots"]')
+  assert(await page.evaluate(() => window.__game.save.data.theme === 'robots'), 'new robot world unavailable offline')
+  results.offline.world = 'robots'
   await page.click('[data-screen="title"] [data-action="companions"]')
   await page.waitForFunction(() => document.querySelectorAll('.companion-card img').length === 12, { timeout: 30000 })
   for (const id of ['robot','bahri','ward','shams']) {
@@ -152,6 +155,7 @@ try {
   await page.reload()
   await page.waitForSelector('[data-screen="title"].is-active', { timeout:60000 })
   assert(await page.evaluate(() => window.__game.save.data.companion === 'shams'), 'companion not retained after offline reload')
+  assert(await page.evaluate(() => window.__game.save.data.theme === 'robots'), 'new robot world not retained offline')
   results.offline.choicePersisted = true
   await page.goto(origin + '/nexo/offline-route')
   await page.waitForSelector('[data-screen="title"].is-active', { timeout:60000 })

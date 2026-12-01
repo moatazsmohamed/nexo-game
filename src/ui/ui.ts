@@ -203,7 +203,8 @@ export class Ui {
 
   /** Portraits follow the world the child picked (story / neon / paper). */
   private refreshPortraits(): void {
-    const theme = this.save.data.theme
+    // The robot world has no portrait art of its own yet and borrows the neon set.
+    const theme = this.save.data.theme === 'robots' ? 'neon' : this.save.data.theme
     for (const img of this.qa<HTMLImageElement>('img[data-portrait]')) {
       const src = `./ui/portrait-${img.dataset.portrait}-${theme}.webp`
       if (img.getAttribute('src') !== src) img.setAttribute('src', src)

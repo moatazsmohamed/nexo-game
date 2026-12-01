@@ -252,3 +252,9 @@ html, body { touch-action: pan-y pinch-zoom; }
   body.has-touch .hint { bottom: calc(20px + var(--safe-b)); max-width: 40vw; font-size: 0.72rem; }
   body.has-touch .hud-prompt { bottom: calc(94px + var(--safe-b)); }
 }
+
+/* The concurrent Robot Factory update adds a fourth world. Keep its picker readable. */
+@media (max-width: 1000px) { .theme-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-height: 540px) and (min-width: 601px) {
+  .title-worlds, html[dir='ltr'] .title-worlds { align-self: flex-start; }
+}
