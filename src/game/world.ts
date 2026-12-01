@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Physics } from '../engine/physics'
 import { RAPIER } from '../engine/physics'
 import { ISLANDS, LETTERS_PER_ISLAND, SHIELDS_PER_ISLAND, type IslandSpec } from './content'
+import { placesFor, type LayoutId } from './layouts'
 import type { ThemeId } from '../engine/save'
 import { Materials, type Role, type Theme } from './themes'
 
@@ -57,7 +58,12 @@ export class World {
   private readonly cloudMat: THREE.MeshBasicMaterial
   private time = 0
 
-  constructor(private readonly physics: Physics, shadowMapSize: number) {
+  /** The islands as this world lays them out (content plus the layout's places). */
+  private readonly islands: IslandSpec[]
+
+  constructor(private readonly physics: Physics, shadowMapSize: number, readonly layoutId: LayoutId = 'ring') {
+    const places = placesFor(layoutId)
+    this.islands = ISLANDS.map((isl, i) => ({ ...isl, ...places[i] }))
     const random = rng(2026)
     this.scene.fog = new THREE.Fog('#ffffff', 60, 190)
     this.skyMat = this.makeSkyMaterial()
@@ -83,7 +89,7 @@ export class World {
     this.cloudMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true })
 
     this.buildHub(random)
-    ISLANDS.forEach((isl, i) => this.buildIsland(isl, i, random))
+    this.islands.forEach((isl, i) => this.buildIsland(isl, i, random))
     this.addClouds(random)
   }
 
@@ -136,8 +142,8 @@ export class World {
 
   /** Which island (index) the point is on, -1 = hub or air. */
   islandAt(p: THREE.Vector3): number {
-    for (let i = 0; i < ISLANDS.length; i += 1) {
-      const isl = ISLANDS[i]
+    for (let i = 0; i < this.islands.length; i += 1) {
+      const isl = this.islands[i]
       if (Math.hypot(p.x - isl.x, p.z - isl.z) < isl.r + 3) return i
     }
     return -1
@@ -217,7 +223,7 @@ export class World {
     // Decorative trees and lamps around the plaza.
     for (let i = 0; i < 10; i += 1) {
       const a = (i / 10) * Math.PI * 2 + 0.3
-      if (ISLANDS.some(isl => Math.abs(angleDiff(Math.atan2(isl.z, isl.x), a)) < 0.35)) continue
+      if (this.islands.some(isl => Math.abs(angleDiff(Math.atan2(isl.z, isl.x), a)) < 0.35)) continue
       const d = HUB.r * (0.72 + random() * 0.14)
       this.addTree(Math.cos(a) * d, 0, Math.sin(a) * d, 0.9 + random() * 0.4, random)
     }
@@ -346,7 +352,7 @@ export class World {
 
   /** A spot on the plaza ring that is as far as possible from every bridge, the spawn and `avoid`. */
   private hubSpot(avoid: number[]): THREE.Vector3 {
-    const blocked = [...ISLANDS.map(isl => Math.atan2(isl.z, isl.x)), Math.PI / 2, ...avoid]
+    const blocked = [...this.islands.map(isl => Math.atan2(isl.z, isl.x)), Math.PI / 2, ...avoid]
     let bestA = 0
     let bestGap = -1
     for (let k = 0; k < 90; k += 1) {
