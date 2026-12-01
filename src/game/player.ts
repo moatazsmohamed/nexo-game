@@ -253,7 +253,7 @@ export class Player {
     const pants = m(hero === 'boy' ? '#c9a46a' : '#2d2c45')
     const shoe = m('#f4f1ea', 0.5)
     const eye = m('#1b1838', 0.3)
-    const glow = new THREE.MeshStandardMaterial({ color: '#7ef9ff', emissive: '#7ef9ff', emissiveIntensity: 2 })
+    const glow = new THREE.MeshStandardMaterial({ color: '#7ef9ff', emissive: '#7ef9ff', emissiveIntensity: 1.2 })
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = this.model) => {
       const mesh = new THREE.Mesh(geo, mat)
       mesh.position.set(x, y, z)

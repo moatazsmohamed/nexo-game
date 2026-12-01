@@ -46,7 +46,7 @@ export class Owl {
     this.eyes = new THREE.MeshStandardMaterial()
     this.eyes.color.set(companion.eyeColor)
     this.eyes.emissive.set(companion.eyeColor)
-    this.eyes.emissiveIntensity = 1.6
+    this.eyes.emissiveIntensity = 0.7
     const dark = new THREE.MeshStandardMaterial({ color: '#1b1838' })
     const beak = new THREE.MeshStandardMaterial({ color: '#ffb020' })
     const accent = new THREE.MeshStandardMaterial({ color: companion.accent, roughness: 0.72 })
@@ -176,7 +176,7 @@ export class Owl {
     this.root.rotation.y += turn * (1 - Math.exp(-6 * dt))
     const flap = reducedMotion ? 0 : Math.sin(this.time * 14) * 0.5
     for (let i = 0; i < this.wings.length; i += 1) this.wings[i].rotation.z = (i ? -1 : 1) * flap
-    this.eyes.emissiveIntensity = this.alert ? 2.4 + Math.sin(this.time * 6) * 0.8 : 1.4
+    this.eyes.emissiveIntensity = this.alert ? 1.0 : 0.7
   }
 
   snap(target: THREE.Vector3): void {
@@ -210,7 +210,7 @@ export class Boss {
     const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.9, 1), smoke)
     this.root.add(core)
     this.face = new THREE.Group()
-    const eyeMat = new THREE.MeshStandardMaterial({ color: '#ffe066', emissive: '#ffcc33', emissiveIntensity: 3 })
+    const eyeMat = new THREE.MeshStandardMaterial({ color: '#ffe066', emissive: '#ffcc33', emissiveIntensity: 1.5 })
     const browMat = new THREE.MeshStandardMaterial({ color: '#2a1050' })
     for (const sx of [-1, 1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 8), eyeMat)
