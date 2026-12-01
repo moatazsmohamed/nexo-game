@@ -1,5 +1,6 @@
 import './styles/main.css'
 import './styles/mobile.css'
+import './styles/journey.css'
 import { Audio } from './engine/audio'
 import { Accounts } from './engine/accounts'
 import { I18n } from './engine/i18n'
@@ -154,8 +155,10 @@ async function boot(): Promise<void> {
       game?.endBoss()
       progress.bossDefeated()
     },
+    trackIsland: index => game?.trackIsland(index) ?? false,
     resetProgress: () => {
       save.resetProgress()
+      game?.trackIsland(null)
       game?.restore()
       ui.show('title')
     },
@@ -236,7 +239,7 @@ async function boot(): Promise<void> {
         if (step) stepQuality(step)
       }
       if (g.mode === 'playing') {
-        ui.updateHud(g.compass(), g.world.islandAt(g.playerPosition), frameSeconds)
+        ui.updateHud(g.compass(), g.world.islandAt(g.playerPosition), frameSeconds, g.journeyHud())
         playAcc += frameSeconds
         if (playAcc >= 10) {
           save.update({ playSeconds: save.data.playSeconds + Math.round(playAcc) })

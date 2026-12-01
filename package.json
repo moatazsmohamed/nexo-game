@@ -13,7 +13,8 @@
     "test:mobile": "node scripts/mobile-check.mjs",
     "test:pwa": "node scripts/pwa-check.mjs",
     "test:motion": "node scripts/motion-check.mjs",
-    "test:playthrough": "node scripts/playthrough-check.mjs"
+    "test:playthrough": "node scripts/playthrough-check.mjs",
+    "test:journey": "node scripts/journey-check.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

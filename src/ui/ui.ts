@@ -8,6 +8,7 @@ import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLAN
 import { ACTIVITIES, cardAnswer, cardView, CARD_ACTIVITIES, isCardActivity, isEnding, LANTERN, otherEnding } from '../game/activities'
 import { COMPANIONS, getCompanion, isCompanionId, type CompanionId } from '../game/companions'
 import type { Compass, Hint } from '../game/game'
+import type { JourneyHud } from '../game/navigation'
 import type { Progress, ProgressEvent } from '../game/progress'
 import { challengeUnlocked, challengeXp, formatClock, islandStars, levelInfo, quizPoints, shuffled, totalStars } from '../game/rules'
 import { THEME_ORDER, THEMES } from '../game/themes'
@@ -25,6 +26,7 @@ export type UiActions = {
   startBoss(): void
   bossWon(): void
   resetProgress(): void
+  trackIsland(index: number | null): boolean
 }
 
 const ICON = {
@@ -83,6 +85,7 @@ export class Ui {
   private lastTickSecond = -1
   private portraits: Partial<Record<CompanionId, string>> = {}
   private portraitsLoading = false
+  private trackedIndex: number | null = null
 
   constructor(
     private readonly i18n: I18n,
@@ -283,7 +286,7 @@ export class Ui {
 
   // ─── HUD ────────────────────────────────────────────────────────────────
 
-  updateHud(compass: Compass | null, island: number, frameSeconds: number): void {
+  updateHud(compass: Compass | null, island: number, frameSeconds: number, status?: JourneyHud): void {
     const d = this.save.data
     const lv = levelInfo(d.xp)
     this.set('level', this.t('hud.level', { n: this.i18n.n(lv.level) }))
@@ -308,6 +311,7 @@ export class Ui {
       const label = compass.kind === 'bridge' ? this.t('target.bridge', { island: ISLANDS[compass.island].name }) : this.t(`target.${compass.kind}`)
       this.set('target', `${label} · ${this.t('hud.meters', { n: this.i18n.n(Math.round(compass.distance)) })}`)
     }
+    this.updateJourneyHud(status)
 
     // «رفيق» idle tips.
     if (d.hints && this.screen === 'hud') {
@@ -322,6 +326,65 @@ export class Ui {
       this.owlTimer -= frameSeconds
       if (this.owlTimer <= 0) this.q('.owl-bubble').classList.remove('is-active')
     }
+  }
+
+  private updateJourneyHud(status?: JourneyHud): void {
+    const card = this.q<HTMLElement>('.journey-card')
+    const meter = this.q<HTMLElement>('.hud-dash-meter')
+    const dash = this.q<HTMLButtonElement>('.touch-dash')
+    if (!status) {
+      this.trackedIndex = null
+      card.classList.add('is-hidden')
+      card.setAttribute('aria-hidden', 'true')
+      meter.classList.add('is-hidden')
+      dash.classList.remove('is-hidden', 'is-ready', 'is-recharging')
+      dash.removeAttribute('data-dash-ready')
+      dash.removeAttribute('data-state')
+      dash.removeAttribute('aria-description')
+      dash.style.removeProperty('--dash-ready')
+      this.q<HTMLElement>('.touch-dash-state').textContent = ''
+      return
+    }
+
+    const tracked = status.trackedIsland !== null
+      && Number.isSafeInteger(status.trackedIsland)
+      && status.trackedIsland >= 0
+      && status.trackedIsland < ISLANDS.length
+      && this.progress.unlocked(status.trackedIsland)
+      ? status.trackedIsland
+      : null
+    this.trackedIndex = tracked
+    const currentIsland = Number.isSafeInteger(status.island) && status.island >= 0 && status.island < ISLANDS.length ? status.island : null
+
+    if (currentIsland === null) {
+      card.classList.add('is-hidden')
+      card.setAttribute('aria-hidden', 'true')
+    } else {
+      const decisionTotal = Math.max(0, Math.trunc(status.decisionTotal))
+      const decisions = Math.max(0, Math.min(decisionTotal, Math.trunc(status.decisions)))
+      card.classList.remove('is-hidden')
+      card.setAttribute('aria-hidden', 'false')
+      this.set('journey-kicker', this.t('journey.target'))
+      this.set('journey-target', `${ISLANDS[currentIsland].emoji} ${ISLANDS[currentIsland].name}`)
+      this.set('journey-decisions', this.t('journey.decisions', { n: this.i18n.n(decisions), m: this.i18n.n(decisionTotal) }))
+      this.set('journey-quiz', status.quizBest >= 0 ? this.t('journey.quizDone') : this.t('journey.quizNotYet'))
+    }
+
+    const ready = Number.isFinite(status.dashReady) ? Math.max(0, Math.min(1, status.dashReady)) : 0
+    const readyState = ready >= 1 ? 'ready' : 'recharging'
+    const readyText = this.t(readyState === 'ready' ? 'journey.dashReady' : 'journey.dashRecharging')
+    meter.classList.remove('is-hidden')
+    meter.dataset.state = readyState
+    meter.setAttribute('aria-label', `${this.t('journey.dash')}: ${readyText}`)
+    this.q<HTMLElement>('.hud-dash-meter-fill').style.transform = `scaleX(${ready})`
+    dash.classList.remove('is-hidden')
+    dash.classList.toggle('is-ready', readyState === 'ready')
+    dash.classList.toggle('is-recharging', readyState !== 'ready')
+    dash.dataset.dashReady = ready.toFixed(3)
+    dash.dataset.state = readyState
+    dash.style.setProperty('--dash-ready', String(ready))
+    dash.setAttribute('aria-description', readyText)
+    this.q<HTMLElement>('.touch-dash-state').textContent = readyText
   }
 
   owlSay(text: string, seconds = 7): void {
@@ -924,11 +987,13 @@ export class Ui {
       const open = this.progress.unlocked(i)
       const n = islandStars(p, spec.decisions.length, spec.quiz.length)
       const state = p.done ? this.t('map.done') : open ? this.t('map.open') : this.t('map.locked')
+      const selected = open && this.trackedIndex === i
+      const track = open ? `<button data-nav class="map-track" data-track-island="${i}" aria-pressed="${selected}" aria-label="${this.t(selected ? 'map.tracked' : 'map.track')} — ${spec.name}"><span>${this.t(selected ? 'map.tracked' : 'map.track')}</span></button>` : ''
       return `<li class="map-node ${p.done ? 'is-done' : open ? 'is-open' : 'is-locked'}" style="--c:${spec.color}">
         <span class="map-emoji">${open ? spec.emoji : ICON.lock}</span>
         <div class="map-info"><b>${spec.name}</b><small>${spec.topic} · ${state}</small>
           <div class="map-stats"><span>${ICON.shield} ${this.i18n.n(p.shields.length)}/${this.i18n.n(SHIELDS_PER_ISLAND)}</span><span>${ICON.letter} ${this.i18n.n(p.letters.length)}/${this.i18n.n(LETTERS_PER_ISLAND)}</span><span>✉️ ${this.i18n.n(p.decisions.length)}/${this.i18n.n(spec.decisions.length)} ${this.t('map.decisions')}</span><span>❓ ${p.quizBest >= 0 ? `${this.i18n.n(p.quizBest)}/${this.i18n.n(spec.quiz.length)}` : '—'}</span></div></div>
-        <div class="map-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}">${ICON.star}</i>`).join('')}</div></li>`
+        <div class="map-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}">${ICON.star}</i>`).join('')}</div>${track}</li>`
     }).join('')
     const activityRows = ACTIVITIES.map(a => `<li class="map-node map-activity ${d.activities.includes(a.id) ? 'is-done' : 'is-open'}"><span class="map-emoji">${a.emoji}</span><div class="map-info"><b>${this.t(`station.${a.id}`)}</b><small>${d.activities.includes(a.id) ? this.t('map.done') : this.t('map.open')}</small></div></li>`).join('')
     const boss = d.bossDone ? this.t('map.bossDone') : this.progress.bossOpen ? this.t('map.bossOpen') : this.t('map.bossLocked')
@@ -1117,9 +1182,21 @@ export class Ui {
   // ─── events ─────────────────────────────────────────────────────────────
 
   private onClick(e: MouseEvent): void {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-theme-pick], [data-challenge], [data-act], [data-companion]')
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], [data-track-island], .toggle, .seg button, [data-opt], [data-hero], [data-theme-pick], [data-challenge], [data-act], [data-companion]')
     if (!target) return
     this.audio.unlock()
+    if (target.dataset.trackIsland !== undefined) {
+      const raw = target.dataset.trackIsland
+      if (!raw || !/^(?:0|[1-9]\d*)$/.test(raw)) return
+      const index = Number(raw)
+      if (!Number.isSafeInteger(index) || index >= ISLANDS.length || !this.progress.unlocked(index)) return
+      if (this.actions.trackIsland(index)) {
+        this.trackedIndex = index
+        this.renderMap()
+        this.q<HTMLElement>(`[data-track-island="${index}"]`)?.focus({ preventScroll: true })
+      }
+      return
+    }
     if (isCompanionId(target.dataset.companion)) {
       const id = target.dataset.companion
       const modal = this.q('.companions-modal')
@@ -1185,6 +1262,12 @@ export class Ui {
       case 'settings': this.push('settings'); break
       case 'heroes': this.push('heroes'); break
       case 'map': this.push('map'); break
+      case 'track-auto':
+        if (this.actions.trackIsland(null)) {
+          this.trackedIndex = null
+          this.renderMap()
+        }
+        break
       case 'guide': this.push('guide'); break
       case 'app': this.push('app'); break
       case 'companions': this.push('companions'); break
@@ -1455,12 +1538,14 @@ export class Ui {
   </div>
   <div class="hud-top-center">
     <div class="hud-compass"><span class="hud-compass-arrow">${ICON.arrow}</span><b data-slot="target"></b></div>
+    <div class="journey-card is-hidden" aria-hidden="true"><small data-slot="journey-kicker"></small><b data-slot="journey-target"></b><div class="journey-progress"><span data-slot="journey-decisions"></span><span data-slot="journey-quiz"></span></div></div>
     <div class="hud-boss"><b>😈 <span data-i18n="boss.phase1"></span></b><div class="boss-bar"><i></i></div><small data-slot="boss-left"></small></div>
   </div>
   <div class="hud-top-left">
     <button class="hud-btn" data-action="pause" data-i18n-label="hud.pause">${ICON.pause}</button>
     <button class="hud-btn" data-action="hud-map" data-i18n-label="hud.map">${ICON.map}</button>
     <div class="hud-stars">${ICON.star}<b data-slot="stars"></b></div>
+    <div class="hud-dash-meter is-hidden" role="img"><span data-i18n="journey.dash"></span><i><b class="hud-dash-meter-fill"></b></i></div>
   </div>
   <div class="hud-prompt"></div>
   <div class="owl-bubble" role="status"><span data-companion-face></span><div><b data-i18n="owl.name"></b><p class="owl-text"></p></div></div>
@@ -1473,7 +1558,7 @@ export class Ui {
     <button class="touch-btn touch-talk" data-touch="interact" data-i18n-label="controls.talk"><span data-i18n="hud.talk"></span></button>
     <button class="touch-btn touch-jump" data-touch="jump" data-i18n-label="controls.jump"><span data-i18n="controls.jump"></span></button>
     <button class="touch-btn touch-run" data-touch="sprint" data-i18n-label="controls.run"><span data-i18n="controls.run"></span></button>
-    <button class="touch-btn touch-dash" data-touch="dash" data-i18n-label="controls.dash"><span data-i18n="controls.dash"></span></button>
+    <button class="touch-btn touch-dash" data-touch="dash" data-i18n-label="controls.dash"><span data-i18n="controls.dash"></span><span class="touch-dash-state" aria-hidden="true"></span></button>
   </div>
 </section>
 
@@ -1534,6 +1619,7 @@ export class Ui {
 <section class="screen screen-map screen-modal" data-screen="map">
   <div class="modal modal-wide">
     <h2 class="modal-title" data-i18n="map.title"></h2>
+    <div class="map-guidance"><button data-nav class="btn btn-small" data-action="track-auto"><span data-i18n="map.trackAuto"></span></button></div>
     <ol class="map-list"></ol>
     <h3 class="sub-title" data-i18n="map.badges"></h3>
     <ul class="badge-grid"></ul>

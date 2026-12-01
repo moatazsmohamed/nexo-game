@@ -97,6 +97,13 @@ export class Player {
     return this.dashTime > 0
   }
 
+  /** HUD-only view of the actual fixed-step cooldown; menus never advance this timer. */
+  get dashReadiness(): number {
+    if (this.dashCooldown <= 0) return 1
+    if (!Number.isFinite(this.dashCooldown) || !Number.isFinite(P.dashCooldown) || P.dashCooldown <= 0) return 0
+    return THREE.MathUtils.clamp(1 - this.dashCooldown / P.dashCooldown, 0, 1)
+  }
+
   /** One fixed step. `cameraYaw` makes stick/WASD movement camera-relative. */
   step(dt: number, intent: PlayerIntent, cameraYaw: number, events: PlayerEvent[]): void {
     const forward = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw))

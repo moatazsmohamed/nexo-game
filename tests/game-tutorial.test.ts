@@ -28,6 +28,7 @@ beforeEach(() => {
     cam: { update: vi.fn(), camera: {} }, owl: { update() {} }, boss: { animate() {} },
     shields: { animate() {} }, goldLetters: { animate() {} }, fx: { update() {} },
     progress: { bossOpen: false, xp: 0 }, shoulder: new THREE.Vector3(), world: { update() {}, stations: [] }, renderer: { render() {} }, groundBelow: () => null,
+    beacon: { update: vi.fn() }, target: () => null,
     hooks: { hint },
   })
 })
@@ -81,6 +82,19 @@ describe('look tutorial', () => {
 })
 
 describe('animation integration', () => {
+  it('shows the routed objective only while playing and forwards reduced motion', () => {
+    const target = { pos: new THREE.Vector3(10, 2, -4), kind: 'bridge', island: 0 }
+    state.target = () => target
+    state.reducedMotion = true
+    game.render(0, 1 / 60)
+    expect(state.beacon.update).toHaveBeenLastCalledWith(target, state.cam.camera, 1 / 60, true)
+    for (const mode of ['paused', 'dialog', 'attract']) {
+      state.mode = mode
+      if (mode === 'attract') state.cam.camera = { position: { set() {} }, lookAt() {} }
+      game.render(0, 1 / 60)
+      expect(state.beacon.update).toHaveBeenLastCalledWith(null, state.cam.camera, 1 / 60, true)
+    }
+  })
   it('passes reduced motion to both hero and companion, with an explicit perch/flight mode', () => {
     state.reducedMotion = true
     state.player.animate = vi.fn()

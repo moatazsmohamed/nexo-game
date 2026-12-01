@@ -13,6 +13,8 @@ import type { CompanionId } from './companions'
 import { CONFIG } from './config'
 import { ISLANDS } from './content'
 import { Effects } from './fx'
+import { routeObjective, type JourneyHud, type NavigationTarget } from './navigation'
+import { ObjectiveBeacon } from './objective-beacon'
 import { Player, type PlayerEvent } from './player'
 import type { Progress, ProgressEvent } from './progress'
 import { THEMES } from './themes'
@@ -21,7 +23,7 @@ import { World, type Station } from './world'
 
 export type Mode = 'attract' | 'playing' | 'paused' | 'dialog'
 export type Hint = 'move' | 'look' | 'jump' | 'explore'
-export type TargetKind = 'bridge' | 'decision' | 'quiz' | 'boss' | 'shield' | 'letter' | 'letters-boss'
+export type TargetKind = NavigationTarget['kind']
 export type Compass = { angle: number; distance: number; rise: number; kind: TargetKind; island: number }
 
 export type GameHooks = {
@@ -54,6 +56,9 @@ export class Game {
   private readonly feet = new THREE.Vector3()
   private readonly boss = new Boss()
   private readonly fx = new Effects()
+  private readonly beacon = new ObjectiveBeacon()
+  /** Optional per-run guidance, deliberately not part of persistent/cloud progress. */
+  private trackedIsland: number | null = null
   private simTime = 0
   private time = 0
   private tutorial: Hint | null = null
@@ -79,7 +84,7 @@ export class Game {
     this.cam = new FollowCamera(this.physics, this.player.collider)
     this.shields = new Collectibles('shield', this.world.shields, this.world.mats)
     this.goldLetters = new Collectibles('letter', this.world.letters, this.world.mats)
-    this.world.scene.add(this.player.root, this.player.shadowMesh, this.shields.group, this.goldLetters.group, this.owl.root, this.boss.root, this.fx.mesh)
+    this.world.scene.add(this.player.root, this.player.shadowMesh, this.shields.group, this.goldLetters.group, this.owl.root, this.boss.root, this.fx.mesh, this.beacon.root)
     for (const l of this.boss.letters) this.world.scene.add(l.mesh)
     this.cam.reset(this.world.spawn, 0)
     this.snapOwl(this.world.spawn)
@@ -101,6 +106,7 @@ export class Game {
     ISLANDS.forEach((_, i) => this.world.setLocked(i, !this.progress.unlocked(i)))
     this.shields.restore(i => this.progress.island(i).shields)
     this.goldLetters.restore(i => this.progress.island(i).letters)
+    if (this.trackedIsland != null && !this.progress.unlocked(this.trackedIsland)) this.trackedIsland = null
   }
 
   setTheme(id: ThemeId): void {
@@ -120,6 +126,7 @@ export class Game {
 
   start(tutorial: boolean): void {
     tuning.activate('run')
+    this.trackedIsland = null
     this.restore()
     this.fx.clear()
     this.player.teleport(this.world.spawn)
@@ -340,7 +347,33 @@ export class Game {
     for (const s of this.world.stations) s.mesh.visible = (s.kind !== 'boss' || this.progress.bossOpen) && (!s.theme || s.theme === this.themeId)
     this.fx.update(frameSeconds)
     this.world.update(frameSeconds, target, this.reducedMotion)
+    this.beacon.update(this.mode === 'playing' ? this.target(target) : null, this.cam.camera, frameSeconds, this.reducedMotion)
     this.renderer.render(this.world.scene, this.cam.camera)
+  }
+
+  /** Tracking changes guidance only: no teleport, unlock, XP, or saved-state writes. */
+  trackIsland(index: number | null): boolean {
+    if (index !== null && (!Number.isInteger(index) || index < 0 || index >= ISLANDS.length || !this.progress.unlocked(index))) return false
+    this.trackedIsland = index
+    return true
+  }
+
+  journeyHud(): JourneyHud {
+    const tracked = this.trackedIsland ?? null
+    const here = this.world.islandAt(this.player.root.position)
+    const current = tracked ?? this.progress.current
+    const island = this.bossPhase ? -1 : current >= 0 ? current : here
+    const spec = ISLANDS[island]
+    const p = spec ? this.progress.island(island) : null
+    return {
+      island: spec ? island : -1,
+      decisions: p?.decisions.length ?? 0,
+      decisionTotal: spec?.decisions.length ?? 0,
+      quizBest: p?.quizBest ?? -1,
+      quizTotal: spec?.quiz.length ?? 0,
+      dashReady: this.player.dashReadiness,
+      trackedIsland: tracked,
+    }
   }
 
   /** Where the player should head next, relative to the camera (HUD arrow). */
@@ -353,24 +386,34 @@ export class Game {
     return { angle, distance: Math.hypot(t.pos.x - pos.x, t.pos.z - pos.z), rise: t.pos.y - pos.y, kind: t.kind, island: t.island }
   }
 
-  private target(pos: THREE.Vector3): { pos: THREE.Vector3; kind: TargetKind; island: number } | null {
+  private target(pos: THREE.Vector3): NavigationTarget | null {
     if (this.bossPhase) {
       const l = this.boss.letters.filter(x => x.fake && !x.popped).sort((a, b) => a.mesh.position.distanceTo(pos) - b.mesh.position.distanceTo(pos))[0]
       return l ? { pos: l.mesh.position, kind: 'letters-boss', island: -1 } : null
     }
-    const cur = this.progress.current
+    const here = this.world.islandAt(pos)
+    const tracked = this.trackedIsland ?? null
+    const cur = tracked ?? this.progress.current
     if (cur >= 0) {
-      const here = this.world.islandAt(pos)
-      if (here !== cur) return { pos: this.world.gates[cur], kind: 'bridge', island: cur }
       const p = this.progress.island(cur)
+      // Revisiting a completed island prioritises its unfound rewards before quiz practice.
+      if (tracked !== null && p.done) {
+        const reward = this.nearestReward(pos, cur)
+        if (reward) return routeObjective(pos, reward, here)
+      }
       const kind = p.decisions.length < ISLANDS[cur].decisions.length ? 'decision' : 'quiz'
-      const st = this.world.stations.find(s => s.island === cur && s.kind === kind)!
-      return { pos: st.pos, kind, island: cur }
+      const st = this.world.stations.find(s => s.island === cur && s.kind === kind)
+      return st ? routeObjective(pos, { pos: st.pos, kind, island: cur }, here) : null
     }
     if (this.progress.bossOpen && !this.progress.save.data.bossDone) {
-      const st = this.world.stations.find(s => s.kind === 'boss')!
-      return { pos: st.pos, kind: 'boss', island: -1 }
+      const st = this.world.stations.find(s => s.kind === 'boss')
+      return st ? routeObjective(pos, { pos: st.pos, kind: 'boss', island: -1 }, here) : null
     }
+    const reward = this.nearestReward(pos)
+    return reward ? routeObjective(pos, reward, here) : null
+  }
+
+  private nearestReward(pos: THREE.Vector3, island?: number): NavigationTarget | null {
     let best: { pos: THREE.Vector3; kind: TargetKind } | null = null
     let bestDist = Infinity
     const consider = (p: THREE.Vector3, kind: TargetKind) => {
@@ -380,8 +423,8 @@ export class Game {
         best = { pos: p, kind }
       }
     }
-    for (const p of this.shields.remaining()) consider(p, 'shield')
-    for (const p of this.goldLetters.remaining()) consider(p, 'letter')
+    for (const p of this.shields.remaining(island)) consider(p, 'shield')
+    for (const p of this.goldLetters.remaining(island)) consider(p, 'letter')
     const nearest = best as { pos: THREE.Vector3; kind: TargetKind } | null
     return nearest ? { pos: nearest.pos, kind: nearest.kind, island: this.world.islandAt(nearest.pos) } : null
   }
