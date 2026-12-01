@@ -3,9 +3,12 @@
  * list and never changes stars, XP, badges or island progress. Text lives in the i18n files
  * (`lantern.*`), this module holds the structure so it can be tested without a browser.
  */
-export type ActivityId = 'lantern'
+export type ActivityId = 'lantern' | 'post'
 
-export const ACTIVITIES: { id: ActivityId; emoji: string }[] = [{ id: 'lantern', emoji: '🏮' }]
+export const ACTIVITIES: { id: ActivityId; emoji: string }[] = [
+  { id: 'lantern', emoji: '🏮' },
+  { id: 'post', emoji: '📮' },
+]
 
 export type LanternNode = {
   /** i18n key of the story text or the ending. */
@@ -48,4 +51,49 @@ export function otherEnding(node: string): string | null {
   const ends = Object.keys(LANTERN).filter(isEnding)
   if (!ends.includes(node)) return null
   return ends.find(e => e !== node) ?? null
+}
+
+// ---------------------------------------------------------------------------------------------
+// Paper Post: three imaginary cards, each gets a stamp that says who may see it. Nothing is sent.
+
+export type Audience = 'me' | 'team' | 'all'
+export const AUDIENCES: Audience[] = ['me', 'team', 'all']
+
+/** The right audience for each card, in order. Text keys are `post.card<N>` and `post.card<N>.why.<audience>`. */
+export const POST_CARDS: { correct: Audience }[] = [{ correct: 'me' }, { correct: 'team' }, { correct: 'all' }]
+
+/** What the player sees at a Paper Post step. Steps: intro, c<N>, ok<N>, w<N>:<audience>, end. */
+export type PostView =
+  | { kind: 'intro' }
+  | { kind: 'card'; n: number }
+  | { kind: 'good'; n: number; last: boolean }
+  | { kind: 'wrong'; n: number; audience: Audience }
+  | { kind: 'end' }
+
+export function postView(node: string): PostView | null {
+  if (node === 'start' || node === 'intro') return { kind: 'intro' }
+  if (node === 'end') return { kind: 'end' }
+  const m = /^(c|ok|w)(\d+)(?::(me|team|all))?$/.exec(node)
+  if (!m) return null
+  const n = Number(m[2])
+  if (n >= POST_CARDS.length) return null
+  if (m[1] === 'c') return { kind: 'card', n }
+  if (m[1] === 'ok') return { kind: 'good', n, last: n === POST_CARDS.length - 1 }
+  if (!m[3] || m[3] === POST_CARDS[n].correct) return null
+  return { kind: 'wrong', n, audience: m[3] as Audience }
+}
+
+/** The step after stamping card `n` with `audience`: the next one when right, an explanation when wrong. */
+export function postAnswer(n: number, audience: Audience): string {
+  return POST_CARDS[n].correct === audience ? `ok${n}` : `w${n}:${audience}`
+}
+
+export function postKeys(): string[] {
+  const keys = ['post.intro', 'post.start', 'post.end', 'post.end.lesson', 'post.again', 'post.next', 'post.finish', 'post.retry', 'post.right', 'post.stamp']
+  for (const a of AUDIENCES) keys.push(`post.aud.${a}`)
+  POST_CARDS.forEach((c, n) => {
+    keys.push(`post.card${n}`)
+    for (const a of AUDIENCES) if (a !== c.correct) keys.push(`post.card${n}.why.${a}`)
+  })
+  return keys
 }
