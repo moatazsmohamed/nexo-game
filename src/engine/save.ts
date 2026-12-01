@@ -5,7 +5,7 @@
 export type Locale = 'ar' | 'en'
 export type Quality = 'low' | 'medium' | 'high'
 export type Hero = 'boy' | 'girl'
-export type ThemeId = 'story' | 'neon' | 'paper'
+export type ThemeId = 'story' | 'neon' | 'paper' | 'robots'
 
 export type ScoreEntry = { name: string; score: number; seconds: number; at: number }
 
@@ -149,7 +149,7 @@ export function parseSave(raw: string | null): SaveData {
     narration: data.narration === true,
     playerName: typeof data.playerName === 'string' ? data.playerName.trim().slice(0, 16) : '',
     hero: data.hero === 'girl' ? 'girl' : 'boy',
-    theme: data.theme === 'neon' || data.theme === 'paper' ? data.theme : 'story',
+    theme: data.theme === 'neon' || data.theme === 'paper' || data.theme === 'robots' ? data.theme : 'story',
     started: data.started === true,
     xp: nat(data.xp),
     badges: strs(data.badges),
