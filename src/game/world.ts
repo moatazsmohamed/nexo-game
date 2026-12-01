@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Physics } from '../engine/physics'
 import { RAPIER } from '../engine/physics'
 import { ISLANDS, LETTERS_PER_ISLAND, SHIELDS_PER_ISLAND, type IslandSpec } from './content'
+import type { ThemeId } from '../engine/save'
 import { Materials, type Role, type Theme } from './themes'
 
 /**
@@ -9,8 +10,9 @@ import { Materials, type Role, type Theme } from './themes'
  * bridges, stations (decision mailbox, quiz gate) and collectible spots. Built from primitives
  * with a seeded RNG; every mesh takes a shared role material so themes repaint without rebuilds.
  */
-export type StationKind = 'decision' | 'quiz' | 'boss'
-export type Station = { kind: StationKind; island: number; pos: THREE.Vector3; mesh: THREE.Object3D }
+export type StationKind = 'decision' | 'quiz' | 'boss' | 'activity'
+/** `activity` stations sit in the hub (island -1) and only show in their own world (`theme`). */
+export type Station = { kind: StationKind; island: number; pos: THREE.Vector3; mesh: THREE.Object3D; theme?: ThemeId; activity?: string }
 export type Spot = { island: number; index: number; pos: THREE.Vector3 }
 
 export const HUB = { x: 0, z: 0, top: 0, r: 15 }
@@ -203,6 +205,9 @@ export class World {
     this.scene.add(portal)
     this.stations.push({ kind: 'boss', island: -1, pos: new THREE.Vector3(0, 1, 4.4), mesh: portal })
 
+    // Optional hub activities, each in its own world, in the widest gap between bridges.
+    this.addLantern(this.hubSpot([]))
+
     // Decorative trees and lamps around the plaza.
     for (let i = 0; i < 10; i += 1) {
       const a = (i / 10) * Math.PI * 2 + 0.3
@@ -331,6 +336,56 @@ export class World {
     this.scene.add(g)
     this.barriers.push({ mesh: g, collider: null })
     this.setLocked(this.barriers.length - 1, true)
+  }
+
+  /** A spot on the plaza ring that is as far as possible from every bridge, the spawn and `avoid`. */
+  private hubSpot(avoid: number[]): THREE.Vector3 {
+    const blocked = [...ISLANDS.map(isl => Math.atan2(isl.z, isl.x)), Math.PI / 2, ...avoid]
+    let bestA = 0
+    let bestGap = -1
+    for (let k = 0; k < 90; k += 1) {
+      const a = (k / 90) * Math.PI * 2
+      const gap = Math.min(...blocked.map(b => Math.abs(angleDiff(a, b))))
+      if (gap > bestGap) {
+        bestGap = gap
+        bestA = a
+      }
+    }
+    return new THREE.Vector3(Math.cos(bestA) * 9.5, HUB.top, Math.sin(bestA) * 9.5)
+  }
+
+  /** Story Lantern: an open book with a lantern floating over it. */
+  private addLantern(p: THREE.Vector3): void {
+    const g = new THREE.Group()
+    const stand = this.mesh(new THREE.CylinderGeometry(0.7, 0.9, 1, 10), 'stone')
+    stand.position.y = 0.5
+    const coverGeo = new THREE.BoxGeometry(1.1, 0.12, 1.5)
+    const left = this.mesh(coverGeo, 'red')
+    left.position.set(-0.55, 1.1, 0)
+    left.rotation.z = 0.22
+    const right = this.mesh(coverGeo, 'red')
+    right.position.set(0.55, 1.1, 0)
+    right.rotation.z = -0.22
+    const pageGeo = new THREE.BoxGeometry(1, 0.08, 1.35)
+    const pl = this.mesh(pageGeo, 'white', { outline: false })
+    pl.position.set(-0.55, 1.2, 0)
+    pl.rotation.z = 0.22
+    const pr = this.mesh(pageGeo, 'white', { outline: false })
+    pr.position.set(0.55, 1.2, 0)
+    pr.rotation.z = -0.22
+    const frame = this.mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.8, 8), 'gold')
+    frame.position.y = 2.7
+    const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), this.mats.mat('crystal'))
+    flame.position.y = 2.7
+    flame.userData.spin = 0.9
+    this.spinners.push(flame)
+    const cap = this.mesh(new THREE.ConeGeometry(0.4, 0.35, 8), 'gold')
+    cap.position.y = 3.25
+    g.add(stand, left, right, pl, pr, frame, flame, cap)
+    g.position.copy(p)
+    this.scene.add(g)
+    this.physics.addStaticCylinder(new THREE.Vector3(p.x, p.y + 1, p.z), 0.9, 2)
+    this.stations.push({ kind: 'activity', island: -1, pos: p.clone().setY(p.y + 1), mesh: g, theme: 'story', activity: 'lantern' })
   }
 
   private addMailbox(p: THREE.Vector3, isl: IslandSpec, face: number): THREE.Group {

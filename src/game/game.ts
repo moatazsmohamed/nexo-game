@@ -60,6 +60,7 @@ export class Game {
   private tutorialLook = 0
   private tutorialStart = new THREE.Vector3()
   private near: Station | null = null
+  private themeId: ThemeId = 'story'
   private lastIsland = -2
   /** Metres walked since the last footstep. */
   private stepDist = 0
@@ -102,6 +103,7 @@ export class Game {
   }
 
   setTheme(id: ThemeId): void {
+    this.themeId = id
     this.world.applyTheme(THEMES[id])
     this.renderer.gl.toneMappingExposure = THEMES[id].exposure
     this.renderer.setBloom(id === 'neon' ? 0.9 : 0.35)
@@ -244,6 +246,7 @@ export class Game {
     let best = CONFIG.run.reach
     for (const s of this.world.stations) {
       if (s.kind === 'boss' && (!this.progress.bossOpen || this.bossPhase)) continue
+      if (s.theme && s.theme !== this.themeId) continue
       if (s.island >= 0 && !this.progress.unlocked(s.island)) continue
       const d = Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z)
       if (d < best && Math.abs(s.pos.y - pos.y) < 2.5) {
@@ -305,7 +308,7 @@ export class Game {
     this.shields.animate(frameSeconds, this.reducedMotion)
     this.goldLetters.animate(frameSeconds, this.reducedMotion)
     this.boss.animate(frameSeconds, this.cam.camera, this.reducedMotion)
-    for (const s of this.world.stations) s.mesh.visible = s.kind !== 'boss' || this.progress.bossOpen
+    for (const s of this.world.stations) s.mesh.visible = (s.kind !== 'boss' || this.progress.bossOpen) && (!s.theme || s.theme === this.themeId)
     this.fx.update(frameSeconds)
     this.world.update(frameSeconds, target, this.reducedMotion)
     this.renderer.render(this.world.scene, this.cam.camera)

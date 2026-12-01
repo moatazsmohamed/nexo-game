@@ -5,6 +5,7 @@ import type { I18n } from '../engine/i18n'
 import type { Input } from '../engine/input'
 import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
+import { ACTIVITIES, isEnding, LANTERN, otherEnding } from '../game/activities'
 import type { Compass, Hint } from '../game/game'
 import type { Progress, ProgressEvent } from '../game/progress'
 import { challengeUnlocked, challengeXp, formatClock, islandStars, levelInfo, quizPoints, shuffled, totalStars } from '../game/rules'
@@ -54,6 +55,7 @@ type Flow =
   | { kind: 'bonus'; island: number; opts: Option[]; answered: boolean; ok: boolean }
   | { kind: 'victory'; rank: number }
   | { kind: 'island-done'; island: number }
+  | { kind: 'activity'; id: string; node: string }
   | { kind: 'info'; title: string; body: string }
 
 /**
@@ -285,10 +287,10 @@ export class Ui {
     el.classList.toggle('is-active', !!station)
     document.body.classList.toggle('can-talk', !!station)
     if (!station) return
-    const label = station.kind === 'decision' ? this.t('station.decision') : station.kind === 'quiz' ? this.t('station.quiz') : this.t('station.boss')
+    const label = station.kind === 'activity' ? this.t(`station.${station.activity}`) : station.kind === 'decision' ? this.t('station.decision') : station.kind === 'quiz' ? this.t('station.quiz') : this.t('station.boss')
     const g = this.input.method === 'gamepad' ? GLYPH.gamepad.talk : GLYPH.keyboard.talk
     el.innerHTML = `${this.input.method === 'touch' ? '' : `<span>${this.t('prompt.key', { key: g })}</span>`}<b>${label}</b>`
-    if (this.save.data.hints) this.owlSay(this.t(`owl.near.${station.kind}`), 4)
+    if (this.save.data.hints) this.owlSay(this.t(`owl.near.${station.kind === 'activity' ? station.activity : station.kind}`), 4)
   }
 
   location(island: number): void {
@@ -365,6 +367,10 @@ export class Ui {
     this.audio.play('open')
     if (station.kind === 'boss') {
       this.startFlow({ kind: 'boss-intro' })
+      return
+    }
+    if (station.kind === 'activity') {
+      this.startFlow({ kind: 'activity', id: station.activity ?? '', node: 'start' })
       return
     }
     const i = station.island
@@ -510,6 +516,17 @@ export class Ui {
         + `<p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback"></div>`
         + `<p class="d-note">${this.t('bonus.offer', { n: this.i18n.n(BONUS_XP) })} · ${this.t('bonus.note')}</p>`
       texts.push(spec.bonus.q)
+    } else if (f.kind === 'activity') {
+      const node = LANTERN[f.node] ?? LANTERN.start
+      const ending = isEnding(f.node)
+      const other = otherEnding(f.node)
+      html = head(`🏮 ${this.t('lantern.title')}`, this.t('lantern.title'), '🏮')
+        + `<div class="d-scene"><p class="d-setup"></p></div>`
+        + (ending ? `<div class="fb fb-right"><p>${this.t(node.lesson ?? '')}</p></div>` : '')
+        + `<div class="opts">${node.choices.map(c => `<button data-nav class="opt" data-act="lantern:${c.to}"><i>${ICON.check}</i><span>${this.t(c.label)}</span></button>`).join('')}</div>`
+        + (ending ? `<div class="d-actions">${other ? `<button data-nav class="btn" data-action="activity-other" data-to="${other}"><span>${this.t('lantern.tryOther')}</span></button>` : ''}<button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('lantern.done')}</span></button></div>` : '')
+      texts.push(this.t(node.text))
+      if (ending) texts.push(this.t(node.lesson ?? ''))
     } else if (f.kind === 'info') {
       html = head('', f.title, '🦉') + `<p class="d-setup"></p><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`
       texts.push(f.body)
@@ -525,9 +542,9 @@ export class Ui {
     // Player-visible content assigned as text, never HTML.
     const setup = body.querySelector('.d-setup')
     const question = body.querySelector('.d-question')
-    if (f.kind === 'decision' || f.kind === 'boss-intro' || f.kind === 'victory' || f.kind === 'info') {
+    if (f.kind === 'decision' || f.kind === 'boss-intro' || f.kind === 'victory' || f.kind === 'info' || f.kind === 'activity') {
       if (setup) setup.textContent = texts[0]
-      if (question && texts[1]) question.textContent = texts[1]
+      if (question && texts[1] && f.kind !== 'activity') question.textContent = texts[1]
     } else if (question) question.textContent = texts[0]
     if (f.kind === 'challenge') {
       const hint = body.querySelector('.challenge-hint')
@@ -659,6 +676,22 @@ export class Ui {
     this.renderOptions(k)
     this.speak(o.feedback)
     requestAnimationFrame(() => this.q<HTMLElement>('.d-feedback .btn')?.focus({ preventScroll: true }))
+  }
+
+  /** One step of a hub activity: `lantern:<node>`. Reaching an ending saves it, once. */
+  private activityStep(act: string): void {
+    const f = this.flow
+    if (!f || f.kind !== 'activity') return
+    const [id, node] = act.split(':')
+    if (id !== 'lantern' || !LANTERN[node]) return
+    f.node = node
+    this.audio.play('pop')
+    if (isEnding(node) && !this.save.data.activities.includes(id)) {
+      this.save.update({ activities: [...this.save.data.activities, id] })
+      this.audio.play('correct')
+      this.toast(this.t('lantern.saved'), 'info')
+    }
+    this.renderFlow()
   }
 
   private flowNext(): void {
@@ -808,10 +841,11 @@ export class Ui {
           <div class="map-stats"><span>${ICON.shield} ${this.i18n.n(p.shields.length)}/${this.i18n.n(SHIELDS_PER_ISLAND)}</span><span>${ICON.letter} ${this.i18n.n(p.letters.length)}/${this.i18n.n(LETTERS_PER_ISLAND)}</span><span>✉️ ${this.i18n.n(p.decisions.length)}/${this.i18n.n(spec.decisions.length)} ${this.t('map.decisions')}</span><span>❓ ${p.quizBest >= 0 ? `${this.i18n.n(p.quizBest)}/${this.i18n.n(spec.quiz.length)}` : '—'}</span></div></div>
         <div class="map-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}">${ICON.star}</i>`).join('')}</div></li>`
     }).join('')
+    const activityRows = ACTIVITIES.map(a => `<li class="map-node map-activity ${d.activities.includes(a.id) ? 'is-done' : 'is-open'}"><span class="map-emoji">${a.emoji}</span><div class="map-info"><b>${this.t(`station.${a.id}`)}</b><small>${d.activities.includes(a.id) ? this.t('map.done') : this.t('map.open')}</small></div></li>`).join('')
     const boss = d.bossDone ? this.t('map.bossDone') : this.progress.bossOpen ? this.t('map.bossOpen') : this.t('map.bossLocked')
     const challengeLine = d.challengeBest >= 0 ? this.t('challenge.best', { n: this.i18n.n(d.challengeBest), m: this.i18n.n(CHALLENGE.length) }) : this.t('challenge.locked')
     const challenge = `<li class="map-node map-challenge ${challengeUnlocked(d) ? 'is-open' : 'is-locked'}"><span class="map-emoji">${challengeUnlocked(d) ? '🕵️' : ICON.lock}</span><div class="map-info"><b>${this.t('challenge.title')}</b><small>${challengeLine}</small></div></li>`
-    this.q('.map-list').innerHTML = rows + challenge + `<li class="map-node map-boss ${d.bossDone ? 'is-done' : this.progress.bossOpen ? 'is-open' : 'is-locked'}"><span class="map-emoji">${this.progress.bossOpen ? '😈' : ICON.lock}</span><div class="map-info"><b>${this.t('map.boss')}</b><small>${boss}</small></div></li>`
+    this.q('.map-list').innerHTML = rows + challenge + activityRows + `<li class="map-node map-boss ${d.bossDone ? 'is-done' : this.progress.bossOpen ? 'is-open' : 'is-locked'}"><span class="map-emoji">${this.progress.bossOpen ? '😈' : ICON.lock}</span><div class="map-info"><b>${this.t('map.boss')}</b><small>${boss}</small></div></li>`
     this.q('.badge-grid').innerHTML = BADGES.map(b => {
       const has = d.badges.includes(b.id)
       return `<li class="${has ? 'has' : ''}" title="${b.desc}"><span>${has ? b.emoji : '❔'}</span><b>${b.name}</b><small>${b.desc}</small>${has ? '' : `<em>${ICON.lock}</em>`}</li>`
@@ -994,9 +1028,10 @@ export class Ui {
   // ─── events ─────────────────────────────────────────────────────────────
 
   private onClick(e: MouseEvent): void {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-theme-pick], [data-challenge]')
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-theme-pick], [data-challenge], [data-act]')
     if (!target) return
     this.audio.unlock()
+    if (target.dataset.act) return this.activityStep(target.dataset.act)
     if (target.dataset.challenge) return this.judgeChallenge(target.dataset.challenge === 'fake')
     if (target.dataset.opt !== undefined) return this.pick(Number(target.dataset.opt))
     if (target.dataset.hero) {
@@ -1090,6 +1125,7 @@ export class Ui {
         break
       }
       case 'flow-close': this.endFlow(); break
+      case 'activity-other': this.activityStep(`lantern:${target.dataset.to ?? 'start'}`); break
       case 'quiz-retake': {
         this.queue = this.queue.filter(x => x.kind !== 'island-done')
         const spec = ISLANDS[this.lastQuizIsland]
