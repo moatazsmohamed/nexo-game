@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import { Game } from '../src/game/game'
 import { ISLANDS } from '../src/game/content'
+import { placesFor } from '../src/game/layouts'
 import { World, bridgeEnds } from '../src/game/world'
 import { SaveStore } from '../src/engine/save'
 import { Progress } from '../src/game/progress'
@@ -22,6 +23,7 @@ beforeEach(() => {
     player: { root: { position: new THREE.Vector3(0, 1.2, 9) }, dashReadiness: 0.4 },
     cam: { yaw: 0 },
     world: {
+      islands: ISLANDS, islandPlaces: ISLANDS,
       islandAt: World.prototype.islandAt,
       stations: [
         ...ISLANDS.flatMap((spec, island) => [
@@ -49,6 +51,14 @@ function standOn(index: number): void {
 }
 
 describe('journey integration', () => {
+  it('passes the selected world geometry to navigation rather than the original ring', () => {
+    const places = ISLANDS.map((spec, i) => ({ ...spec, ...placesFor('factory')[i] }))
+    state.world.islands = state.world.islandPlaces = places
+    state.world.stations = [{ kind: 'decision', island: 0, pos: new THREE.Vector3(places[0].x, places[0].top + 1, places[0].z) }]
+    const target = state.target(state.player.root.position)
+    expect(target.pos).toEqual(bridgeEnds(places[0]).from)
+    expect(target.pos).not.toEqual(bridgeEnds(ISLANDS[0]).from)
+  })
   it('rejects locked, out-of-range, non-integer and non-number tracking requests', () => {
     for (const index of [1, 7, -1, 8, 0.5, NaN, Infinity, '0', undefined]) {
       expect(game.trackIsland(index as number)).toBe(false)

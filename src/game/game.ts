@@ -12,6 +12,7 @@ import { Collectibles } from './collectibles'
 import type { CompanionId } from './companions'
 import { CONFIG } from './config'
 import { ISLANDS } from './content'
+import type { LayoutId } from './layouts'
 import { Effects } from './fx'
 import { routeObjective, type JourneyHud, type NavigationTarget } from './navigation'
 import { ObjectiveBeacon } from './objective-beacon'
@@ -77,9 +78,10 @@ export class Game {
     private readonly audio: Audio,
     private readonly progress: Progress,
     private readonly hooks: GameHooks,
+    layoutId: LayoutId = 'ring',
   ) {
     this.physics = new Physics(CONFIG.player.gravity)
-    this.world = new World(this.physics, renderer.shadowMapSize)
+    this.world = new World(this.physics, renderer.shadowMapSize, layoutId)
     this.player = new Player(this.physics, this.world.spawn, [])
     this.cam = new FollowCamera(this.physics, this.player.collider)
     this.shields = new Collectibles('shield', this.world.shields, this.world.mats)
@@ -399,18 +401,18 @@ export class Game {
       // Revisiting a completed island prioritises its unfound rewards before quiz practice.
       if (tracked !== null && p.done) {
         const reward = this.nearestReward(pos, cur)
-        if (reward) return routeObjective(pos, reward, here)
+        if (reward) return routeObjective(pos, reward, here, this.world.islandPlaces)
       }
       const kind = p.decisions.length < ISLANDS[cur].decisions.length ? 'decision' : 'quiz'
       const st = this.world.stations.find(s => s.island === cur && s.kind === kind)
-      return st ? routeObjective(pos, { pos: st.pos, kind, island: cur }, here) : null
+      return st ? routeObjective(pos, { pos: st.pos, kind, island: cur }, here, this.world.islandPlaces) : null
     }
     if (this.progress.bossOpen && !this.progress.save.data.bossDone) {
       const st = this.world.stations.find(s => s.kind === 'boss')
-      return st ? routeObjective(pos, { pos: st.pos, kind: 'boss', island: -1 }, here) : null
+      return st ? routeObjective(pos, { pos: st.pos, kind: 'boss', island: -1 }, here, this.world.islandPlaces) : null
     }
     const reward = this.nearestReward(pos)
-    return reward ? routeObjective(pos, reward, here) : null
+    return reward ? routeObjective(pos, reward, here, this.world.islandPlaces) : null
   }
 
   private nearestReward(pos: THREE.Vector3, island?: number): NavigationTarget | null {

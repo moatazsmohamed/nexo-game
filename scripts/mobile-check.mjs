@@ -97,6 +97,9 @@ try {
 
   // A fresh context: do not open companions until AFTER disconnecting, to exercise lazy chunks.
   const offline = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  await offline.addInitScript(() => {
+    if (!localStorage.getItem('nexo.save')) localStorage.setItem('nexo.save', JSON.stringify({ version: 2, quality: 'low', muted: true }))
+  })
   const page = await offline.newPage(); watch(page)
   await title(page, origin + '/nexo/')
   await page.waitForFunction(() => document.documentElement.dataset.pwaState === 'ready', { timeout: 60000 })
@@ -112,8 +115,13 @@ try {
   await offline.setOffline(true)
   await page.reload()
   await page.waitForSelector('[data-screen="title"].is-active', { timeout: 60000 })
-  await page.click('.title-worlds [data-theme-pick="robots"]')
-  assert(await page.evaluate(() => window.__game.save.data.theme === 'robots'), 'new robot world unavailable offline')
+  for (const theme of ['ocean', 'robots']) {
+    const boot = await page.evaluate(() => performance.timeOrigin)
+    await page.click(`.title-worlds [data-theme-pick="${theme}"]`)
+    await page.waitForFunction(({ theme, boot }) => performance.timeOrigin !== boot && document.querySelector('[data-screen="title"].is-active') && window.__game?.save.data.theme === theme, { theme, boot }, { timeout: 60000 })
+    assert(await page.evaluate(theme => window.__game.save.data.theme === theme, theme), `${theme} world unavailable offline`)
+  }
+  results.offline.worlds = ['ocean', 'robots']
   results.offline.world = 'robots'
   await page.click('[data-screen="title"] [data-action="companions"]')
   await page.waitForFunction(() => document.querySelectorAll('.companion-card img').length === 12, { timeout: 30000 })
@@ -143,7 +151,8 @@ try {
   const buttons = await page.evaluate(() => [...document.querySelectorAll('[data-touch]')].map(el => { const r=el.getBoundingClientRect(); return { action:el.dataset.touch,x:r.x+r.width/2,y:r.y+r.height/2 } }))
   const jump = buttons.find(b => b.action === 'jump')
   await cdp.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{ x:jump.x,y:jump.y,id:2 }] })
-  await page.waitForTimeout(150)
+  // held() is sampled by Input.update on the next rendered frame, not synchronously on pointerdown.
+  await page.waitForFunction(() => window.__game.input.held('jump'), null, { timeout: 5000 })
   results.touch.jumpHeld = await page.evaluate(() => window.__game.input.held('jump'))
   assert(results.touch.jumpHeld, 'jump touch button not held')
   await page.setViewportSize({ width:844,height:390 })

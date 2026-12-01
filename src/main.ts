@@ -11,6 +11,7 @@ import { initPwa } from './engine/pwa'
 import { SaveStore, progressScore, type SaveData } from './engine/save'
 import type { Quality } from './engine/save'
 import type { Game } from './game/game'
+import { layoutOf } from './game/layouts'
 import { Progress } from './game/progress'
 import { TouchControls } from './ui/touch'
 import { Ui } from './ui/ui'
@@ -53,6 +54,11 @@ async function boot(): Promise<void> {
     document.body.dataset.theme = d.theme
     audio.setMusicTheme(d.theme)
     document.body.classList.toggle('reduce-motion', d.reducedMotion)
+    // Each world has its own map, built once: a world with another map means a fresh start of the page.
+    if (game && layoutOf(d.theme) !== game.world.layoutId) {
+      window.location.reload()
+      return
+    }
     if (game) {
       game.reducedMotion = d.reducedMotion
       game.setTheme(d.theme)
@@ -217,7 +223,7 @@ async function boot(): Promise<void> {
       input.unlockPointer()
       ui.bossPhaseDone()
     },
-  })
+  }, layoutOf(save.data.theme))
   applySettings(save.data)
   const g = game
 

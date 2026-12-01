@@ -1,6 +1,6 @@
 // End-to-end smoke test: builds must already exist in dist/ (`npm run build`).
 // Serves dist/, boots the game in headless Chromium, picks a hero, walks, answers a decision
-// and quiz through the real UI, switches all three worlds, and fails on any console error.
+// and quiz through the real UI, switches all current world maps, and fails on any console error.
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -73,8 +73,9 @@ try {
   // Exercise every current world; finish on story for the gameplay checks below.
   const worlds = await page.locator('.title-worlds [data-theme-pick]').evaluateAll(nodes => nodes.map(node => node.dataset.themePick).filter(id => id !== 'story'))
   for (const [i, id] of [...worlds, 'story'].entries()) {
+    const boot = await page.evaluate(() => performance.timeOrigin)
     await page.click(`.title-worlds [data-theme-pick="${id}"]`)
-    await page.waitForTimeout(500)
+    await page.waitForFunction(({ id, boot }) => performance.timeOrigin !== boot && document.querySelector('[data-screen="title"].is-active') && document.body.dataset.theme === id && window.__game?.save.data.theme === id, { id, boot }, { timeout: 60_000 })
     if ((await page.evaluate(() => document.body.dataset.theme)) !== id) throw new Error(`theme ${id} not applied`)
     if (id !== 'story') await page.screenshot({ path: `${out}/0${2 + i}-title-${id}.png` })
   }
@@ -182,10 +183,11 @@ try {
   await page.click('[data-screen="pause"] [data-action="settings"]')
   await page.waitForSelector('[data-screen="settings"].is-active')
   await page.click('.fs-world [data-theme-pick="neon"]')
-  await page.waitForTimeout(400)
-  await page.screenshot({ path: `${out}/12-settings-neon.png` })
-  await page.keyboard.press('Escape')
-  await page.click('[data-screen="pause"] [data-action="resume"]')
+  // A different world now owns a different physical map: the owner's layout feature reloads.
+  await page.waitForFunction(() => document.querySelector('[data-screen="title"].is-active') && window.__game?.save.data.theme === 'neon', null, { timeout: 60_000 })
+  await page.screenshot({ path: `${out}/12-neon-reloaded.png` })
+  await page.click('[data-screen="title"] [data-action="play"]')
+  await page.waitForSelector('[data-screen="hud"].is-active')
   await page.waitForTimeout(600)
   await page.screenshot({ path: `${out}/13-hud-neon.png` })
   await page.evaluate(() => window.__game.ui.push('guide'))
