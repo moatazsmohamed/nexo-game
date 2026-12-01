@@ -49,8 +49,8 @@ export class Input {
     on(window, 'keydown', e => {
       if (e.repeat) return
       this.method = 'keyboard'
-      // A focused dialog button owns Space; the browser activates it on keyup.
-      if (e.code === 'Space' && (e.target as HTMLElement | null)?.closest?.('[data-screen="dialog"] button')) return
+      // A focused menu button owns Space; the browser activates it on keyup.
+      if (e.code === 'Space' && (e.target as HTMLElement | null)?.closest?.('[data-screen]:not([data-screen="hud"]) button')) return
       this.keys.add(e.code)
       for (const [action, codes] of Object.entries(KEY_BINDINGS) as [Action, string[]][]) {
         if (codes.includes(e.code)) this.pressed_.add(action)

@@ -87,9 +87,9 @@ describe('controller input', () => {
 })
 
 describe('input lifecycle', () => {
-  it('leaves Space on a focused dialog button to the browser, but still jumps during play', () => {
+  it('leaves Space on a focused menu or dialog button to the browser, but still jumps during play', () => {
     const preventDefault = vi.fn()
-    emit('keydown', { code: 'Space', repeat: false, target: { closest: (selector: string) => selector === '[data-screen="dialog"] button' ? {} : null }, preventDefault })
+    emit('keydown', { code: 'Space', repeat: false, target: { closest: (selector: string) => selector === '[data-screen]:not([data-screen="hud"]) button' ? {} : null }, preventDefault })
     input.update()
     expect(preventDefault).not.toHaveBeenCalled()
     expect(input.consume('jump')).toBe(false)

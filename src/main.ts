@@ -1,6 +1,7 @@
 import './styles/main.css'
 import './styles/storyLantern.css'
 import './styles/paperPost.css'
+import './styles/heroRoster.css'
 import { Audio } from './engine/audio'
 import { Accounts } from './engine/accounts'
 import { I18n } from './engine/i18n'
@@ -120,6 +121,11 @@ async function boot(): Promise<void> {
       // Picking a preset by hand means the player wants that preset, not the governor's opinion.
       if (qualityChanged) patch = { ...patch, autoQuality: false }
       save.update(patch)
+      // An outfit change does not reset the environment, sound, camera or run.
+      if (patch.hero !== undefined && Object.keys(patch).length === 1) {
+        game?.setHero(save.data.hero)
+        return
+      }
       applySettings(save.data)
       if (qualityChanged) {
         resolutionScale = 1

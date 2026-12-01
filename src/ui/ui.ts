@@ -4,6 +4,7 @@ import type { Audio } from '../engine/audio'
 import type { I18n } from '../engine/i18n'
 import type { Input } from '../engine/input'
 import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
+import { HERO_IDS, isHero } from '../engine/heroes'
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
 import type { Compass, Hint } from '../game/game'
 import type { Progress, ProgressEvent } from '../game/progress'
@@ -101,6 +102,8 @@ export class Ui {
   private tipIndex = 0
   private prompt: Station | null = null
   private heroPick: Hero = 'boy'
+  private heroCommitted: Hero | null = null
+  private nickCommitted: string | null = null
   private quizTick = 0
   private lastHover: HTMLElement | null = null
   private lastTickSecond = -1
@@ -128,7 +131,7 @@ export class Ui {
     this.root.addEventListener('focusin', e => {
       if ((e.target as HTMLElement).matches('.btn, .seg button, .toggle, .opt, .card-pick')) this.audio.play('ui')
       const target = e.target as HTMLElement
-      const card = target.closest<HTMLElement>('.dialog-card[data-kind^="signal"], .dialog-card[data-kind^="lens"], .dialog-card[data-kind^="desk"], .dialog-card[data-kind="storybook"], .dialog-card[data-kind="paperpost"]')
+      const card = target.closest<HTMLElement>('.screen-hero .modal, .screen-settings .modal, .dialog-card[data-kind^="signal"], .dialog-card[data-kind^="lens"], .dialog-card[data-kind^="desk"], .dialog-card[data-kind="storybook"], .dialog-card[data-kind="paperpost"]')
       if (card) {
         // Scroll only the inner card, not the game/embedding page; focus remains visible on phones.
         const frame = card.getBoundingClientRect()
@@ -240,18 +243,56 @@ export class Ui {
   }
 
   private renderHero(): void {
-    for (const b of this.qa<HTMLElement>('[data-hero]')) b.setAttribute('aria-pressed', String(b.dataset.hero === this.heroPick))
-    const input = this.q<HTMLInputElement>('.nick-input')
-    if (!input.value) input.value = this.save.data.playerName
+    // Opening is a fresh draft of the current save, including cloud pulls and replays.
+    this.heroPick = this.save.data.hero
+    this.heroCommitted = this.save.data.hero
+    this.nickCommitted = this.save.data.playerName
+    const input = this.q<HTMLInputElement>('.screen-hero .nick-input')
+    input.value = this.save.data.playerName
+    input.removeAttribute('aria-invalid')
+    this.refreshHeroSelection('initial')
+    this.refreshPortraits()
     this.q('.nick-error').classList.add('is-hidden')
     this.refreshAccountStatus()
   }
 
+  /** Only a changed committed value replaces a draft; ordinary settings refreshes do not. */
+  private syncHeroSave(): void {
+    const d = this.save.data
+    if (this.heroCommitted !== d.hero) {
+      this.heroCommitted = d.hero
+      this.heroPick = d.hero
+      this.refreshHeroSelection('initial')
+    }
+    if (this.nickCommitted !== d.playerName) {
+      this.nickCommitted = d.playerName
+      this.q<HTMLInputElement>('.screen-hero .nick-input').value = d.playerName
+    }
+    this.refreshHeroSelection('settings')
+  }
+
+  /** Update existing nodes in place: portraits, focus and the typed nickname stay intact. */
+  private refreshHeroSelection(mode: 'initial' | 'settings'): void {
+    const selected = mode === 'initial' ? this.heroPick : this.save.data.hero
+    const attr = mode === 'initial' ? 'data-hero' : 'data-settings-hero'
+    const host = this.q<HTMLElement>(`[data-hero-roster="${mode}"]`)
+    for (const button of host.querySelectorAll<HTMLButtonElement>(`[${attr}]`)) {
+      button.setAttribute('aria-pressed', String(button.getAttribute(attr) === selected))
+    }
+    const name = this.t(`hero.${selected}`)
+    const bio = this.t(`hero.bio.${selected}`)
+    const nameEl = host.querySelector<HTMLElement>('.hero-selected-name')!
+    const bioEl = host.querySelector<HTMLElement>('.hero-selected-bio')!
+    if (nameEl.textContent !== name) nameEl.textContent = name
+    if (bioEl.textContent !== bio) bioEl.textContent = bio
+  }
+
   private confirmHero(): void {
-    const input = this.q<HTMLInputElement>('.nick-input')
+    const input = this.q<HTMLInputElement>('.screen-hero .nick-input')
     const nick = input.value.trim().replace(/\s+/g, ' ').slice(0, 16)
     if (nick.length < 2) {
       this.q('.nick-error').classList.remove('is-hidden')
+      input.setAttribute('aria-invalid', 'true')
       this.audio.play('wrong')
       input.focus()
       return
@@ -1247,6 +1288,8 @@ export class Ui {
 
   /** The little status label in Settings, and the hero button that opens the account screen. */
   refreshAccountStatus(): void {
+    this.syncHeroSave()
+    this.refreshPortraits()
     const account = this.accounts.account
     const el = this.root.querySelector('.account-status')
     if (el) el.textContent = account ? account.nickname : this.t('account.none')
@@ -1308,7 +1351,7 @@ export class Ui {
   // ─── events ─────────────────────────────────────────────────────────────
 
   private onClick(e: MouseEvent): void {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-theme-pick], [data-challenge], [data-lens-spot], [data-desk-source]')
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-settings-hero], [data-theme-pick], [data-challenge], [data-lens-spot], [data-desk-source]')
     if (!target || (target as HTMLButtonElement).disabled) return
     this.audio.unlock()
     if (target.dataset.deskSource !== undefined) {
@@ -1322,9 +1365,18 @@ export class Ui {
     }
     if (target.dataset.challenge) return this.judgeChallenge(target.dataset.challenge === 'fake')
     if (target.dataset.opt !== undefined) return this.pick(Number(target.dataset.opt))
-    if (target.dataset.hero) {
-      this.heroPick = target.dataset.hero as Hero
-      this.renderHero()
+    if (target.dataset.settingsHero !== undefined) {
+      if (this.screen !== 'settings' || !isHero(target.dataset.settingsHero)) return
+      // Cosmetic switch only: never restart or rewrite the nickname/progress.
+      this.actions.settings({ hero: target.dataset.settingsHero })
+      this.syncHeroSave()
+      this.audio.play('ui')
+      return
+    }
+    if (target.dataset.hero !== undefined) {
+      if (this.screen !== 'hero' || !isHero(target.dataset.hero)) return
+      this.heroPick = target.dataset.hero
+      this.refreshHeroSelection('initial')
       this.audio.play('ui')
       return
     }
@@ -1364,6 +1416,7 @@ export class Ui {
       case 'suggest': {
         const input = this.q<HTMLInputElement>('.nick-input')
         input.value = NICKS[Math.floor(Math.random() * NICKS.length)]
+        input.removeAttribute('aria-invalid')
         this.q('.nick-error').classList.add('is-hidden')
         break
       }
@@ -1493,6 +1546,10 @@ export class Ui {
 
   private onInput(e: Event): void {
     const el = e.target as HTMLInputElement
+    if (el.matches('.nick-input') && el.value.trim().length >= 2) {
+      this.q('.nick-error').classList.add('is-hidden')
+      el.removeAttribute('aria-invalid')
+    }
     if (el.type !== 'range') return
     el.style.setProperty('--fill', `${((Number(el.value) - Number(el.min)) / (Number(el.max) - Number(el.min))) * 100}%`)
     this.actions.settings({ [el.name]: Number(el.value) } as Partial<SaveData>)
@@ -1500,6 +1557,24 @@ export class Ui {
 
   private onKey(e: KeyboardEvent): void {
     if (this.screen === 'hud' || this.screen === 'boot') return
+    // Use the visual grid for arrow navigation, leaving Tab and confirmation native.
+    if ((this.screen === 'hero' || this.screen === 'settings') && /^Arrow(Left|Right|Up|Down)$/.test(e.code)) {
+      const card = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-hero], [data-settings-hero]')
+      const grid = card?.closest<HTMLElement>('.hero-cards')
+      if (card && grid) {
+        const cards = [...grid.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+        const at = cards.indexOf(card)
+        if (at >= 0 && cards.length > 1) {
+          const columns = cards.filter(item => Math.abs(item.offsetTop - cards[0].offsetTop) <= 1).length
+          const stride = columns > 0 && columns < cards.length ? columns : 1
+          const horizontal = getComputedStyle(grid).direction === 'rtl' ? -1 : 1
+          const step = e.code === 'ArrowRight' ? horizontal : e.code === 'ArrowLeft' ? -horizontal : e.code === 'ArrowDown' ? stride : -stride
+          e.preventDefault()
+          cards[(at + step + cards.length) % cards.length].focus({ preventScroll: true })
+          return
+        }
+      }
+    }
     const typing = (e.target as HTMLElement).matches?.('input[type="text"]')
     if (this.screen === 'dialog' && !typing && /^Digit[1-4]$/.test(e.code)) {
       this.pick(Number(e.code.slice(5)) - 1)
@@ -1619,6 +1694,16 @@ export class Ui {
     const toggle = (setting: string, label: string) =>
       `<div class="row"><span data-i18n="${label}"></span><button data-nav class="toggle" data-setting="${setting}" aria-pressed="false"><i></i><span></span></button></div>`
     const logo = `<div class="logo"><img class="logo-img logo-light" src="./ui/logo-full-light.webp" alt="NEXO"><img class="logo-img logo-dark" src="./ui/logo-full-dark.webp" alt="NEXO"></div>`
+    const roster = (mode: 'initial' | 'settings') => `<div class="hero-roster" data-hero-roster="${mode}">
+      <div class="hero-cards" role="group" data-i18n-label="hero.roster">
+        ${HERO_IDS.map(id => `<button type="button" data-nav class="card-pick hero-card" ${mode === 'initial' ? 'data-hero' : 'data-settings-hero'}="${id}" data-i18n-label="hero.${id}" aria-pressed="false">
+          <img data-portrait="${id}" src="./ui/portrait-${id}-${this.save.data.theme}.webp" alt="" width="240" height="240" decoding="async">
+          <b data-i18n="hero.${id}"></b><span class="hero-active-label" data-i18n="hero.active" aria-hidden="true"></span><i class="pick-check" aria-hidden="true">${ICON.check}</i>
+        </button>`).join('')}
+      </div>
+      <div class="hero-selected" role="status" aria-live="polite" aria-atomic="true"><b class="hero-selected-name"></b><p class="hero-selected-bio"></p></div>
+      <p class="hero-equal" data-i18n="hero.equal"></p>
+    </div>`
     return /* html */ `
 <section class="screen screen-boot is-active" data-screen="boot">
   <div class="boot-sky" aria-hidden="true">
@@ -1659,14 +1744,11 @@ export class Ui {
 <section class="screen screen-hero screen-modal" data-screen="hero">
   <div class="modal modal-wide">
     <h2 class="modal-title" data-i18n="hero.title"></h2>
-    <div class="hero-cards">
-      <button data-nav class="card-pick hero-card" data-hero="boy" aria-pressed="true"><img data-portrait="boy" src="./ui/portrait-boy-story.webp" alt=""><b data-i18n="hero.boy"></b><i class="pick-check">${ICON.check}</i></button>
-      <button data-nav class="card-pick hero-card" data-hero="girl" aria-pressed="false"><img data-portrait="girl" src="./ui/portrait-girl-story.webp" alt=""><b data-i18n="hero.girl"></b><i class="pick-check">${ICON.check}</i></button>
-    </div>
+    ${roster('initial')}
     <label class="nick"><span data-i18n="hero.nick"></span>
-      <div class="nick-row"><input data-nav class="nick-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" data-i18n-placeholder="hero.placeholder"><button data-nav class="btn btn-small" data-action="suggest"><span>🎲 <b data-i18n="hero.suggest"></b></span></button></div>
+      <div class="nick-row"><input data-nav class="nick-input" aria-describedby="hero-nickname-error" type="text" maxlength="16" autocomplete="off" spellcheck="false" data-i18n-placeholder="hero.placeholder"><button data-nav class="btn btn-small" data-action="suggest"><span>🎲 <b data-i18n="hero.suggest"></b></span></button></div>
     </label>
-    <p class="nick-error is-hidden" role="alert" data-i18n="hero.needNick"></p>
+    <p id="hero-nickname-error" class="nick-error is-hidden" role="alert" data-i18n="hero.needNick"></p>
     <div class="account-line">
       <p class="note">☁️ <span data-i18n="account.heroLine"></span></p>
       <div class="d-actions"><button data-nav class="btn btn-small" data-action="account"><span class="account-hero-label" data-i18n="account.create"></span></button></div>
@@ -1723,6 +1805,7 @@ export class Ui {
 <section class="screen screen-settings screen-modal" data-screen="settings">
   <div class="modal modal-wide">
     <h2 class="modal-title" data-i18n="settings.title"></h2>
+    <fieldset class="fs-heroes"><legend data-i18n="hero.roster"></legend>${roster('settings')}</fieldset>
     <fieldset class="fs-world"><legend data-i18n="settings.world"></legend><div class="theme-picker"></div></fieldset>
     <div class="settings-grid">
       <fieldset><legend data-i18n="settings.audio"></legend>

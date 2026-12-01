@@ -2,12 +2,13 @@ import * as THREE from 'three'
 import { RAPIER, type Physics } from '../engine/physics'
 import { CONFIG } from './config'
 import { tuning } from './tuning'
+import type { Hero } from '../engine/heroes'
+import { populateNewHero, releaseAvatarResources } from './heroModel'
 /** Moving platforms the player can ride (none in this level, kept for the controller). */
 export type MovingPlatform = { body: RAPIER.RigidBody; delta: THREE.Vector3; half: THREE.Vector3 }
 
 export type PlayerIntent = { moveX: number; moveY: number; sprint: boolean; jumpPressed: boolean; jumpHeld: boolean; dashPressed: boolean }
 export type PlayerEvent = { type: 'jump' } | { type: 'land'; impact: number } | { type: 'dash' }
-
 const P = CONFIG.player
 const UP = new THREE.Vector3(0, 1, 0)
 
@@ -230,9 +231,17 @@ export class Player {
     }
   }
 
-  /** Rebuild the procedural hero (boy: curly hair + orange scarf; girl: ponytail + yellow scarf). */
-  setHero(hero: 'boy' | 'girl'): void {
+  /** Replace only the costume; physics and the animated model transform stay intact. */
+  setHero(hero: Hero): void {
+    if (this.model.userData.hero === hero) return
+    releaseAvatarResources(this.model)
     this.model.clear()
+    this.model.name = 'player-avatar'
+    this.model.userData.hero = hero
+    if (hero !== 'boy' && hero !== 'girl') {
+      this.limbs = populateNewHero(this.model, hero)
+      return
+    }
     const m = (color: string, rough = 0.7) => new THREE.MeshStandardMaterial({ color, roughness: rough })
     const skin = m('#c98a5e', 0.6)
     const hair = m('#2a1a12', 0.8)
@@ -272,11 +281,13 @@ export class Player {
     this.limbs = []
     for (const sx of [-1, 1]) {
       const arm = new THREE.Group()
+      arm.name = `arm-${sx < 0 ? 'left' : 'right'}`
       arm.position.set(sx * 0.38, -0.08, 0)
       add(new THREE.CapsuleGeometry(0.09, 0.3, 4, 8), hoodie, 0, -0.2, 0, arm)
       add(new THREE.SphereGeometry(0.09, 8, 6), skin, 0, -0.42, 0, arm)
       this.model.add(arm)
       const leg = new THREE.Group()
+      leg.name = `leg-${sx < 0 ? 'left' : 'right'}`
       leg.position.set(sx * 0.15, -0.6, 0)
       add(new THREE.CapsuleGeometry(0.1, 0.16, 4, 8), pants, 0, -0.1, 0, leg)
       add(new THREE.BoxGeometry(0.18, 0.12, 0.3), shoe, 0, -0.26, -0.04, leg)
