@@ -41,31 +41,34 @@ describe('hub activities', () => {
   })
 })
 
-describe('Paper Post', () => {
-  it('has every text in both languages', async () => {
-    const { postKeys } = await import('../src/game/activities')
-    for (const key of postKeys()) {
-      expect((en as Record<string, string>)[key], `en ${key}`).toBeTruthy()
-      expect((ar as Record<string, string>)[key], `ar ${key}`).toBeTruthy()
+describe('card activities', () => {
+  it('have every text in both languages', async () => {
+    const { CARD_ACTIVITIES, cardKeys } = await import('../src/game/activities')
+    for (const id of Object.keys(CARD_ACTIVITIES) as (keyof typeof CARD_ACTIVITIES)[]) {
+      for (const key of cardKeys(id)) {
+        expect((en as Record<string, string>)[key], `en ${key}`).toBeTruthy()
+        expect((ar as Record<string, string>)[key], `ar ${key}`).toBeTruthy()
+      }
+      expect((en as Record<string, string>)[`station.${id}`]).toBeTruthy()
+      expect((ar as Record<string, string>)[`owl.near.${id}`]).toBeTruthy()
     }
   })
 
-  it('accepts the right stamp and explains a wrong one', async () => {
-    const { POST_CARDS, AUDIENCES, postAnswer, postView } = await import('../src/game/activities')
-    POST_CARDS.forEach((c, n) => {
-      for (const a of AUDIENCES) {
-        const next = postAnswer(n, a)
-        const v = postView(next)
-        expect(v?.kind).toBe(a === c.correct ? 'good' : 'wrong')
-      }
-    })
-    expect(postView('ok2')).toMatchObject({ kind: 'good', last: true })
-    expect(postView('w0:me')).toBeNull()
-    expect(postView('nope')).toBeNull()
+  it('accept the right choice and explain a wrong one', async () => {
+    const { CARD_ACTIVITIES, cardAnswer, cardView } = await import('../src/game/activities')
+    for (const id of Object.keys(CARD_ACTIVITIES) as (keyof typeof CARD_ACTIVITIES)[]) {
+      const spec = CARD_ACTIVITIES[id]
+      spec.cards.forEach((right, n) => {
+        for (const o of spec.options) expect(cardView(id, cardAnswer(id, n, o))?.kind).toBe(o === right ? 'good' : 'wrong')
+      })
+      expect(cardView(id, `ok${spec.cards.length - 1}`)).toMatchObject({ kind: 'good', last: true })
+      expect(cardView(id, 'w0:' + spec.cards[0])).toBeNull()
+      expect(cardView(id, 'nope')).toBeNull()
+    }
   })
 
-  it('uses each audience as the right answer at least once', async () => {
-    const { POST_CARDS } = await import('../src/game/activities')
-    expect(new Set(POST_CARDS.map(c => c.correct)).size).toBe(3)
+  it('use every option as the right answer once, so guessing the same one does not win', async () => {
+    const { CARD_ACTIVITIES } = await import('../src/game/activities')
+    for (const spec of Object.values(CARD_ACTIVITIES)) expect(new Set(spec.cards).size).toBe(spec.options.length)
   })
 })
