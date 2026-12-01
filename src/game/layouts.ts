@@ -10,7 +10,7 @@ import { ISLANDS } from './content'
 import type { ThemeId } from '../engine/save'
 
 export type Place = { x: number; z: number; top: number; r: number }
-export type LayoutId = 'ring' | 'factory' | 'archipelago' | 'skyline'
+export type LayoutId = 'ring' | 'factory' | 'archipelago' | 'skyline' | 'trail'
 
 /** The hub every layout is built around. */
 export const HUB_PLACE = { x: 0, z: 0, top: 0, r: 15 }
@@ -19,7 +19,7 @@ export const HUB_PLACE = { x: 0, z: 0, top: 0, r: 15 }
 export const LAYOUT_OF_THEME: Record<ThemeId, LayoutId> = {
   story: 'ring',
   neon: 'skyline',
-  paper: 'ring',
+  paper: 'trail',
   robots: 'factory',
   ocean: 'archipelago',
 }
@@ -60,7 +60,16 @@ const SKYLINE: Place[] = [
   polar(100, 40, 1, 10), polar(150, 58, 5, 11), polar(195, 42, 3, 10), polar(240, 58, 4, 12),
 ]
 
-export const LAYOUTS: Record<LayoutId, Place[]> = { ring: RING, factory: FACTORY, archipelago: ARCHIPELAGO, skyline: SKYLINE }
+/**
+ * Paper Sky: a paper trail. The islands fan out over one side of the hub, like a folded paper
+ * airplane's path, in two staggered rows; the other side of the hub is open sky.
+ */
+const TRAIL: Place[] = [
+  polar(200, 38, 2, 10), polar(250, 38, 3, 10), polar(300, 38, 3, 10), polar(350, 38, 4, 10),
+  polar(225, 57, 3, 9), polar(275, 57, 4, 9), polar(325, 57, 5, 9), polar(15, 57, 5, 9),
+]
+
+export const LAYOUTS: Record<LayoutId, Place[]> = { ring: RING, factory: FACTORY, archipelago: ARCHIPELAGO, skyline: SKYLINE, trail: TRAIL }
 
 export function placesFor(id: LayoutId): Place[] {
   return LAYOUTS[id] ?? RING
