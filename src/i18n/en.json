@@ -221,5 +221,18 @@
   "account.heroLine": "Create an account so your progress is saved and comes back on any device.",
   "account.heroSignedIn": "Account: {name}",
   "account.row": "Account",
-  "account.none": "No account on this device"
+  "account.none": "No account on this device",
+  "station.lantern": "Story Lantern",
+  "owl.near.lantern": "This is the Story Lantern! Press Talk to hear a short story.",
+  "lantern.title": "Story Lantern",
+  "lantern.tryOther": "Try the other ending",
+  "lantern.done": "Done",
+  "lantern.saved": "You finished the Story Lantern ✨",
+  "lantern.start": "The lantern glows and tells a story: Sami was playing with his team when one of them sent hurtful words in the chat. Sami went quiet and left the game. You can see he is upset.",
+  "lantern.start.check": "Message Sami privately and check on him",
+  "lantern.start.adult": "Ask a grown-up we trust for help",
+  "lantern.check": "You wrote to Sami: \"I saw what happened, and I am with you. Want to talk?\" Sami replied after a while and thanked you. He felt he was not alone. Together you decided to tell a grown-up.",
+  "lantern.check.lesson": "A kind word makes a big difference. And if it is a big problem, tell a grown-up together. It is not Sami's fault.",
+  "lantern.adult": "You went to your teacher and told them what happened to Sami. The teacher thanked you, spoke to Sami calmly, and helped him report the hurtful words and leave the chat that was upsetting him.",
+  "lantern.adult.lesson": "Asking for help is not betrayal, it is brave. Grown-ups can fix things we cannot fix alone. It is not Sami's fault."
 }
