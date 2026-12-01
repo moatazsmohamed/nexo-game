@@ -6,14 +6,16 @@ import { Materials, type Role, type Theme } from './themes'
 import { NeonScenery } from './neonScenery'
 import { SignalBeacon } from './signalBeacon'
 import { ThemeStands, THEME_STAND_SITE } from './themeStands'
+import { DistrictWorld } from './districtWorld'
+import type { DistrictProgress, DistrictStop } from './district'
 
 /**
  * Procedural «جُزُر نِكسو»: a central plaza with the Cloud Tower, one themed island per topic on cloud
  * bridges, stations (decision mailbox, quiz gate) and collectible spots. Built from primitives
  * with a seeded RNG; every mesh takes a shared role material so themes repaint without rebuilds.
  */
-export type StationKind = 'decision' | 'quiz' | 'boss' | 'signal' | 'storybook' | 'paperpost'
-export type Station = { kind: StationKind; island: number; pos: THREE.Vector3; mesh: THREE.Object3D }
+export type StationKind = 'decision' | 'quiz' | 'boss' | 'signal' | 'storybook' | 'paperpost' | 'district'
+export type Station = { kind: StationKind; island: number; pos: THREE.Vector3; mesh: THREE.Object3D; stop?: DistrictStop }
 export type Spot = { island: number; index: number; pos: THREE.Vector3 }
 
 /** Hub activities are optional and exclusive; island stations retain their existing rules. */
@@ -50,6 +52,8 @@ export class World {
   readonly hemi: THREE.HemisphereLight
   readonly mats = new Materials()
   readonly spawn = new THREE.Vector3(0, 1.2, 9)
+  readonly districtSpawn: THREE.Vector3
+  private readonly district: DistrictWorld
   readonly stations: Station[] = []
   readonly shields: Spot[] = []
   readonly letters: Spot[] = []
@@ -111,6 +115,11 @@ export class World {
       this.scene.add(mesh)
       this.stations.push({ kind, island: -1, pos: mesh.position.clone().setY(HUB.top + 1), mesh })
     }
+    // Completely separate ground and collision region; classic travel/spawn remains unchanged.
+    this.district = new DistrictWorld(this.physics)
+    this.districtSpawn = this.district.spawn.clone()
+    this.scene.add(this.district.root)
+    for (const station of this.district.stations) this.stations.push({ kind: 'district', island: -1, ...station })
   }
 
   // ─── runtime ───────────────────────────────────────────────────────────
@@ -136,7 +145,16 @@ export class World {
     this.keepsakes.story.visible = theme.id === 'story'
     this.keepsakes.paper.visible = theme.id === 'paper'
     if (theme.id === 'neon') for (const b of this.barriers) b.mesh.children[0].scale.y = 1
+    this.district.applyTheme(theme)
   }
+
+  /** Hide both the district root and every interaction mesh in classic mode. */
+  setDistrictActive(active: boolean): void { this.district.setActive(active) }
+
+  /** Project saved optional district progress without modifying classic gates. */
+  setDistrictProgress(state: DistrictProgress): void { this.district.setProgress(state) }
+
+  animateDistrict(dt: number, reducedMotion: boolean): void { this.district.animate(dt, reducedMotion) }
 
   /** Restore optional hub progress without allocating or rebuilding station geometry. */
   setSignalLights(count: number): void {

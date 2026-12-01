@@ -53,6 +53,8 @@ async function openGame(context, errors) {
   page.on('requestfailed', r => errors.push(`request failed: ${r.url()} ${r.failure()?.errorText}`))
   await page.goto(url)
   await page.waitForSelector('[data-screen="title"].is-active', { timeout: 40_000 })
+  // Fresh saves now default to the street district; this harness owns the classic campaign.
+  await page.click("[data-screen='title'] [data-adventure-mode='classic']")
   await page.evaluate(async () => {
     await document.fonts.ready
     if (document.documentElement.dir !== 'rtl') throw new Error('page is not RTL')

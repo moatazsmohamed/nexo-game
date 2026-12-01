@@ -18,6 +18,11 @@ import { mountStoryLantern } from './storyLantern'
 import { mountPaperPost } from './paperPost'
 import { DESK_CASES, assessDeskCase, type Verdict } from '../game/verificationDesk'
 import { renderVerificationDeskInvitation, renderVerificationDeskResult, renderVerificationDeskView, updateVerificationDeskView, type DeskSourceId } from './verificationDeskView'
+import { DISTRICT_STOPS, isDistrictStop, advanceDistrict, nextDistrictStop, districtStopDone, districtMissionCount, type DistrictStop, type DistrictAction, type DistrictProgress } from '../game/district'
+import { mountDistrictView } from './districtView'
+import { mountStreetView } from './streetView'
+import '../styles/districtNavigation.css'
+import { DISTRICT_LAYOUT } from '../game/districtWorld'
 
 export type Screen = 'boot' | 'title' | 'hero' | 'hud' | 'pause' | 'settings' | 'heroes' | 'map' | 'guide' | 'dialog' | 'account'
 
@@ -63,6 +68,7 @@ function isThemeActivity(kind: string | undefined): kind is ThemeActivity {
 }
 
 type Flow =
+  | { kind: 'district'; stop: DistrictStop }
   | { kind: ThemeActivity }
   | { kind: 'decision'; island: number; order: number[]; seed: number; at: number; answered: boolean; review: boolean }
   | { kind: 'quiz'; island: number; qs: { q: Question; opts: Option[] }[]; at: number; correct: number; shownAt: number; answered: boolean; speed: number }
@@ -107,6 +113,8 @@ export class Ui {
   private quizTick = 0
   private lastHover: HTMLElement | null = null
   private lastTickSecond = -1
+  private lastCompass: Compass | null = null
+  private lastIsland = -1
 
   constructor(
     private readonly i18n: I18n,
@@ -131,7 +139,7 @@ export class Ui {
     this.root.addEventListener('focusin', e => {
       if ((e.target as HTMLElement).matches('.btn, .seg button, .toggle, .opt, .card-pick')) this.audio.play('ui')
       const target = e.target as HTMLElement
-      const card = target.closest<HTMLElement>('.screen-hero .modal, .screen-settings .modal, .dialog-card[data-kind^="signal"], .dialog-card[data-kind^="lens"], .dialog-card[data-kind^="desk"], .dialog-card[data-kind="storybook"], .dialog-card[data-kind="paperpost"]')
+      const card = target.closest<HTMLElement>('.screen-hero .modal, .screen-settings .modal, .dialog-card[data-kind^="signal"], .dialog-card[data-kind^="lens"], .dialog-card[data-kind^="desk"], .dialog-card[data-kind="storybook"], .dialog-card[data-kind="paperpost"], .dialog-card[data-kind="district"]')
       if (card) {
         // Scroll only the inner card, not the game/embedding page; focus remains visible on phones.
         const frame = card.getBoundingClientRect()
@@ -149,6 +157,36 @@ export class Ui {
 
   private t(key: string, vars?: Record<string, string | number>): string {
     return this.i18n.t(key, vars)
+  }
+
+  /** Old test doubles without an adventureMode are intentionally classic. */
+  private isDistrict(): boolean {
+    return this.save?.data?.adventureMode === 'district'
+  }
+
+  private districtProgressText(): string {
+    return this.t('district.progress', { n: this.i18n.n(districtMissionCount(this.save.data.district)), m: this.i18n.n(9) })
+  }
+
+  private districtObjective(): string {
+    const stop = nextDistrictStop(this.save.data.district)
+    return stop ? this.t(`district.hint.${stop}`) : this.t('district.allDone')
+  }
+
+  /** Refresh existing buttons in place, preserving keyboard/gamepad focus. */
+  private renderAdventureModes(): void {
+    for (const screen of ['title', 'settings'] as const) {
+      const host = this.q(`[data-screen="${screen}"]`)
+      host.dataset.currentAdventure = this.isDistrict() ? 'district' : 'classic'
+      for (const button of host.querySelectorAll<HTMLButtonElement>('button[data-adventure-mode]')) {
+        button.setAttribute('aria-pressed', String(button.dataset.adventureMode === (this.isDistrict() ? 'district' : 'classic')))
+      }
+      const detail = host.querySelector<HTMLElement>('.adventure-description')
+      if (detail) detail.textContent = this.t(this.isDistrict() ? 'district.intro' : 'district.classicHint')
+      const status = host.querySelector<HTMLElement>('.adventure-progress')
+      if (status) status.textContent = this.isDistrict() ? this.districtProgressText() : this.t('district.new')
+    }
+    document.title = this.t(this.isDistrict() ? 'district.title' : 'game.docTitle')
   }
 
   // ─── screens ────────────────────────────────────────────────────────────
@@ -218,7 +256,11 @@ export class Ui {
     const lv = levelInfo(d.xp).level
     const sum = this.q('.title-summary')
     sum.classList.toggle('is-hidden', !d.started)
-    sum.innerHTML = d.started ? `<span class="chip">${ICON.star} ${this.i18n.n(totalStars(d))} / ${this.i18n.n(ISLANDS.length * 3)}</span><span class="chip">${this.t('hud.level', { n: this.i18n.n(lv) })}</span>` : ''
+    sum.innerHTML = d.started ? this.isDistrict() ? '<span class="chip district-title-progress"></span>' : `<span class="chip">${ICON.star} ${this.i18n.n(totalStars(d))} / ${this.i18n.n(ISLANDS.length * 3)}</span><span class="chip">${this.t('hud.level', { n: this.i18n.n(lv) })}</span>` : ''
+    const districtSummary = sum.querySelector('.district-title-progress')
+    if (districtSummary) districtSummary.textContent = this.districtProgressText()
+    this.q('.screen-title .tagline').textContent = this.t(this.isDistrict() ? 'district.title' : 'game.tagline')
+    this.renderAdventureModes()
     this.renderThemes()
   }
 
@@ -305,12 +347,23 @@ export class Ui {
 
   updateHud(compass: Compass | null, island: number, frameSeconds: number): void {
     const d = this.save.data
+    this.lastCompass = compass
+    this.lastIsland = island
+    const district = this.isDistrict()
+    this.q('.screen-hud').dataset.currentAdventure = district ? 'district' : 'classic'
+    this.q('.hud-player').classList.toggle('is-hidden', district)
+    this.q('.hud-stars').classList.toggle('is-hidden', district)
     const lv = levelInfo(d.xp)
     this.set('level', this.t('hud.level', { n: this.i18n.n(lv.level) }))
     this.q<HTMLElement>('.xp-bar i').style.transform = `scaleX(${lv.span ? lv.into / lv.span : 1})`
     this.set('xp', `${this.i18n.n(lv.into)} / ${this.i18n.n(lv.span)} XP`)
     this.set('stars', `${this.i18n.n(totalStars(d))}`)
-    if (island >= 0) {
+    if (district) {
+      const stop = this.prompt?.kind === 'district' ? this.prompt.stop : compass?.kind === 'district' ? compass.stop : null
+      this.set('place', stop && isDistrictStop(stop) ? this.t(`district.${stop}`) : this.t('district.title'))
+      this.set('district-progress', this.districtProgressText())
+      this.q('.hud-boss').classList.remove('is-active')
+    } else if (island >= 0) {
       const spec = ISLANDS[island]
       const p = this.progress.island(island)
       this.set('place', `${spec.emoji} ${spec.name}`)
@@ -319,13 +372,16 @@ export class Ui {
     } else {
       this.set('place', `☁️ ${this.t('hud.hub')}`)
     }
-    this.q('.hud-counts').classList.toggle('is-hidden', island < 0)
+    this.q('.hud-counts').classList.toggle('is-hidden', district || island < 0)
+    this.q('.hud-district-progress').classList.toggle('is-hidden', !district)
 
     const c = this.q<HTMLElement>('.hud-compass')
+    if (district && compass?.kind !== 'district') compass = null
+    if (!district && compass?.kind === 'district') compass = null
     c.classList.toggle('is-hidden', !compass)
     if (compass) {
       this.q<HTMLElement>('.hud-compass-arrow').style.transform = `rotate(${-compass.angle}rad)`
-      const label = compass.kind === 'bridge' ? this.t('target.bridge', { island: ISLANDS[compass.island].name }) : this.t(`target.${compass.kind}`)
+      const label = compass.kind === 'district' ? (compass.stop && isDistrictStop(compass.stop) ? this.t(`district.${compass.stop}`) : this.t('district.title')) : compass.kind === 'bridge' ? this.t('target.bridge', { island: ISLANDS[compass.island].name }) : this.t(`target.${compass.kind}`)
       this.set('target', `${label} · ${this.t('hud.meters', { n: this.i18n.n(Math.round(compass.distance)) })}`)
     }
 
@@ -333,7 +389,7 @@ export class Ui {
     if (d.hints && this.screen === 'hud') {
       this.owlIdle -= frameSeconds
       if (this.owlIdle <= 0) {
-        this.owlSay(OWL_TIPS[this.tipIndex++ % OWL_TIPS.length])
+        this.owlSay(district ? this.districtObjective() : OWL_TIPS[this.tipIndex++ % OWL_TIPS.length])
         this.owlIdle = 40
       }
     }
@@ -354,10 +410,13 @@ export class Ui {
 
   welcome(): void {
     this.owlIdle = 25
-    window.setTimeout(() => this.owlSay(this.t('owl.welcome', { name: this.save.data.playerName })), 900)
+    window.setTimeout(() => this.owlSay(this.isDistrict() ? `${this.t('district.welcome')}. ${this.districtObjective()}` : this.t('owl.welcome', { name: this.save.data.playerName })), 900)
   }
 
   setPrompt(station: Station | null): void {
+    if (station?.kind === 'district') {
+      if (!this.isDistrict() || !isDistrictStop(station.stop)) station = null
+    } else if (station && this.isDistrict()) station = null
     // Hub activities belong only to the matching world and can never be island prompts.
     if (station?.kind === 'signal' && (this.save.data.theme !== 'neon' || station.island !== -1)) station = null
     if (station && isThemeActivity(station.kind) && (station.island !== -1 || THEME_ACTIVITIES[station.kind].theme !== this.save.data.theme)) station = null
@@ -367,13 +426,14 @@ export class Ui {
     document.body.classList.toggle('can-talk', !!station)
     document.body.toggleAttribute('data-theme-activity-near', isThemeActivity(station?.kind))
     if (!station) return
-    const label = this.t(`station.${station.kind}`)
+    const label = this.t(station.kind === 'district' ? `district.${station.stop}` : `station.${station.kind}`)
     const g = this.input.method === 'gamepad' ? GLYPH.gamepad.talk : GLYPH.keyboard.talk
     el.innerHTML = `${this.input.method === 'touch' ? '' : `<span>${this.t('prompt.key', { key: g })}</span>`}<b>${label}</b>`
-    if (this.save.data.hints) this.owlSay(this.t(`owl.near.${station.kind}`), 4)
+    if (this.save.data.hints) this.owlSay(this.t(station.kind === 'district' ? `district.hint.${station.stop}` : `owl.near.${station.kind}`), 4)
   }
 
   location(island: number): void {
+    if (this.isDistrict()) return
     const spec = ISLANDS[island]
     this.banner(`${spec.emoji} ${spec.name}`, spec.topic)
     this.owlSay(spec.blurb, 6)
@@ -406,6 +466,11 @@ export class Ui {
   private renderHint(): void {
     const el = this.q('.hint')
     const hint = this.hintKey
+    if (this.isDistrict()) {
+      el.querySelector('span')!.textContent = this.districtObjective()
+      el.classList.toggle('is-active', this.save.data.hints)
+      return
+    }
     if (!hint) {
       el.classList.remove('is-active')
       return
@@ -428,12 +493,14 @@ export class Ui {
   }
 
   bossLetter(fake: boolean, left: number, total: number, text: string): void {
+    if (this.isDistrict()) return
     this.set('boss-left', this.t('boss.left', { n: this.i18n.n(left) }))
     this.q<HTMLElement>('.boss-bar i').style.transform = `scaleX(${left / total})`
     this.toast(`${fake ? this.t('boss.fake') : this.t('boss.real')} — «${text}»`, fake ? 'xp' : 'info')
   }
 
   showBossHud(on: boolean): void {
+    if (this.isDistrict()) on = false
     this.q('.hud-boss').classList.toggle('is-active', on)
     if (on) {
       this.set('boss-left', this.t('boss.left', { n: this.i18n.n(BOSS.letters.filter(l => l.fake).length) }))
@@ -444,6 +511,13 @@ export class Ui {
   // ─── dialogs ────────────────────────────────────────────────────────────
 
   openStation(station: Station): void {
+    if (station.kind === 'district') {
+      if (!this.isDistrict() || !isDistrictStop(station.stop)) return
+      this.audio.play('open')
+      this.startFlow({ kind: 'district', stop: station.stop })
+      return
+    }
+    if (this.isDistrict()) return
     if (isThemeActivity(station.kind)) {
       if (station.island !== -1 || this.save.data.theme !== THEME_ACTIVITIES[station.kind].theme) return
       this.audio.play('open')
@@ -627,7 +701,7 @@ export class Ui {
 
   private isHubActivityFlow(): boolean {
     const kind = this.flow?.kind
-    return isThemeActivity(kind) || kind === 'signal-intro' || kind === 'signal' || kind === 'signal-result' || kind === 'lens-edit' || kind === 'lens-preview' || kind === 'desk-case' || kind === 'desk-result'
+    return kind === 'district' || isThemeActivity(kind) || kind === 'signal-intro' || kind === 'signal' || kind === 'signal-result' || kind === 'lens-edit' || kind === 'lens-preview' || kind === 'desk-case' || kind === 'desk-result'
   }
 
   private renderSignalCircuit(): void {
@@ -650,6 +724,22 @@ export class Ui {
     window.speechSynthesis?.cancel()
   }
 
+  private applyDistrictAction(flow: Extract<Flow, { kind: 'district' }>, action: DistrictAction): DistrictProgress {
+    const current = this.save.data.district
+    if (this.flow !== flow || this.screen !== 'dialog' || !this.isDistrict() || !action || typeof action !== 'object') return current
+    // A mounted place cannot inspect another clue or complete another mission.
+    const valid = action.type === 'inspect' ? action.stop === flow.stop
+      : action.type === 'repair' ? flow.stop === 'sign'
+      : action.type === 'finish' ? action.place === flow.stop : false
+    if (!valid) return current
+    const next = advanceDistrict(current, action)
+    if (next !== current) {
+      this.save.update({ district: next })
+      this.refreshDistrictSurfaces()
+    }
+    return this.save.data.district
+  }
+
   private renderFlow(): void {
     this.unmountActivity()
     const f = this.flow
@@ -659,6 +749,31 @@ export class Ui {
     const scrollTop = card.scrollTop
     card.dataset.kind = f?.kind ?? ''
     if (!f) return
+    if (f.kind === 'district') {
+      if (!this.isDistrict() || !isDistrictStop(f.stop)) { this.endFlow(); return }
+      card.scrollTop = 0
+      const mount = ['studio', 'garden', 'clinic', 'club', 'keyshop'].includes(f.stop) ? mountStreetView : mountDistrictView
+      this.releaseActivity = mount(body, {
+        stop: f.stop,
+        theme: this.save.data.theme,
+        locale: this.i18n.locale,
+        state: this.save.data.district,
+        apply: (action: DistrictAction) => this.applyDistrictAction(f, action),
+        exit: () => { if (this.flow === f && this.screen === 'dialog') this.endFlow() },
+        narrate: (text: string, force = false) => {
+          if (this.flow !== f || this.screen !== 'dialog' || !this.isDistrict()) return
+          if (force) this.speakForce(text)
+          else this.speak(text)
+        },
+      })
+      const heading = body.querySelector<HTMLElement>('h2')
+      if (heading) heading.id = 'dialog-title'
+      requestAnimationFrame(() => {
+        if (this.flow !== f || this.screen !== 'dialog' || this.input.method === 'touch') return
+        this.navItems()[0]?.focus({ preventScroll: true })
+      })
+      return
+    }
     if (isThemeActivity(f.kind)) {
       const activity = THEME_ACTIVITIES[f.kind]
       card.scrollTop = 0
@@ -1108,6 +1223,7 @@ export class Ui {
   // ─── progress events ────────────────────────────────────────────────────
 
   private onProgress(e: ProgressEvent): void {
+    if (this.isDistrict()) return
     if (e.type === 'xp' && (e.reason === 'shield' || e.reason === 'letter')) this.toast(this.t('xp.gain', { n: this.i18n.n(e.amount) }) + (e.reason === 'letter' ? ' ✉️' : ' 🛡️'), 'xp')
     if (e.type === 'level') {
       this.audio.play('level')
@@ -1127,6 +1243,33 @@ export class Ui {
 
   private renderMap(): void {
     const d = this.save.data
+    const district = this.isDistrict()
+    const screen = this.q('.screen-map')
+    screen.dataset.currentAdventure = district ? 'district' : 'classic'
+    this.q('.screen-map .modal-title').textContent = this.t(district ? 'district.map' : 'map.title')
+    this.q('.district-map').classList.toggle('is-hidden', !district)
+    for (const el of this.qa('.screen-map .map-list, .screen-map .neon-route-key, .screen-map .badge-grid, .screen-map .sub-title, .screen-map [data-action="challenge"]')) el.classList.toggle('is-hidden', district)
+    if (district) {
+      // Use the actual walkable district coordinates: east is +X and north is -Z.
+      const next = nextDistrictStop(d.district)
+      const map = this.q('.district-map')
+      map.innerHTML = `<p class="district-map-progress" role="status"></p><p class="district-map-objective"></p><div class="district-map-scroll" tabindex="0"><div class="district-map-plan"><svg viewBox="0 0 740 620" aria-hidden="true" class="district-map-roads"><path d="M80 94H660 M80 220H660 M80 337H660 M80 516H660 M180 70V550 M370 70V550 M560 70V550"/><path class="district-map-tramline" d="M64 337H676"/></svg><span class="district-map-north" aria-hidden="true">N ↑</span><ol class="district-map-stops">${DISTRICT_STOPS.map((stop, index) => {
+        const [x, z] = DISTRICT_LAYOUT[stop]
+        const done = districtStopDone(d.district, stop)
+        return `<li data-district-stop="${stop}" class="district-map-stop ${done ? 'is-done' : ''} ${stop === next ? 'is-next' : ''}" style="--map-x:${((x + 29) / 58) * 100}%;--map-y:${((z + 28) / 56) * 100}%" ${stop === next ? 'aria-current="step"' : ''}><i aria-hidden="true">${done ? ICON.check : this.i18n.n(index + 1)}</i><b></b><small></small></li>`
+      }).join('')}</ol></div></div><p class="district-map-help"></p>`
+      map.querySelector('.district-map-progress')!.textContent = this.districtProgressText()
+      map.querySelector('.district-map-objective')!.textContent = this.districtObjective()
+      map.querySelector('.district-map-help')!.textContent = this.t('district.intro')
+      for (const node of map.querySelectorAll<HTMLElement>('[data-district-stop]')) {
+        const stop = node.dataset.districtStop as DistrictStop
+        node.querySelector('b')!.textContent = this.t(`district.${stop}`)
+        node.querySelector('small')!.textContent = this.t(districtStopDone(d.district, stop) ? 'district.done' : 'map.open')
+      }
+      this.q('.map-list').innerHTML = ''
+      this.q('.badge-grid').innerHTML = ''
+      return
+    }
     const rows = ISLANDS.map((spec, i) => {
       const p = this.progress.island(i)
       const open = this.progress.unlocked(i)
@@ -1328,6 +1471,17 @@ export class Ui {
     this.refreshAccountStatus()
     for (const r of this.qa<HTMLInputElement>('input[type="range"]')) r.style.setProperty('--fill', `${((Number(r.value) - Number(r.min)) / (Number(r.max) - Number(r.min))) * 100}%`)
     this.renderThemes()
+    this.renderAdventureModes()
+    if (this.screen === 'title') this.renderTitle()
+    if (this.screen === 'map') this.renderMap()
+  }
+
+  private refreshDistrictSurfaces(): void {
+    this.updateHud(this.lastCompass, this.lastIsland, 0)
+    this.renderHint()
+    this.renderTitle()
+    this.renderAdventureModes()
+    this.renderMap()
   }
 
   // ─── narration ──────────────────────────────────────────────────────────
@@ -1351,9 +1505,25 @@ export class Ui {
   // ─── events ─────────────────────────────────────────────────────────────
 
   private onClick(e: MouseEvent): void {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-settings-hero], [data-theme-pick], [data-challenge], [data-lens-spot], [data-desk-source]')
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-settings-hero], [data-theme-pick], [data-adventure-mode], [data-challenge], [data-lens-spot], [data-desk-source]')
     if (!target || (target as HTMLButtonElement).disabled) return
     this.audio.unlock()
+    if (target.dataset.adventureMode !== undefined) {
+      const mode = target.dataset.adventureMode
+      if ((this.screen !== 'title' && this.screen !== 'settings') || target.closest('[data-screen]')?.getAttribute('data-screen') !== this.screen || (mode !== 'district' && mode !== 'classic')) return
+      if (mode !== (this.isDistrict() ? 'district' : 'classic')) {
+        this.setPrompt(null)
+        this.q('.owl-bubble').classList.remove('is-active')
+        this.q('.banner').classList.remove('show')
+        this.lastCompass = null
+        this.lastIsland = -1
+        this.actions.settings({ adventureMode: mode })
+        this.refreshSettings()
+        this.refreshDistrictSurfaces()
+        this.audio.play('open')
+      }
+      return
+    }
     if (target.dataset.deskSource !== undefined) {
       this.toggleDeskSource(target.dataset.deskSource)
       return
@@ -1693,6 +1863,14 @@ export class Ui {
       `<label class="row"><span data-i18n="${label}"></span><input data-nav type="range" name="${name}" min="${min}" max="${max}" step="${step}"></label>`
     const toggle = (setting: string, label: string) =>
       `<div class="row"><span data-i18n="${label}"></span><button data-nav class="toggle" data-setting="${setting}" aria-pressed="false"><i></i><span></span></button></div>`
+    const adventure = (screen: 'title' | 'settings') => `<div class="adventure-overview">
+      <h3 id="${screen}-adventure-label" data-i18n="district.mode"></h3>
+      <div class="adventure-picker" role="group" aria-labelledby="${screen}-adventure-label">
+        <button type="button" data-nav class="btn adventure-mode-btn" data-adventure-mode="district" aria-pressed="false"><span data-i18n="district.title"></span><i class="adventure-active-mark" aria-hidden="true">${ICON.check}</i></button>
+        <button type="button" data-nav class="btn adventure-mode-btn" data-adventure-mode="classic" aria-pressed="false"><span data-i18n="district.classic"></span><i class="adventure-active-mark" aria-hidden="true">${ICON.check}</i></button>
+      </div>
+      <p class="adventure-description"></p><p class="adventure-progress" role="status" aria-live="polite"></p>
+    </div>`
     const logo = `<div class="logo"><img class="logo-img logo-light" src="./ui/logo-full-light.webp" alt="NEXO"><img class="logo-img logo-dark" src="./ui/logo-full-dark.webp" alt="NEXO"></div>`
     const roster = (mode: 'initial' | 'settings') => `<div class="hero-roster" data-hero-roster="${mode}">
       <div class="hero-cards" role="group" data-i18n-label="hero.roster">
@@ -1735,6 +1913,7 @@ export class Ui {
     </nav>
   </div>
   <aside class="title-worlds">
+    ${adventure('title')}
     <h3 data-i18n="menu.world"></h3>
     <div class="theme-picker"></div>
   </aside>
@@ -1764,6 +1943,7 @@ export class Ui {
   <div class="hud-top-right">
     <div class="hud-player"><div class="hud-level"><b data-slot="level"></b><div class="xp-bar"><i></i></div><small data-slot="xp"></small></div></div>
     <div class="hud-place"><b data-slot="place"></b><div class="hud-counts"><span>${ICON.shield}<b data-slot="shields"></b></span><span>${ICON.letter}<b data-slot="letters"></b></span></div></div>
+    <div class="hud-district-progress is-hidden"><b data-slot="district-progress"></b></div>
   </div>
   <div class="hud-top-center">
     <div class="hud-compass"><span class="hud-compass-arrow">${ICON.arrow}</span><b data-slot="target"></b></div>
@@ -1805,6 +1985,7 @@ export class Ui {
 <section class="screen screen-settings screen-modal" data-screen="settings">
   <div class="modal modal-wide">
     <h2 class="modal-title" data-i18n="settings.title"></h2>
+    ${adventure('settings')}
     <fieldset class="fs-heroes"><legend data-i18n="hero.roster"></legend>${roster('settings')}</fieldset>
     <fieldset class="fs-world"><legend data-i18n="settings.world"></legend><div class="theme-picker"></div></fieldset>
     <div class="settings-grid">
@@ -1841,6 +2022,7 @@ export class Ui {
 <section class="screen screen-map screen-modal" data-screen="map">
   <div class="modal modal-wide">
     <h2 class="modal-title" data-i18n="map.title"></h2>
+    <div class="district-map is-hidden"></div>
     <div class="neon-route-key" role="group" data-i18n-label="map.signals">
       <span><svg class="route-open-mark" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-6 7 6M5 19l7-6 7 6"/></svg><b data-i18n="map.routeOpen"></b></span>
       <span><svg class="route-locked-mark" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4 8h16M4 15h16"/></svg><b data-i18n="map.routeLocked"></b></span>

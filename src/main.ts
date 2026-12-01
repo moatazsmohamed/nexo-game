@@ -2,6 +2,9 @@ import './styles/main.css'
 import './styles/storyLantern.css'
 import './styles/paperPost.css'
 import './styles/heroRoster.css'
+import './styles/district.css'
+import './styles/districtNavigation.css'
+import './styles/street.css'
 import { Audio } from './engine/audio'
 import { Accounts } from './engine/accounts'
 import { I18n } from './engine/i18n'
@@ -46,6 +49,7 @@ async function boot(): Promise<void> {
     document.body.classList.toggle('reduce-motion', d.reducedMotion)
     if (game) {
       game.reducedMotion = d.reducedMotion
+      game.setAdventureMode(d.adventureMode)
       game.setTheme(d.theme)
       game.setHero(d.hero)
     }
@@ -151,6 +155,8 @@ async function boot(): Promise<void> {
     },
     resetProgress: () => {
       save.resetProgress()
+      applySettings(save.data)
+      game?.toTitle()
       game?.restore()
       ui.show('title')
     },
@@ -165,6 +171,7 @@ async function boot(): Promise<void> {
     if (merged !== save.data) {
       save.replace(merged)
       applySettings(save.data)
+      game?.restore()
       ui.refreshAccountStatus()
     }
     if (merged !== remote) void accounts.push()
@@ -229,7 +236,7 @@ async function boot(): Promise<void> {
         if (step) stepQuality(step)
       }
       if (g.mode === 'playing') {
-        ui.updateHud(g.compass(), g.world.islandAt(g.playerPosition), frameSeconds)
+        ui.updateHud(g.compass(), save.data.adventureMode === 'district' ? -1 : g.world.islandAt(g.playerPosition), frameSeconds)
         playAcc += frameSeconds
         if (playAcc >= 10) {
           save.update({ playSeconds: save.data.playSeconds + Math.round(playAcc) })

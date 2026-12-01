@@ -1,3 +1,4 @@
+import { nextDistrictStop, type DistrictStop, type DistrictProgress, type AdventureMode } from './district'
 import { levelInfo } from './rules'
 import { OWL_JOIN_LEVEL } from './content'
 import * as THREE from 'three'
@@ -21,8 +22,8 @@ import { signalLightCount } from './signalBeacon'
 
 export type Mode = 'attract' | 'playing' | 'paused' | 'dialog'
 export type Hint = 'move' | 'look' | 'jump' | 'explore'
-export type TargetKind = 'bridge' | 'decision' | 'quiz' | 'boss' | 'shield' | 'letter' | 'letters-boss'
-export type Compass = { angle: number; distance: number; rise: number; kind: TargetKind; island: number }
+export type TargetKind = 'bridge' | 'decision' | 'quiz' | 'boss' | 'shield' | 'letter' | 'letters-boss' | 'district'
+export type Compass = { angle: number; distance: number; rise: number; kind: TargetKind; island: number; stop?: DistrictStop }
 
 export type GameHooks = {
   popup(text: string, screen: { x: number; y: number }, kind: 'score' | 'hurt' | 'info'): void
@@ -61,6 +62,9 @@ export class Game {
   private tutorialLook = 0
   private tutorialStart = new THREE.Vector3()
   private near: Station | null = null
+  private adventureMode: AdventureMode = 'classic'
+  private lastDistrict?: DistrictProgress
+  private boardingView = 0
   private lastIsland = -2
   private lastSignalLights = -1
   private lastStoryLanternDone: boolean | undefined
@@ -103,6 +107,7 @@ export class Game {
     ISLANDS.forEach((_, i) => this.world.setLocked(i, !this.progress.unlocked(i)))
     this.shields.restore(i => this.progress.island(i).shields)
     this.goldLetters.restore(i => this.progress.island(i).letters)
+    this.syncDistrict(true)
     this.syncSignalLights(true)
     this.syncThemeKeepsakes(true)
   }
@@ -128,7 +133,53 @@ export class Game {
     this.world.setThemeKeepsakes?.(story, paper)
   }
 
+  private syncDistrict(force = false): void {
+    const state = this.progress.save?.data?.district
+    if (!state || (!force && (state === this.lastDistrict || this.mode === 'dialog'))) return
+    if (!force && this.adventureMode === 'district' && this.mode === 'playing' && this.lastDistrict?.tram === false && state.tram) {
+      this.boardingView = this.reducedMotion ? 0 : 4
+    }
+    this.lastDistrict = state
+    this.world.setDistrictProgress?.(state)
+  }
+
+  private get activeSpawn(): THREE.Vector3 {
+    return this.adventureMode === 'district' ? this.world.districtSpawn : this.world.spawn
+  }
+
+  /** Move the hero, camera and fall recovery point together when changing neighbourhoods. */
+  private resetAtSpawn(): void {
+    const spawn = this.activeSpawn
+    this.boardingView = 0
+    this.player.teleport(spawn)
+    this.player.safe.copy(spawn)
+    this.player.facing = 0
+    this.cam.pitch = 0.35
+    this.cam.reset(spawn, 0)
+    this.owl.snap(spawn)
+    this.fx.clear()
+    this.near = null
+    this.lastIsland = -2
+    this.owl.alert = false
+    this.hooks.prompt(null)
+  }
+
+  setAdventureMode(mode: AdventureMode): void {
+    if (mode === this.adventureMode) return
+    this.adventureMode = mode
+    const district = mode === 'district'
+    this.endBoss()
+    this.world.setDistrictActive(district)
+    this.shields.group.visible = !district
+    this.goldLetters.group.visible = !district
+    this.tutorial = null
+    this.hooks.hint(null)
+    this.resetAtSpawn()
+    this.syncDistrict(true)
+  }
+
   private stationInTheme(station: Station): boolean {
+    if (station.kind === 'district' || this.adventureMode === 'district') return station.kind === 'district' && this.adventureMode === 'district'
     const theme = stationTheme(station.kind)
     return theme === null || theme === this.world.mats.theme.id
   }
@@ -154,19 +205,13 @@ export class Game {
   start(tutorial: boolean): void {
     tuning.activate('run')
     this.restore()
-    this.fx.clear()
-    this.player.teleport(this.world.spawn)
-    this.player.facing = 0
-    this.cam.pitch = 0.35
-    this.cam.reset(this.world.spawn, 0)
-    this.owl.snap(this.world.spawn)
+    this.resetAtSpawn()
     this.mode = 'playing'
-    this.lastIsland = -2
     this.input.endFrame()
     this.input.takeLook()
-    this.tutorial = tutorial ? 'move' : null
+    this.tutorial = tutorial && this.adventureMode !== 'district' ? 'move' : null
     this.tutorialLook = 0
-    this.tutorialStart.copy(this.world.spawn)
+    this.tutorialStart.copy(this.activeSpawn)
     this.hooks.hint(this.tutorial)
   }
 
@@ -179,6 +224,7 @@ export class Game {
     this.mode = 'playing'
     this.syncSignalLights()
     this.syncThemeKeepsakes()
+    this.syncDistrict()
     this.clearInactivePrompt()
     this.input.endFrame()
     this.input.takeLook()
@@ -212,6 +258,7 @@ export class Game {
 
   /** Boss phase 1: pop the fake letters in the plaza. */
   startBoss(): void {
+    if (this.adventureMode === 'district') return
     this.bossPhase = true
     this.boss.start()
     this.audio.play('boss')
@@ -231,6 +278,7 @@ export class Game {
     this.simTime += dt
     this.syncSignalLights()
     this.syncThemeKeepsakes()
+    this.syncDistrict()
     this.clearInactivePrompt()
     const jumpPressed = this.input.consume('jump')
     const dashPressed = this.input.consume('dash')
@@ -256,6 +304,51 @@ export class Game {
 
     this.footsteps(dt)
 
+    if (this.adventureMode !== 'district') this.stepCampaign(pos)
+
+    // Nearest station within reach.
+    let near: Station | null = null
+    let best = CONFIG.run.reach
+    for (const s of this.world.stations) {
+      if (!this.stationInTheme(s)) continue
+      if (s.kind === 'boss' && (!this.progress.bossOpen || this.bossPhase)) continue
+      if (s.island >= 0 && !this.progress.unlocked(s.island)) continue
+      const d = Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z)
+      if (d < best && Math.abs(s.pos.y - pos.y) < 2.5) {
+        best = d
+        near = s
+      }
+    }
+    if (near !== this.near) {
+      this.near = near
+      this.owl.alert = !!near
+      this.hooks.prompt(near)
+      if (near) this.audio.play('ui')
+    }
+    if (near && interactPressed) {
+      this.mode = 'dialog'
+      this.hooks.prompt(null)
+      this.near = null
+      this.hooks.open(near)
+    }
+
+    const isl = this.adventureMode === 'district' ? -1 : this.world.islandAt(pos)
+    if (isl !== this.lastIsland) {
+      if (this.lastIsland !== -2 && isl >= 0) this.hooks.location(isl)
+      this.lastIsland = isl
+    }
+
+    if (pos.y < CONFIG.run.killY) {
+      this.audio.play('whoosh')
+      this.player.teleport(this.player.safe)
+      this.cam.reset(this.player.safe)
+      this.hooks.popup(this.progress.save?.data.locale === 'en' ? 'Back on safe ground!' : 'رجّعناك لمكان آمن!', this.project(this.player.safe.clone().setY(this.player.safe.y + 1)), 'info')
+    }
+
+    if (this.adventureMode !== 'district') this.updateTutorial(pos)
+  }
+
+  private stepCampaign(pos: THREE.Vector3): void {
     const reach = CONFIG.player.radius + 0.85
     const open = (i: number) => this.progress.unlocked(i)
     for (const spot of this.shields.collect(pos, reach, open)) {
@@ -286,61 +379,27 @@ export class Game {
         }
       }
     }
-
-    // Nearest station within reach.
-    let near: Station | null = null
-    let best = CONFIG.run.reach
-    for (const s of this.world.stations) {
-      if (!this.stationInTheme(s)) continue
-      if (s.kind === 'boss' && (!this.progress.bossOpen || this.bossPhase)) continue
-      if (s.island >= 0 && !this.progress.unlocked(s.island)) continue
-      const d = Math.hypot(s.pos.x - pos.x, s.pos.z - pos.z)
-      if (d < best && Math.abs(s.pos.y - pos.y) < 2.5) {
-        best = d
-        near = s
-      }
-    }
-    if (near !== this.near) {
-      this.near = near
-      this.owl.alert = !!near
-      this.hooks.prompt(near)
-      if (near) this.audio.play('ui')
-    }
-    if (near && interactPressed) {
-      this.mode = 'dialog'
-      this.hooks.prompt(null)
-      this.near = null
-      this.hooks.open(near)
-    }
-
-    const isl = this.world.islandAt(pos)
-    if (isl !== this.lastIsland) {
-      if (this.lastIsland !== -2 && isl >= 0) this.hooks.location(isl)
-      this.lastIsland = isl
-    }
-
-    if (pos.y < CONFIG.run.killY) {
-      this.audio.play('whoosh')
-      this.player.teleport(this.player.safe)
-      this.cam.reset(this.player.safe)
-      this.hooks.popup('الدرع الطاير لقطك! رجّعناك 😄', this.project(this.player.safe.clone().setY(this.player.safe.y + 1)), 'info')
-    }
-
-    this.updateTutorial(pos)
   }
 
   render(alpha: number, frameSeconds: number): void {
     this.time += frameSeconds
     this.syncSignalLights()
     this.syncThemeKeepsakes()
+    this.syncDistrict()
     this.clearInactivePrompt()
     this.physics.sync(alpha)
     const target = this.player.root.position
     if (this.mode === 'attract') {
       const t = this.time * 0.04 + 0.6
       const cam = this.cam.camera
-      cam.position.set(Math.sin(t) * 62, 24 + Math.sin(this.time * 0.2) * 2, Math.cos(t) * 62)
-      cam.lookAt(0, 2, 0)
+      if (this.adventureMode === 'district') {
+        const { x, z } = this.world.districtSpawn
+        cam.position.set(x + 22 + Math.sin(t) * 8, 17, z + 19 + Math.cos(t) * 4)
+        cam.lookAt(x + 4, 2, z - 7)
+      } else {
+        cam.position.set(Math.sin(t) * 62, 24 + Math.sin(this.time * 0.2) * 2, Math.cos(t) * 62)
+        cam.lookAt(0, 2, 0)
+      }
     } else {
       const look = this.mode === 'playing' ? this.input.takeLook() : { x: 0, y: 0 }
       if (this.mode === 'playing' && this.tutorial === 'look') {
@@ -348,15 +407,30 @@ export class Game {
         if (this.tutorialLook > 0.05) this.advanceTutorial('jump')
       }
       this.cam.update(target, look, frameSeconds, false, this.reducedMotion)
+      // Briefly show the consequence of repairing the sign; movement or looking returns control.
+      if (this.boardingView > 0 && this.mode === 'playing') {
+        if (Math.abs(look.x) + Math.abs(look.y) > 0.015 || this.input.move.x || this.input.move.y || this.reducedMotion) this.boardingView = 0
+        else {
+          this.boardingView = Math.max(0, this.boardingView - frameSeconds)
+          const sign = this.world.stations.find(s => s.stop === 'sign')
+          if (sign) {
+            this.cam.camera.position.set(sign.pos.x - 6, 4.1, sign.pos.z - 4)
+            this.cam.camera.lookAt(sign.pos.x - 11, 1.35, sign.pos.z + 6)
+          }
+        }
+      }
     }
     this.player.animate(frameSeconds, this.time, false, this.groundBelow(target))
     // رفيق rides on the hero's shoulder until OWL_JOIN_LEVEL, then opens his wings and flies.
     const flying = levelInfo(this.progress.xp).level >= OWL_JOIN_LEVEL
     if (flying) this.owl.update(frameSeconds, target, this.player.facing, this.reducedMotion)
     else this.owl.update(frameSeconds, this.shoulderSpot(target), this.player.facing, this.reducedMotion)
-    this.shields.animate(frameSeconds, this.reducedMotion)
-    this.goldLetters.animate(frameSeconds, this.reducedMotion)
-    this.boss.animate(frameSeconds, this.cam.camera, this.reducedMotion)
+    if (this.adventureMode === 'district') this.world.animateDistrict(frameSeconds, this.reducedMotion)
+    else {
+      this.shields.animate(frameSeconds, this.reducedMotion)
+      this.goldLetters.animate(frameSeconds, this.reducedMotion)
+      this.boss.animate(frameSeconds, this.cam.camera, this.reducedMotion)
+    }
     for (const s of this.world.stations) {
       s.mesh.visible = this.stationInTheme(s) && (s.kind !== 'boss' || this.progress.bossOpen)
     }
@@ -372,10 +446,15 @@ export class Game {
     if (!t) return null
     let angle = Math.atan2(-(t.pos.x - pos.x), -(t.pos.z - pos.z)) - this.cam.yaw
     angle = Math.atan2(Math.sin(angle), Math.cos(angle))
-    return { angle, distance: Math.hypot(t.pos.x - pos.x, t.pos.z - pos.z), rise: t.pos.y - pos.y, kind: t.kind, island: t.island }
+    return { angle, distance: Math.hypot(t.pos.x - pos.x, t.pos.z - pos.z), rise: t.pos.y - pos.y, kind: t.kind, island: t.island, ...(t.stop && { stop: t.stop }) }
   }
 
-  private target(pos: THREE.Vector3): { pos: THREE.Vector3; kind: TargetKind; island: number } | null {
+  private target(pos: THREE.Vector3): { pos: THREE.Vector3; kind: TargetKind; island: number; stop?: DistrictStop } | null {
+    if (this.adventureMode === 'district') {
+      const stop = nextDistrictStop(this.progress.save.data.district)
+      const station = stop && this.world.stations.find(s => s.kind === 'district' && s.stop === stop)
+      return station && stop ? { pos: station.pos, kind: 'district', island: -1, stop } : null
+    }
     if (this.bossPhase) {
       const l = this.boss.letters.filter(x => x.fake && !x.popped).sort((a, b) => a.mesh.position.distanceTo(pos) - b.mesh.position.distanceTo(pos))[0]
       return l ? { pos: l.mesh.position, kind: 'letters-boss', island: -1 } : null

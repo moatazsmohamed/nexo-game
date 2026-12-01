@@ -228,6 +228,7 @@ try {
 
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'ar-EG' })
   const page = await open(desktop, 'ar')
+  await page.click("[data-screen='title'] [data-adventure-mode='classic']")
   // Keep software-rendered smoke deterministic; preferences are changed through real Settings.
   await page.click(control('title', 'settings'))
   await screen(page, 'settings')
@@ -348,12 +349,15 @@ try {
     delete legacy.storyLanternDone
     delete legacy.paperPostDone
     delete legacy.deskCases
+    delete legacy.adventureMode
+    delete legacy.district
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: locale === 'en' ? 'en-GB' : 'ar-EG' })
     await context.addInitScript(data => {
       if (!localStorage.getItem('nexo.save')) localStorage.setItem('nexo.save', JSON.stringify(data))
     }, legacy)
     const old = await open(context, locale)
     const loaded = (await readSave(old)).memory
+    assert.equal(loaded.adventureMode, 'classic', `legacy ${id}: missing mode did not preserve classic`)
     for (const key of ['hero', 'xp', 'badges', 'islands', 'correct', 'answered', 'bonus', 'leaderboard', 'playerName']) {
       assert.deepEqual(loaded[key], legacy[key], `legacy ${id}: lost ${key}`)
     }
@@ -382,6 +386,7 @@ try {
         if (!localStorage.getItem('nexo.save')) localStorage.setItem('nexo.save', JSON.stringify({ version: 2, locale: 'en', quality: 'low', autoQuality: false }))
       })
       const form = await open(fresh, 'en')
+      await form.click("[data-screen='title'] [data-adventure-mode='classic']")
       for (const themeId of ['story', 'neon', 'paper']) {
         await form.click(`.title-worlds [data-theme-pick="${themeId}"]`)
         await form.click(control('title', 'play'))

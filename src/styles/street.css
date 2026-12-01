@@ -1,0 +1,101 @@
+/* Bounded extension: all paint comes from the game's existing theme tokens. */
+.street-view {
+  color: var(--panel-text, #1f1b45);
+  background: var(--panel, #fff8ec);
+  font-family: var(--body, sans-serif);
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  text-align: start;
+  touch-action: pan-y;
+}
+.street-view *, .street-view *::before, .street-view *::after { box-sizing: border-box; }
+.street-view h2 { font-family: var(--display, sans-serif); font-size: clamp(1.45rem, 4vw, 2rem); line-height: 1.25; margin: 0; }
+.street-view p { margin: 0; text-wrap: pretty; }
+.street-person { color: var(--ink-soft, #4a4478); font-size: .8rem; font-weight: 700; }
+.street-goal { font-size: .9rem; line-height: 1.8; }
+.street-saved { font-size: .78rem; color: var(--ink-soft, #4a4478); }
+.street-board {
+  border: 2px solid var(--line, #1f1b45);
+  border-radius: min(var(--radius, 16px), 16px);
+  background: var(--panel-2, #ffeed3);
+  padding: 12px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.street-tray { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; min-width: 0; }
+.street-label { width: 100%; font-size: .8rem; font-weight: 800; line-height: 1.7; }
+.street-view button {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 2px solid var(--line, #1f1b45);
+  border-radius: min(var(--radius, 12px), 12px);
+  background: var(--panel, #fff8ec);
+  color: var(--panel-text, #1f1b45);
+  font-family: inherit;
+  font-size: .82rem;
+  font-weight: 700;
+  line-height: 1.6;
+  cursor: pointer;
+  text-align: start;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+  transition: box-shadow 100ms ease, background-color 100ms ease;
+}
+.street-view button[aria-pressed='true'], .street-view .street-primary {
+  background: var(--accent, #ffc43d);
+  color: var(--accent-ink, #1f1b45);
+  box-shadow: inset 0 -3px 0 var(--line, #1f1b45);
+}
+.street-view button[aria-pressed='true']::after { content: ' ✓'; }
+.street-view button:hover:not(:disabled) { box-shadow: 0 3px 0 var(--line, #1f1b45); }
+.street-view button:active:not(:disabled) { box-shadow: none; }
+.street-view button:focus-visible { outline: 3px solid var(--ink, #1f1b45); outline-offset: 3px; }
+.street-view button:disabled { cursor: default; border-style: dashed; opacity: .75; }
+.street-view small { font-size: .75rem; line-height: 1.8; color: var(--ink-soft, #4a4478); }
+.street-status { font-size: .84rem; line-height: 1.8; min-height: 2.8em; padding: 2px 0; }
+.street-success { background: var(--panel-2, #ffeed3); border: 2px solid var(--good, #2fb36b); padding: 12px; border-radius: 10px; font-size: .85rem; line-height: 1.8; }
+.street-view [hidden] { display: none !important; }
+.street-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.street-actions button { flex: 1 1 auto; text-align: center; }
+/* Photo: edge label, generous artwork, name strip; actual text disappears when masked. */
+.street-photo { display: grid; grid-template-columns: minmax(64px, .7fr) minmax(120px, 2fr); gap: 8px; padding: 10px; border: 2px dashed var(--line, #1f1b45); background: var(--panel, #fff8ec); }
+.street-photo .street-label, .street-photo small { grid-column: 1 / -1; }
+.street-photo-zone--artwork { min-height: 102px !important; border-width: 3px !important; background: var(--accent, #ffc43d) !important; color: var(--accent-ink, #1f1b45) !important; text-align: center !important; font-family: var(--display, sans-serif) !important; }
+.street-photo-zone--name { grid-column: 1 / -1; }
+.street-photo-zone[data-covered='true'] { background: var(--panel-2, #ffeed3) !important; color: var(--panel-text, #1f1b45) !important; border-style: dashed; }
+/* Courtyard: a reading-order evening, keyboard placement rather than required dragging. */
+.street-timeline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.street-timeline .street-label, .street-timeline small { grid-column: 1 / -1; }
+.street-timeline button { min-height: 96px; border-block-start: 6px solid var(--line, #1f1b45); }
+/* Permission workbench: three switches and one visibly changing lamp. */
+.street-board--clinic .street-tray button { flex: 1 1 120px; }
+.street-lamp { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; border: 2px dashed var(--line, #1f1b45); }
+.street-lamp .street-label { flex-basis: 100%; }
+.street-lamp > p:not(.street-label) { flex: 1; font-weight: 800; }
+.street-lamp[data-lit='true'] { background: var(--accent, #ffc43d); color: var(--accent-ink, #1f1b45); border-style: solid; }
+/* Club desk: record, invitation tray and destination have separate physical registers. */
+.street-badge, .street-invite { padding: 10px; display: flex; flex-wrap: wrap; gap: 8px; border: 2px solid var(--line, #1f1b45); background: var(--panel, #fff8ec); }
+.street-badge { border-radius: 18px 18px 6px 6px; }
+.street-invite { border-style: dashed; }
+.street-badge > p:not(.street-label), .street-invite > p:not(.street-label) { width: 100%; font-size: .8rem; line-height: 1.8; }
+.street-board--club .street-tray button { flex: 1 1 130px; }
+/* Locksmith: joined three-slot rail, with a bank of removable word tiles below. */
+.street-key-rail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.street-key-rail .street-label, .street-phrase { grid-column: 1 / -1; }
+.street-key-rail button { min-height: 64px; border-block-end-width: 5px; }
+.street-phrase { font-family: var(--display, sans-serif); font-weight: 800; font-size: 1rem; overflow-wrap: anywhere; padding-block-start: 5px; user-select: none; }
+.street-board--keyshop .street-tray button { flex: 1 1 110px; }
+@media (max-width: 420px) {
+  .street-board { padding: 8px; gap: 10px; }
+  .street-view button { padding: 8px; }
+  .street-timeline { grid-template-columns: 1fr; }
+  .street-timeline button { min-height: 52px; border-block-start-width: 2px; border-inline-start-width: 6px; }
+  .street-key-rail { grid-template-columns: 1fr; }
+  .street-key-rail button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .street-view button { transition: none; } }

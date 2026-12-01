@@ -1,0 +1,79 @@
+/* Adventure choice is independent of cosmetic theme and uses the established UI tokens. */
+.adventure-overview {
+  padding: 14px;
+  margin-block-end: 16px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--panel-text);
+  pointer-events: auto;
+}
+.adventure-overview h3,
+.title-worlds .adventure-overview h3 {
+  display: block;
+  margin: 0 0 8px;
+  color: var(--panel-text);
+  font: 800 1.05rem/1.5 var(--display);
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+.adventure-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.adventure-mode-btn {
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 10px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.adventure-mode-btn[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 2px var(--accent-ink), var(--shadow);
+}
+.adventure-active-mark { display: none; width: 20px; height: 20px; flex-shrink: 0; }
+.adventure-mode-btn[aria-pressed='true'] .adventure-active-mark { display: inline-flex; }
+.adventure-active-mark svg { width: 100%; height: 100%; }
+.adventure-mode-btn:focus-visible,
+.district-map-scroll:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 4px; }
+.adventure-description { margin: 12px 0 6px; font-size: 0.82rem; line-height: 1.8; text-wrap: pretty; }
+.adventure-progress { margin: 0; font-weight: 800; font-size: 0.8rem; }
+.title-worlds { max-height: calc(100dvh - 96px - var(--safe-t) - var(--safe-b)); overflow-y: auto; padding: 6px 5px 10px; touch-action: pan-y; }
+.hud-district-progress { background: var(--hud-bg); color: var(--panel-text); border: 2px solid var(--line); border-radius: calc(var(--radius) * 0.6); padding: 6px 12px; font-size: 0.82rem; }
+.screen-hud[data-current-adventure='district'] .hint { max-width: min(560px, 80vw); }
+.screen-map .district-map-progress { font-weight: 800; }
+.district-map-objective { padding: 10px 14px; border: 2px solid var(--line); background: var(--panel-2); border-radius: calc(var(--radius) * 0.6); line-height: 1.8; }
+.district-map-scroll { overflow-x: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; border: 2px solid var(--line); border-radius: var(--radius); direction: ltr; }
+.district-map-plan { position: relative; min-width: 740px; height: 620px; overflow: hidden; background: var(--panel-2); }
+.district-map-roads { position: absolute; inset: 0; width: 100%; height: 100%; }
+.district-map-roads path { fill: none; stroke: var(--line); stroke-width: 24px; opacity: 0.14; stroke-linecap: round; }
+.district-map-roads .district-map-tramline { stroke: var(--accent-2); opacity: 0.7; stroke-width: 5px; stroke-dasharray: 9 6; }
+.district-map-north { position: absolute; inset-block-start: 8px; inset-inline-end: 12px; font-weight: 800; font-family: var(--body); color: var(--panel-text); }
+.district-map-stops { list-style: none; padding: 0; margin: 0; }
+.district-map-stop { position: absolute; left: var(--map-x); top: var(--map-y); transform: translate(-50%, -50%); width: 114px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; color: var(--panel-text); font-size: 0.73rem; line-height: 1.4; }
+html[dir='rtl'] .district-map-stop { direction: rtl; }
+.district-map-stop > i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--line); background: var(--panel); font-style: normal; font-weight: 800; }
+.district-map-stop > i svg { width: 20px; height: 20px; }
+.district-map-stop > b { background: var(--panel); padding: 3px 6px; border-radius: 5px; max-width: 100%; text-wrap: pretty; }
+.district-map-stop > small { background: var(--panel); padding: 2px 4px; border-radius: 4px; font-size: 0.66rem; }
+.district-map-stop.is-next > i { outline: 3px solid var(--accent-2); outline-offset: 3px; }
+.district-map-stop.is-next > b { box-shadow: 0 0 0 2px var(--accent-2); }
+.district-map-stop.is-done > i { background: var(--accent); color: var(--accent-ink); }
+.district-map-help { font-size: 0.85rem; line-height: 1.8; text-wrap: pretty; }
+.dialog-card[data-kind='district'] { max-height: calc(100dvh - 28px - var(--safe-t) - var(--safe-b)); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 600px) {
+  .screen-title.is-active { overflow-y: auto; display: flex; flex-direction: column; padding-block: calc(20px + var(--safe-t)) calc(36px + var(--safe-b)); }
+  .screen-title .title-block { position: relative; inset: auto; width: auto; margin: 0 6vw 20px; transform: none; }
+  .screen-title .title-worlds,
+  body[data-theme='neon'] .screen-title .title-worlds,
+  html[dir='ltr'] .screen-title .title-worlds { position: relative; inset: auto; width: auto; max-height: none; overflow: visible; margin: 0 6vw; padding: 6px; }
+  .adventure-picker { gap: 8px; }
+  .adventure-overview { padding: 12px; }
+  .adventure-description { font-size: 0.78rem; }
+  .screen-hud[data-current-adventure='district'] .hint { max-width: 84vw; font-size: 0.78rem; }
+}
+@media (max-height: 500px) and (min-width: 601px) {
+  .screen-title .title-worlds { max-height: calc(100dvh - 72px - var(--safe-t) - var(--safe-b)); bottom: calc(32px + var(--safe-b)); }
+  .adventure-overview { padding: 10px; margin-block-end: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .adventure-mode-btn { transition: none; } }

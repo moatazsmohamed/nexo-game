@@ -1,0 +1,177 @@
+/* The district uses its own scoped tokens; no outside modal or game controls change. */
+.dialog-card[data-kind='district'] {
+  width: min(780px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(14px, 3vw, 26px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block: 14px;
+  background: #fbf1dc;
+  color: #352f27;
+  border: 2px solid #b79d78;
+}
+body[data-theme='neon'] .dialog-card[data-kind='district'] { background: #142534; color: #e9f6ec; border-color: #5eb7ba; }
+body[data-theme='story'] .dialog-card[data-kind='district'] { background: #fff0d1; border-color: #ad724b; }
+.district-view {
+  --district-ink: #352f27;
+  --district-soft: #655747;
+  --district-accent: #176760;
+  --district-edge: #b9a180;
+  --district-surface: #fff9ec;
+  --district-muted: #ecdfc6;
+  --district-good: #dfecd9;
+  --district-warn: #81371f;
+  --district-focus: #a34423;
+  color: var(--district-ink);
+  font: 1rem/1.65 var(--body, sans-serif);
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+.district-view[data-theme='story'] { --district-accent: #80502c; --district-edge: #c8a575; --district-surface: #fff8e7; --district-muted: #f1deba; --district-good: #e6ebce; }
+.district-view[data-theme='neon'] {
+  --district-ink: #e9f6ec;
+  --district-soft: #b7cfd0;
+  --district-accent: #89eece;
+  --district-edge: #547983;
+  --district-surface: #1b3444;
+  --district-muted: #284655;
+  --district-good: #214b43;
+  --district-warn: #ffd0a1;
+  --district-focus: #ffcf7a;
+}
+.district-view *, .district-view *::before, .district-view *::after { box-sizing: border-box; }
+.district-view :is(h2,h3,p,blockquote,ul,dl,dd) { margin: 0; }
+.district-view :is(h2,h3,b,strong,legend,button) { font-family: var(--display, var(--body, sans-serif)); }
+.district-view :is(p,button,small,b,strong,h2,h3,legend,blockquote,dt,dd) { overflow-wrap: anywhere; text-wrap: pretty; }
+.district-view [hidden] { display: none !important; }
+.district-header { display: grid; gap: 10px; padding-bottom: 15px; border-bottom: 1px solid var(--district-edge); }
+.district-header > small { color: var(--district-accent); font-weight: 800; font-size: .8rem; }
+.district-heading-row { display: flex; align-items: flex-start; gap: 12px; justify-content: space-between; }
+.district-heading-row h2 { font-size: clamp(1.65rem, 5vw, 2.3rem); line-height: 1.3; flex: 1; }
+.district-heading-row [data-district-exit] { flex: 0 1 auto; font-size: .86rem; }
+.district-header > [data-district-read] { justify-self: start; font-size: .87rem; }
+.district-content { display: grid; min-width: 0; gap: 16px; }
+.district-view button {
+  appearance: none;
+  min-height: 46px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: 11px 15px;
+  border: 2px solid var(--district-accent);
+  background: var(--district-surface);
+  color: var(--district-accent);
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 750;
+  line-height: 1.4;
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+.district-view button:hover { background: var(--district-muted); }
+.district-view button:active { transform: translateY(1px); }
+.district-view button[aria-pressed='true'] { background: var(--district-good); box-shadow: inset 0 0 0 2px var(--district-accent); }
+.district-view button:disabled { opacity: .6; cursor: default; }
+.district-view :is(button,[tabindex]):focus-visible { outline: 3px solid var(--district-focus); outline-offset: 3px; }
+.district-view :is([data-install],[data-workshop-test],[data-library-bind],[data-crossing-test]) { background: var(--district-accent); color: var(--district-surface); }
+.district-view :is([data-install],[data-workshop-test],[data-library-bind],[data-crossing-test]):hover { filter: brightness(1.12); }
+.district-view fieldset { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.district-view legend { font-size: 1rem; font-weight: 800; margin-bottom: 9px; }
+.district-controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.district-controls button { flex: 1 1 180px; }
+.district-status { min-height: 54px; padding: 12px 14px; background: var(--district-muted); border: 1px solid var(--district-edge); border-radius: 8px; font-size: .96rem; }
+.district-status[data-state='retry'] { color: var(--district-warn); border: 2px dashed var(--district-warn); }
+.district-status:is([data-state='checked'],[data-state='complete']) { background: var(--district-good); border-color: var(--district-accent); }
+.district-footer { color: var(--district-soft); border-top: 1px solid var(--district-edge); padding-top: 10px; }
+.district-footer small { display: block; font-size: .8rem; }
+.district-clues { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; list-style: none; padding: 0; font-size: .8rem; line-height: 1.45; }
+.district-clues li { border: 1px dashed var(--district-edge); background: var(--district-surface); padding: 10px 7px; display: flex; align-items: center; gap: 6px; }
+.district-clues li span { width: 25px; height: 25px; flex: 0 0 25px; border: 1px solid var(--district-edge); border-radius: 50%; display: grid; place-items: center; }
+.district-clues li[data-collected='true'] { background: var(--district-good); border-style: solid; border-color: var(--district-accent); }
+.district-posters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; padding-top: 8px; }
+.district-poster { position: relative; background: var(--district-surface); padding: 22px 16px 16px; border: 1px solid var(--district-edge); box-shadow: 3px 4px 0 var(--district-muted); display: grid; gap: 9px; }
+.district-poster::before { content: ''; width: 50px; height: 14px; background: var(--district-edge); opacity: .6; position: absolute; top: -7px; left: calc(50% - 25px); transform: rotate(-4deg); }
+.district-poster small { font-size: .75rem; color: var(--district-soft); }
+.district-poster h3 { font-size: 1.4rem; line-height: 1.3; }
+.district-poster strong { font-size: 1.55rem; color: var(--district-accent); }
+.district-seal { font-size: .76rem; display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px dashed var(--district-edge); }
+.district-seal svg, .district-timetable > svg { width: 42px; height: 42px; flex: 0 0 42px; color: var(--district-accent); fill: none; stroke: currentColor; stroke-width: 2; }
+.district-seal > span { width: 42px; font-size: 2rem; text-align: center; }
+.district-official { border: 3px double var(--district-accent); }
+.district-timetable { background: var(--district-surface); padding: 22px; border: 3px double var(--district-accent); display: grid; gap: 12px; }
+.district-timetable > svg { justify-self: center; }
+.district-timetable h3 { font-size: 1.3rem; text-align: center; }
+.district-timetable dl > div { display: flex; justify-content: space-between; gap: 15px; padding: 9px 0; border-bottom: 1px solid var(--district-edge); }
+.district-timetable dd { font-weight: 800; color: var(--district-accent); }
+.district-timetable > p { font-size: .85rem; text-align: center; }
+.district-dialogue { background: var(--district-surface); padding: 22px; border-radius: 16px 16px 16px 3px; border: 1px solid var(--district-edge); display: grid; gap: 12px; }
+.district-character { width: 48px; height: 48px; display: grid; place-items: center; background: var(--district-accent); color: var(--district-surface); border-radius: 50%; font-size: 1.5rem; }
+.district-dialogue h3 { font-size: 1.3rem; }
+.district-dialogue blockquote { font-size: 1.1rem; }
+.district-sign-board { display: grid; gap: 8px; text-align: center; padding: 24px 16px; border: 4px double var(--district-accent); background: var(--district-surface); }
+.district-sign-board > span { font-size: .8rem; letter-spacing: .04em; }
+.district-sign-board strong { font-size: clamp(1.6rem,6vw,2.8rem); color: var(--district-accent); }
+.district-sign-board i { font-style: normal; }
+.district-sign-board small { color: var(--district-soft); }
+.district-circuit, .district-neon-route { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: stretch; gap: 12px; padding: 18px; background: var(--district-muted); border: 1px solid var(--district-edge); }
+.district-source, .district-lamp { display: grid; place-items: center; padding: 14px 8px; border: 2px solid var(--district-edge); font-size: .85rem; font-weight: 800; text-align: center; background: var(--district-surface); }
+.district-lamp[data-lit='true'] { border-color: var(--district-accent); background: var(--district-good); box-shadow: 0 0 12px color-mix(in srgb,var(--district-accent) 25%,transparent); }
+.district-slot { position: relative; display: grid; align-content: center; gap: 8px; text-align: center; background: var(--district-surface); padding: 18px 10px; border: 2px dashed var(--district-edge); min-height: 125px; }
+.district-slot small { font-size: .8rem; color: var(--district-soft); }
+.district-slot b { font-size: 1rem; line-height: 1.4; }
+.district-slot > span { color: var(--district-accent); }
+.district-slot[data-filled='true'] { border-style: solid; border-color: var(--district-accent); background: var(--district-good); }
+.district-page-spread { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; padding: 10px; background: var(--district-edge); border-radius: 3px 12px 12px 3px; }
+.district-page-spread .district-slot { border-radius: 2px 8px 8px 2px; }
+.district-book-scene { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; padding: 24px 20px; border: 1px solid var(--district-edge); background: var(--district-surface); border-radius: 40% 40% 4px 4px / 16% 16% 4px 4px; }
+.district-scene-window { font-size: 4.2rem; line-height: 1.1; color: var(--district-accent); justify-self: center; border: 3px double var(--district-edge); padding: 5px 20px; }
+.district-scene-book { font-size: 5rem; line-height: 1.1; color: var(--district-accent); justify-self: center; transform: rotate(-8deg); }
+.district-book-scene p { grid-column: 1/-1; text-align: center; }
+.district-paper-path { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; padding: 8px; background: var(--district-muted); }
+.district-paper-panel { border: 2px dashed var(--district-edge); background: var(--district-surface); padding: 14px 9px; display: grid; gap: 10px; min-width: 0; }
+.district-paper-panel h3 { font-size: 1rem; text-align: center; }
+.district-paper-panel button { font-size: .84rem; padding-inline: 6px; }
+.district-paper-fold { height: 94px; display: grid; place-items: center; color: var(--district-accent); font-size: 3.8rem; line-height: 1; border: 1px solid var(--district-edge); background: repeating-linear-gradient(90deg,transparent 0 24%,var(--district-muted) 24% 25%); transform: perspective(200px) rotateY(25deg); transition: transform 180ms ease; }
+.district-paper-panel[data-unfolded='true'] .district-paper-fold { transform: none; }
+.district-paper-panel[data-aligned='true'] { border: 2px solid var(--district-accent); background: var(--district-good); }
+.district-junction { position: relative; display: grid; justify-items: center; gap: 8px; min-width: 0; padding: 12px 7px; border: 1px solid var(--district-edge); background: var(--district-surface); }
+.district-junction::before { content: ''; position: absolute; top: 52px; left: 0; right: 0; height: 3px; background: var(--district-edge); }
+.district-junction[data-route-connected='true']::before { background: var(--district-accent); box-shadow: 0 0 8px var(--district-accent); }
+.district-wire { z-index: 1; display: grid; place-items: center; width: 72px; height: 72px; background: var(--district-surface); color: var(--district-accent); font-family: monospace; font-size: 4.4rem; line-height: 1; transform: rotate(var(--turn)); transition: transform 180ms ease; }
+.district-junction button { z-index: 1; font-size: .87rem; padding-inline: 8px; }
+.district-junction small { font-size: .8rem; color: var(--district-soft); }
+.district-stepping-pages { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; padding: 20px 12px; background: var(--district-muted); }
+.district-stepping-pages > span { text-align: center; font-weight: 800; color: var(--district-accent); }
+.district-stepping-pages > span:first-child { grid-column: 1/-1; }
+.district-stepping-pages > span:last-child { grid-column: 1/-1; }
+.district-stepping-pages .district-slot { border-radius: 3px 14px 14px 3px; box-shadow: 3px 4px 0 var(--district-edge); transform: rotate(-3deg); }
+.district-stepping-pages .district-slot:nth-child(3) { transform: rotate(3deg); margin-top: 14px; }
+.district-result { padding: 28px 20px; text-align: center; background: var(--district-good); border: 2px solid var(--district-accent); display: grid; gap: 14px; }
+.district-result > span { display: grid; place-items: center; width: 58px; height: 58px; border: 3px double var(--district-accent); border-radius: 50%; margin: auto; color: var(--district-accent); font-size: 2rem; }
+.district-result h3 { font-size: 1.45rem; color: var(--district-accent); }
+.district-outcome-art { border-block: 1px solid var(--district-edge); padding: 16px 8px; font-size: clamp(1.5rem,6vw,2.4rem); color: var(--district-accent); }
+.district-view[data-theme='paper'] button { border-radius: 2px; box-shadow: 2px 3px 0 var(--district-muted); }
+.district-view[data-theme='paper'] { background-image: repeating-linear-gradient(3deg,transparent 0 6px,#69523805 6px 7px); }
+.district-view[data-theme='neon'] :is(.district-sign-board,.district-circuit,.district-page-spread,.district-book-scene) { border-radius: 0; background-image: linear-gradient(transparent 95%,#89eece08 95%),linear-gradient(90deg,transparent 95%,#89eece08 95%); background-size: 20px 20px; }
+@media (max-width: 480px) {
+  .district-heading-row { flex-direction: column-reverse; gap: 12px; }
+  .district-heading-row [data-district-exit] { align-self: flex-end; }
+  .district-clues { grid-template-columns: 1fr; }
+  .district-clues li { padding: 7px 10px; }
+  .district-posters { gap: 9px; }
+  .district-poster { padding: 18px 10px 12px; }
+  .district-poster h3 { font-size: 1.1rem; }
+  .district-poster strong { font-size: 1.25rem; }
+  .district-seal { flex-direction: column; text-align: center; }
+  .district-circuit, .district-neon-route { padding: 10px; gap: 8px; }
+  .district-content > button { width: 100%; }
+  .district-book-scene { padding: 20px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .district-view *, .district-view *::before, .district-view *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .district-view button:active { transform: none; }
+}
