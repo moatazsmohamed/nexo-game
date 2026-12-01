@@ -2,6 +2,8 @@
  * Versioned local save. Everything the player keeps between sessions lives in one JSON record so
  * it is easy to migrate. Corrupt or foreign data falls back to defaults instead of crashing.
  */
+import { isCompanionId, type CompanionId } from '../game/companions'
+
 export type Locale = 'ar' | 'en'
 export type Quality = 'low' | 'medium' | 'high'
 export type Hero = 'boy' | 'girl'
@@ -37,6 +39,7 @@ export type SaveData = {
   narration: boolean
   playerName: string
   hero: Hero
+  companion: CompanionId
   theme: ThemeId
   started: boolean
   xp: number
@@ -81,6 +84,7 @@ export function defaultSave(): SaveData {
     narration: false,
     playerName: '',
     hero: 'boy',
+    companion: 'rafeeq',
     theme: 'story',
     started: false,
     xp: 0,
@@ -149,6 +153,7 @@ export function parseSave(raw: string | null): SaveData {
     narration: data.narration === true,
     playerName: typeof data.playerName === 'string' ? data.playerName.trim().slice(0, 16) : '',
     hero: data.hero === 'girl' ? 'girl' : 'boy',
+    companion: isCompanionId(data.companion) ? data.companion : base.companion,
     theme: data.theme === 'neon' || data.theme === 'paper' ? data.theme : 'story',
     started: data.started === true,
     xp: nat(data.xp),
@@ -225,7 +230,8 @@ export class SaveStore {
 
   /** Replace the whole save, for a cloud save pulled from an account. */
   replace(data: SaveData): void {
-    this.data = data
+    // Companion is this device's cosmetic preference, not a progress reward to overwrite on sync.
+    this.data = { ...data, companion: this.data.companion }
     this.write()
     this.onChange?.()
   }
@@ -246,6 +252,6 @@ export class SaveStore {
   resetProgress(): void {
     const d = defaultSave()
     const s = this.data
-    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, quality: s.quality, autoQuality: s.autoQuality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, theme: s.theme, leaderboard: s.leaderboard })
+    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, quality: s.quality, autoQuality: s.autoQuality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, companion: s.companion, theme: s.theme, leaderboard: s.leaderboard })
   }
 }

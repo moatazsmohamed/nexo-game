@@ -5,8 +5,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#4f8fe0" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>NEXO – نِكسو</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" href="./ui/logo.png" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
     <link rel="preload" href="./fonts/BalooBhaijaan2-arabic.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="./fonts/NotoKufiArabic-arabic.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="description" content="NEXO – نِكسو: مغامرة ثلاثية الأبعاد بالعامية المصرية تعلّم الأطفال الأمان الرقمي في جُزُر نِكسو." />
@@ -14,6 +19,6 @@
   <body>
     <canvas id="game"></canvas>
     <div id="ui"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

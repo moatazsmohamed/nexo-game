@@ -6,13 +6,14 @@ import type { Input } from '../engine/input'
 import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
 import { ACTIVITIES, cardAnswer, cardView, CARD_ACTIVITIES, isCardActivity, isEnding, LANTERN, otherEnding } from '../game/activities'
+import { COMPANIONS, getCompanion, isCompanionId, type CompanionId } from '../game/companions'
 import type { Compass, Hint } from '../game/game'
 import type { Progress, ProgressEvent } from '../game/progress'
 import { challengeUnlocked, challengeXp, formatClock, islandStars, levelInfo, quizPoints, shuffled, totalStars } from '../game/rules'
 import { THEME_ORDER, THEMES } from '../game/themes'
 import type { Station } from '../game/world'
 
-export type Screen = 'boot' | 'title' | 'hero' | 'hud' | 'pause' | 'settings' | 'heroes' | 'map' | 'guide' | 'dialog' | 'account'
+export type Screen = 'boot' | 'title' | 'hero' | 'hud' | 'pause' | 'settings' | 'heroes' | 'map' | 'guide' | 'dialog' | 'account' | 'app' | 'companions'
 
 export type UiActions = {
   play(): void
@@ -80,6 +81,8 @@ export class Ui {
   private quizTick = 0
   private lastHover: HTMLElement | null = null
   private lastTickSecond = -1
+  private portraits: Partial<Record<CompanionId, string>> = {}
+  private portraitsLoading = false
 
   constructor(
     private readonly i18n: I18n,
@@ -104,6 +107,7 @@ export class Ui {
     this.root.addEventListener('focusin', e => {
       if ((e.target as HTMLElement).matches('.btn, .seg button, .toggle, .opt, .card-pick')) this.audio.play('ui')
     })
+    this.q('.account-line').classList.toggle('is-hidden', !accountsReady())
     window.addEventListener('keydown', e => this.onKey(e))
     progress.on(e => this.onProgress(e))
     this.translate()
@@ -134,6 +138,7 @@ export class Ui {
   }
 
   private setScreen(screen: Screen): void {
+    if (this.screen === 'hud' && screen !== 'hud') this.input.reset()
     this.screen = screen
     const overHud = screen === 'pause' || screen === 'dialog' || ((screen === 'settings' || screen === 'map') && this.stack.includes('pause')) || (screen === 'map' && this.stack.includes('hud'))
     for (const el of this.root.querySelectorAll<HTMLElement>('[data-screen]')) {
@@ -144,8 +149,19 @@ export class Ui {
       const exposed = el.dataset.screen === screen
       el.setAttribute('aria-hidden', String(!exposed))
       el.toggleAttribute('inert', !exposed)
+      if (el.classList.contains('screen-modal')) {
+        const modal = el.querySelector<HTMLElement>('.modal')
+        modal?.setAttribute('role', 'dialog')
+        modal?.setAttribute('aria-modal', String(exposed))
+        const heading = modal?.querySelector<HTMLElement>('.modal-title')
+        if (heading && modal) {
+          heading.id = `${el.dataset.screen}-title`
+          modal.setAttribute('aria-labelledby', heading.id)
+        }
+      }
     }
     this.root.dataset.activeScreen = screen
+    window.dispatchEvent(new CustomEvent('nexo:screenchange'))
     if (screen === 'title') this.renderTitle()
     if (screen === 'hero') this.renderHero()
     if (screen === 'heroes') this.renderHeroes()
@@ -153,6 +169,7 @@ export class Ui {
     if (screen === 'guide') this.renderGuide()
     if (screen === 'settings') this.refreshSettings()
     if (screen === 'account') this.renderAccount()
+    if (screen === 'companions') this.renderCompanions()
     requestAnimationFrame(() => {
       const first = this.navItems()[0]
       if (first && this.input.method !== 'touch') first.focus({ preventScroll: true })
@@ -190,6 +207,44 @@ export class Ui {
     for (const img of this.qa<HTMLImageElement>('img[data-portrait]')) {
       const src = `./ui/portrait-${img.dataset.portrait}-${theme}.webp`
       if (img.getAttribute('src') !== src) img.setAttribute('src', src)
+    }
+    const companion = getCompanion(this.save.data.companion)
+    this.q('.owl-bubble [data-i18n="owl.name"]').textContent = companion.name[this.i18n.locale]
+    for (const el of this.qa<HTMLElement>('[data-companion-face]')) el.innerHTML = this.companionFace(companion.id)
+  }
+
+  private companionFace(id: CompanionId): string {
+    const friend = getCompanion(id)
+    const src = this.portraits[id]
+    return `<span class="companion-portrait" style="--friend:${friend.color}">${src ? `<img src="${src}" alt="">` : `<span class="companion-initial" aria-hidden="true">${friend.name[this.i18n.locale].slice(0, 1)}</span>`}</span>`
+  }
+
+  private renderCompanions(): void {
+    const locale = this.i18n.locale
+    const selected = getCompanion(this.save.data.companion)
+    this.q('.companion-selected').innerHTML = `<small>${this.t('companions.selected')}</small><b>${selected.name[locale]} · ${selected.role[locale]}</b><p>${selected.description[locale]}</p>`
+    const previous = this.q('.companion-grid').innerHTML ? this.q('.companion-grid').scrollTop : 0
+    this.q('.companion-grid').innerHTML = COMPANIONS.map(friend => {
+      const active = friend.id === selected.id
+      return `<button data-nav class="card-pick companion-card" data-companion="${friend.id}" aria-pressed="${active}" aria-label="${friend.name[locale]} — ${friend.role[locale]}">${this.companionFace(friend.id)}<b>${friend.name[locale]}</b><small>${friend.role[locale]}</small><span class="friend-state">${this.t(active ? 'companions.active' : 'companions.choose')}</span>${active ? `<i class="pick-check">${ICON.check}</i>` : ''}</button>`
+    }).join('')
+    this.q('.companion-grid').scrollTop = previous
+    if (!this.portraitsLoading && !this.portraits.rafeeq) {
+      this.portraitsLoading = true
+      void import('../game/companion-portraits').then(m => m.createCompanionPortraits()).then(portraits => {
+        this.portraits = portraits
+        const focused = (document.activeElement as HTMLElement | null)?.dataset.companion
+        const modal = this.q('.companions-modal')
+        const scroll = modal.scrollTop
+        if (this.screen === 'companions') {
+          this.renderCompanions()
+          if (focused) this.q<HTMLElement>(`[data-companion="${focused}"]`)?.focus({ preventScroll: true })
+          modal.scrollTop = scroll
+        }
+        this.refreshPortraits()
+      }).catch(() => {
+        // Names, roles and colored initials remain usable if the extra WebGL context is unavailable.
+      })
     }
   }
 
@@ -257,7 +312,8 @@ export class Ui {
     if (d.hints && this.screen === 'hud') {
       this.owlIdle -= frameSeconds
       if (this.owlIdle <= 0) {
-        this.owlSay(OWL_TIPS[this.tipIndex++ % OWL_TIPS.length])
+        const tips = [...OWL_TIPS, ...getCompanion(d.companion).tips[this.i18n.locale]]
+        this.owlSay(tips[this.tipIndex++ % tips.length])
         this.owlIdle = 40
       }
     }
@@ -278,7 +334,11 @@ export class Ui {
 
   welcome(): void {
     this.owlIdle = 25
-    window.setTimeout(() => this.owlSay(this.t('owl.welcome', { name: this.save.data.playerName })), 900)
+    window.setTimeout(() => {
+      if (this.screen !== 'hud') return
+      const friend = getCompanion(this.save.data.companion)
+      this.owlSay(`${friend.name[this.i18n.locale]}: ${friend.greeting[this.i18n.locale]}`)
+    }, 900)
   }
 
   setPrompt(station: Station | null): void {
@@ -332,7 +392,7 @@ export class Ui {
     }
     const method = this.input.method
     const glyph = method === 'gamepad' ? GLYPH.gamepad : GLYPH.keyboard
-    const key = hint === 'explore' ? 'hint.explore' : `hint.${hint}.${method === 'touch' && hint === 'look' ? 'keyboard' : method}`
+    const key = hint === 'explore' ? 'hint.explore' : `hint.${hint}.${method}`
     el.querySelector('span')!.innerHTML = this.t(key, { keys: GLYPH.keyboard.keys, stick: hint === 'look' ? GLYPH.gamepad.stickR : GLYPH.gamepad.keys, key: glyph.jump })
     el.classList.add('is-active')
   }
@@ -1056,9 +1116,21 @@ export class Ui {
   // ─── events ─────────────────────────────────────────────────────────────
 
   private onClick(e: MouseEvent): void {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-theme-pick], [data-challenge], [data-act]')
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], .toggle, .seg button, [data-opt], [data-hero], [data-theme-pick], [data-challenge], [data-act], [data-companion]')
     if (!target) return
     this.audio.unlock()
+    if (isCompanionId(target.dataset.companion)) {
+      const id = target.dataset.companion
+      const modal = this.q('.companions-modal')
+      const scroll = modal.scrollTop
+      this.actions.settings({ companion: id })
+      this.renderCompanions()
+      this.refreshPortraits()
+      this.q<HTMLElement>(`[data-companion="${id}"]`)?.focus({ preventScroll: true })
+      modal.scrollTop = scroll
+      this.audio.play('owl')
+      return
+    }
     if (target.dataset.act) return this.activityStep(target.dataset.act)
     if (target.dataset.challenge) return this.judgeChallenge(target.dataset.challenge === 'fake')
     if (target.dataset.opt !== undefined) return this.pick(Number(target.dataset.opt))
@@ -1113,6 +1185,8 @@ export class Ui {
       case 'heroes': this.push('heroes'); break
       case 'map': this.push('map'); break
       case 'guide': this.push('guide'); break
+      case 'app': this.push('app'); break
+      case 'companions': this.push('companions'); break
       case 'print': window.print(); break
       case 'back': this.back(); break
       case 'pause': window.dispatchEvent(new CustomEvent('game:pause')); break
@@ -1188,6 +1262,10 @@ export class Ui {
 
   private onInput(e: Event): void {
     const el = e.target as HTMLInputElement
+    if (el.matches('.screen-hero .nick-input')) {
+      if (el.value.trim().length >= 2) this.q('.nick-error').classList.add('is-hidden')
+      return
+    }
     if (el.type !== 'range') return
     el.style.setProperty('--fill', `${((Number(el.value) - Number(el.min)) / (Number(el.max) - Number(el.min))) * 100}%`)
     this.actions.settings({ [el.name]: Number(el.value) } as Partial<SaveData>)
@@ -1196,6 +1274,17 @@ export class Ui {
   private onKey(e: KeyboardEvent): void {
     if (this.screen === 'hud' || this.screen === 'boot') return
     const typing = (e.target as HTMLElement).matches?.('input[type="text"]')
+    if (e.code === 'Tab') {
+      const items = this.navItems()
+      if (items.length) {
+        const index = items.indexOf(document.activeElement as HTMLElement)
+        if ((e.shiftKey && index <= 0) || (!e.shiftKey && (index < 0 || index === items.length - 1))) {
+          e.preventDefault()
+          items[e.shiftKey ? items.length - 1 : 0].focus()
+        }
+      }
+      return
+    }
     if (this.screen === 'dialog' && !typing && /^Digit[1-4]$/.test(e.code)) {
       this.pick(Number(e.code.slice(5)) - 1)
       return
@@ -1319,15 +1408,18 @@ export class Ui {
     <div class="title-summary is-hidden"></div>
     <nav class="menu">
       <button data-nav class="btn btn-primary" data-action="play"><span></span></button>
+      <button data-nav class="btn" data-action="companions"><span data-i18n="companions.menu"></span></button>
       <button data-nav class="btn" data-action="map"><span data-i18n="menu.map"></span></button>
       <button data-nav class="btn" data-action="heroes"><span data-i18n="menu.heroes"></span></button>
       <button data-nav class="btn" data-action="settings"><span data-i18n="menu.settings"></span></button>
+      <button data-nav class="btn btn-small" data-action="app"><span data-i18n="app.menu"></span></button>
       <button data-nav class="btn btn-ghost" data-action="guide"><span data-i18n="menu.guide"></span></button>
     </nav>
   </div>
   <aside class="title-worlds">
     <h3 data-i18n="menu.world"></h3>
     <div class="theme-picker"></div>
+    <div class="offline-chip" data-offline-status role="status" aria-live="polite"></div>
   </aside>
   <footer class="bottom-bar"><small data-i18n="credits.fonts"></small></footer>
 </section>
@@ -1348,6 +1440,7 @@ export class Ui {
       <div class="d-actions"><button data-nav class="btn btn-small" data-action="account"><span class="account-hero-label" data-i18n="account.create"></span></button></div>
     </div>
     <p class="note">🔒 <span data-i18n="hero.tip"></span></p>
+    <p class="note touch-help" data-i18n="controls.touchHelp"></p>
     <div class="controls-help"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <b data-i18n="controls.move"></b></span><span><kbd class="wide">Space</kbd> <b data-i18n="controls.jump"></b></span><span><kbd>Shift</kbd> <b data-i18n="controls.run"></b></span><span><kbd>E</kbd> <b data-i18n="controls.talk"></b></span><span><kbd>Esc</kbd> <b data-i18n="controls.pause"></b></span><span>🖱️ <b data-i18n="controls.look"></b></span></div>
     <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="hero-go"><span data-i18n="hero.go"></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
   </div>
@@ -1369,14 +1462,17 @@ export class Ui {
     <div class="hud-stars">${ICON.star}<b data-slot="stars"></b></div>
   </div>
   <div class="hud-prompt"></div>
-  <div class="owl-bubble" role="status"><img data-portrait="rafeeq" src="./ui/portrait-rafeeq-story.webp" alt=""><div><b data-i18n="owl.name"></b><p class="owl-text"></p></div></div>
+  <div class="owl-bubble" role="status"><span data-companion-face></span><div><b data-i18n="owl.name"></b><p class="owl-text"></p></div></div>
   <div class="toasts" role="status" aria-live="polite"></div>
   <div class="banner"></div>
   <div class="hint"><span></span></div>
   <div class="touch">
     <div class="touch-stick"><i></i></div>
-    <button class="touch-btn touch-talk" data-touch="interact"><span data-i18n="hud.talk"></span></button>
-    <button class="touch-btn touch-jump" data-touch="jump"><span data-i18n="controls.jump"></span></button>
+    <span class="touch-look-label" data-i18n="controls.touchLook"></span>
+    <button class="touch-btn touch-talk" data-touch="interact" data-i18n-label="controls.talk"><span data-i18n="hud.talk"></span></button>
+    <button class="touch-btn touch-jump" data-touch="jump" data-i18n-label="controls.jump"><span data-i18n="controls.jump"></span></button>
+    <button class="touch-btn touch-run" data-touch="sprint" data-i18n-label="controls.run"><span data-i18n="controls.run"></span></button>
+    <button class="touch-btn touch-dash" data-touch="dash" data-i18n-label="controls.dash"><span data-i18n="controls.dash"></span></button>
   </div>
 </section>
 
@@ -1389,8 +1485,10 @@ export class Ui {
     <h2 class="modal-title" data-i18n="hud.pause"></h2>
     <nav class="menu">
       <button data-nav class="btn btn-primary" data-action="resume"><span data-i18n="menu.resume"></span></button>
+      <button data-nav class="btn" data-action="companions"><span data-i18n="companions.menu"></span></button>
       <button data-nav class="btn" data-action="map"><span data-i18n="menu.map"></span></button>
       <button data-nav class="btn" data-action="settings"><span data-i18n="menu.settings"></span></button>
+      <button data-nav class="btn btn-small" data-action="app"><span data-i18n="app.menu"></span></button>
       <button data-nav class="btn" data-action="quit"><span data-i18n="menu.quit"></span></button>
     </nav>
   </div>
@@ -1400,6 +1498,7 @@ export class Ui {
   <div class="modal modal-wide">
     <h2 class="modal-title" data-i18n="settings.title"></h2>
     <fieldset class="fs-world"><legend data-i18n="settings.world"></legend><div class="theme-picker"></div></fieldset>
+    <div class="settings-shortcuts"><button data-nav class="btn btn-small" data-action="companions"><span data-i18n="companions.menu"></span></button><button data-nav class="btn btn-small" data-action="app"><span data-i18n="app.menu"></span></button></div>
     <div class="settings-grid">
       <fieldset><legend data-i18n="settings.audio"></legend>
         ${range('musicVolume', 'settings.music', 0, 1, 0.05)}
@@ -1455,6 +1554,28 @@ export class Ui {
     <div class="board-head"><b>#</b><span></span><span data-i18n="heroes.time"></span><em data-i18n="heroes.score"></em></div>
     <ol class="board"></ol>
     <nav class="menu menu-row"><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
+  </div>
+</section>
+
+<section class="screen screen-app screen-modal" data-screen="app">
+  <div class="modal modal-wide app-card">
+    <h2 class="modal-title" data-i18n="app.title"></h2>
+    <p class="note" data-i18n="app.intro"></p>
+    <div class="offline-chip" data-offline-status role="status" aria-live="polite"></div>
+    <div class="app-help" data-pwa-help></div>
+    <div class="d-actions"><button data-nav class="btn btn-primary" data-pwa-install hidden></button><button data-nav class="btn" data-pwa-update hidden></button><button data-nav class="btn" data-pwa-retry hidden></button></div>
+    <p class="note" data-i18n="app.limits"></p>
+    <nav class="menu menu-row"><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
+  </div>
+</section>
+
+<section class="screen screen-companions screen-modal" data-screen="companions">
+  <div class="modal modal-wide companions-modal">
+    <h2 class="modal-title" data-i18n="companions.title"></h2>
+    <p class="note" data-i18n="companions.intro"></p>
+    <div class="companion-selected" role="status" aria-live="polite"></div>
+    <div class="companion-grid"></div>
+    <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="back"><span data-i18n="companions.done"></span></button></nav>
   </div>
 </section>
 

@@ -26,6 +26,7 @@ export class Player {
   private readonly controller: RAPIER.KinematicCharacterController
   private readonly model = new THREE.Group()
   private limbs: THREE.Object3D[] = []
+  private heroId: 'boy' | 'girl' | null = null
   private readonly shadow: THREE.Mesh
   private coyote = 0
   private jumpBuffer = 0
@@ -232,6 +233,17 @@ export class Player {
 
   /** Rebuild the procedural hero (boy: curly hair + orange scarf; girl: ponytail + yellow scarf). */
   setHero(hero: 'boy' | 'girl'): void {
+    if (this.heroId === hero) return
+    this.heroId = hero
+    const geometries = new Set<THREE.BufferGeometry>()
+    const materials = new Set<THREE.Material>()
+    this.model.traverse(object => {
+      if (!(object instanceof THREE.Mesh)) return
+      geometries.add(object.geometry)
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material)
+    })
+    geometries.forEach(geometry => geometry.dispose())
+    materials.forEach(material => material.dispose())
     this.model.clear()
     const m = (color: string, rough = 0.7) => new THREE.MeshStandardMaterial({ color, roughness: rough })
     const skin = m('#c98a5e', 0.6)

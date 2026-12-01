@@ -80,3 +80,24 @@ describe('jump and dash priority', () => {
     expect(player.velocity.y).toBeCloseTo(CONFIG.player.jumpSpeed + CONFIG.player.lowJumpGravity / 60)
   })
 })
+
+describe('hero resources on mobile', () => {
+  it('does not rebuild the same hero on every settings change', () => {
+    const meshes: THREE.Mesh[] = []
+    player.root.traverse(object => { if (object instanceof THREE.Mesh) meshes.push(object) })
+    player.setHero('boy')
+    const after: THREE.Mesh[] = []
+    player.root.traverse(object => { if (object instanceof THREE.Mesh) after.push(object) })
+    expect(after).toEqual(meshes)
+  })
+  it('disposes replaced geometry exactly once when a different hero is chosen', () => {
+    const geometry = new Set<THREE.BufferGeometry>()
+    player.root.traverse(object => { if (object instanceof THREE.Mesh) geometry.add(object.geometry) })
+    let disposals = 0
+    geometry.forEach(item => item.addEventListener('dispose', () => { disposals++ }))
+    player.setHero('girl')
+    expect(disposals).toBe(geometry.size)
+    player.setHero('girl')
+    expect(disposals).toBe(geometry.size)
+  })
+})

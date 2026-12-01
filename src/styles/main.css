@@ -1,12 +1,12 @@
 /* Arabic display + body fonts (OFL), Arabic and Latin subsets. */
-@font-face { font-family: 'Baloo Bhaijaan 2'; src: url('/fonts/BalooBhaijaan2-arabic.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
-@font-face { font-family: 'Baloo Bhaijaan 2'; src: url('/fonts/BalooBhaijaan2-latin.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
-@font-face { font-family: 'Noto Kufi Arabic'; src: url('/fonts/NotoKufiArabic-arabic.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
-@font-face { font-family: 'Noto Kufi Arabic'; src: url('/fonts/NotoKufiArabic-latin.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+@font-face { font-family: 'Baloo Bhaijaan 2'; src: url('../../public/fonts/BalooBhaijaan2-arabic.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: 'Baloo Bhaijaan 2'; src: url('../../public/fonts/BalooBhaijaan2-latin.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+@font-face { font-family: 'Noto Kufi Arabic'; src: url('../../public/fonts/NotoKufiArabic-arabic.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: 'Noto Kufi Arabic'; src: url('../../public/fonts/NotoKufiArabic-latin.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
 
 /* ─── Theme tokens ─────────────────────────────────────────────────────── */
+:root { --fs: 1; }
 :root, body[data-theme='story'] {
-  --fs: 1;
   --ink: #1f1b45;
   --ink-soft: #4a4478;
   --panel: #fff8ec;

@@ -9,6 +9,7 @@ import type { Hero, Quality, ThemeId } from '../engine/save'
 import { FollowCamera } from './camera'
 import { Boss, Owl } from './characters'
 import { Collectibles } from './collectibles'
+import type { CompanionId } from './companions'
 import { CONFIG } from './config'
 import { ISLANDS } from './content'
 import { Effects } from './fx'
@@ -111,6 +112,10 @@ export class Game {
 
   setHero(hero: Hero): void {
     this.player.setHero(hero)
+  }
+
+  setCompanion(id: CompanionId): void {
+    this.owl.setCompanion(id)
   }
 
   start(tutorial: boolean): void {

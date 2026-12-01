@@ -1,10 +1,12 @@
 import './styles/main.css'
+import './styles/mobile.css'
 import { Audio } from './engine/audio'
 import { Accounts } from './engine/accounts'
 import { I18n } from './engine/i18n'
 import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
 import { QualityGovernor } from './engine/perf'
+import { initPwa } from './engine/pwa'
 import { SaveStore, progressScore, type SaveData } from './engine/save'
 import type { Quality } from './engine/save'
 import type { Game } from './game/game'
@@ -23,6 +25,15 @@ async function boot(): Promise<void> {
   if (firstRun && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) save.update({ reducedMotion: true })
   const i18n = new I18n()
   const input = new Input(canvas)
+  const updateViewport = () => {
+    const viewport = window.visualViewport
+    document.documentElement.style.setProperty('--view-h', `${viewport?.height ?? window.innerHeight}px`)
+    document.documentElement.style.setProperty('--view-top', `${viewport?.offsetTop ?? 0}px`)
+  }
+  updateViewport()
+  window.visualViewport?.addEventListener('resize', updateViewport)
+  window.visualViewport?.addEventListener('scroll', updateViewport)
+  window.addEventListener('resize', updateViewport)
   const audio = new Audio()
   const progress = new Progress(save)
   let game: Game | undefined
@@ -45,6 +56,7 @@ async function boot(): Promise<void> {
       game.reducedMotion = d.reducedMotion
       game.setTheme(d.theme)
       game.setHero(d.hero)
+      game.setCompanion(d.companion)
     }
   }
 
@@ -91,6 +103,7 @@ async function boot(): Promise<void> {
   }
   const pause = () => {
     if (game?.mode !== 'playing') return
+    input.reset()
     game.pause()
     ui.show('pause')
     input.unlockPointer()
@@ -147,6 +160,7 @@ async function boot(): Promise<void> {
       ui.show('title')
     },
   }, accounts)
+  initPwa()
   ui.show('boot')
   applySettings(save.data)
   ui.refreshAccountStatus()

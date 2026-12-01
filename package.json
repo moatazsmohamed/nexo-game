@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/check-size.mjs && node scripts/share-meta.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/check-size.mjs && node scripts/share-meta.mjs && node scripts/build-pwa.mjs",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "test:mobile": "node scripts/mobile-check.mjs",
+    "test:pwa": "node scripts/pwa-check.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

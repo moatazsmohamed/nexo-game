@@ -1,0 +1,3 @@
+# pnpm 10: explicitly reviewed lifecycle-script policy.
+onlyBuiltDependencies:
+  - esbuild

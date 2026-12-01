@@ -22,6 +22,16 @@ describe('save', () => {
     expect(s.playerName).toBe('a very long play')
   })
 
+  it('migrates missing or invalid companions without losing progress', () => {
+    const old = parseSave(JSON.stringify({ version: 2, xp: 240, companion: 'not-an-owl', islands: { paper: { done: true } } }))
+    expect(old.companion).toBe('rafeeq')
+    expect(old.xp).toBe(240)
+    expect(old.islands.paper.done).toBe(true)
+
+    const selected = parseSave(JSON.stringify({ version: 2, xp: 240, companion: 'bahri' }))
+    expect(selected.companion).toBe('bahri')
+  })
+
   it('parses island progress defensively', () => {
     const s = parseSave(JSON.stringify({ version: 2, islands: { mail: { shields: [0, 0, 1, -1, 'x'], letters: [2], decisions: ['mail-1'], quizBest: 4, done: true }, bad: 7 } }))
     expect(s.islands.mail).toEqual({ shields: [0, 1], letters: [2], decisions: ['mail-1'], quizBest: 4, done: true })
@@ -40,7 +50,7 @@ describe('save', () => {
     const mem = new Map<string, string>()
     const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) }
     const store = new SaveStore(storage)
-    store.update({ musicVolume: 0.3, theme: 'neon', xp: 500, playerName: 'صقر' })
+    store.update({ musicVolume: 0.3, theme: 'neon', companion: 'handasa', xp: 500, playerName: 'صقر' })
     expect(JSON.parse(mem.get(SAVE_KEY)!).musicVolume).toBe(0.3)
     expect(new SaveStore(storage).data.theme).toBe('neon')
     store.resetProgress()
@@ -48,6 +58,7 @@ describe('save', () => {
     expect(store.data.playerName).toBe('')
     expect(store.data.theme).toBe('neon')
     expect(store.data.musicVolume).toBe(0.3)
+    expect(store.data.companion).toBe('handasa')
     const broken = { getItem: () => { throw new Error('denied') }, setItem: () => { throw new Error('quota') } }
     const b = new SaveStore(broken)
     expect(() => b.update({ muted: true })).not.toThrow()
@@ -67,5 +78,13 @@ describe('save', () => {
     expect(progressScore(finished)).toBeGreaterThan(progressScore(played))
     // A save that only changed a setting is not "further along" than real progress.
     expect(progressScore({ ...fresh, musicVolume: 0.1, locale: 'en' })).toBe(0)
+  })
+
+  it('keeps the local buddy when restoring cloud progress from before companions existed', () => {
+    const store = new SaveStore(undefined)
+    store.update({ companion: 'robot' })
+    store.replace(parseSave(JSON.stringify({ version: 2, xp: 900, started: true })))
+    expect(store.data.companion).toBe('robot')
+    expect(store.data.xp).toBe(900)
   })
 })

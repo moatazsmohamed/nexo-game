@@ -117,7 +117,8 @@ try {
   await page.screenshot({ path: `${out}/06-decision.png` })
 
   // Answer each decision: wrong first (feedback + retry), then the right one.
-  for (let d = 0; d < 3; d += 1) {
+  const decisionCount = await page.evaluate(() => window.__game.ui['flow'].order.length)
+  for (let d = 0; d < decisionCount; d += 1) {
     const correctIndex = await page.evaluate(() => {
       const ui = window.__game.ui
       return ui['currentOptions']().findIndex(o => o.correct)
@@ -138,7 +139,7 @@ try {
   await page.click('[data-action="flow-close"]')
   await page.waitForSelector('[data-screen="hud"].is-active')
   const mid = await state(page)
-  if (mid.island?.decisions.length !== 3) throw new Error(`decisions not saved: ${JSON.stringify(mid.island)}`)
+  if (mid.island?.decisions.length !== decisionCount) throw new Error(`decisions not saved: ${JSON.stringify(mid.island)}`)
 
   // Quiz gate: answer all 5 correctly.
   await page.evaluate(() => {
@@ -150,7 +151,8 @@ try {
   await page.waitForSelector('.quiz-timer')
   await page.waitForTimeout(1200)
   await page.screenshot({ path: `${out}/08-quiz.png` })
-  for (let qi = 0; qi < 5; qi += 1) {
+  const quizCount = await page.evaluate(() => window.__game.ui['flow'].qs.length)
+  for (let qi = 0; qi < quizCount; qi += 1) {
     const k = await page.evaluate(() => window.__game.ui['currentOptions']().findIndex(o => o.correct))
     await page.click(`.opt[data-opt="${k}"]`, { timeout: 4000 })
     await page.click('[data-action="flow-next"]')
