@@ -10,6 +10,7 @@ export const ACTIVITIES: { id: ActivityId; emoji: string }[] = [
   { id: 'post', emoji: '📮' },
   { id: 'signal', emoji: '📡' },
   { id: 'robot', emoji: '🤖' },
+  { id: 'dolphin', emoji: '🐬' },
 ]
 
 export type LanternNode = {
@@ -59,7 +60,7 @@ export function otherEnding(node: string): string | null {
 // Card activities (Paper Post, Signal Station): a few imaginary cards, one choice each. A wrong
 // choice gets a short explanation and a retry. Nothing is ever sent anywhere.
 
-export type CardActivityId = 'post' | 'signal' | 'robot'
+export type CardActivityId = 'post' | 'signal' | 'robot' | 'dolphin'
 
 export type CardSpec = {
   /** i18n prefix of every text of this activity (`<prefix>.card0`, `<prefix>.intro`, ...). */
@@ -74,6 +75,7 @@ export type CardSpec = {
 export const CARD_ACTIVITIES: Record<CardActivityId, CardSpec> = {
   post: { prefix: 'post', optKey: 'post.aud', options: ['me', 'team', 'all'], cards: ['me', 'team', 'all'] },
   robot: { prefix: 'robot', optKey: 'robot.opt', options: ['answer', 'skip', 'adult'], cards: ['answer', 'skip', 'adult'] },
+  dolphin: { prefix: 'dolphin', optKey: 'dolphin.opt', options: ['answer', 'skip', 'adult'], cards: ['answer', 'skip', 'adult'] },
   signal: { prefix: 'signal', optKey: 'signal.opt', options: ['reply', 'block', 'adult'], cards: ['reply', 'block', 'adult'] },
 }
 

@@ -114,6 +114,30 @@ export const THEMES: Record<ThemeId, Theme> = {
       })),
     },
   },
+  // Calm Sea: soft blue water, sand, coral and driftwood. Matte everywhere, almost no glow.
+  ocean: {
+    id: 'ocean',
+    ...THEME_NAMES.ocean,
+    skyTop: '#2f80ad', horizon: '#a6dbe0', fogNear: 60, fogFar: 190,
+    sun: '#fff6e0', sunI: 1.9, hemiSky: '#d2f0f3', hemiGround: '#4f7580', hemiI: 1.1, exposure: 1,
+    stars: false, edges: null, cloudTop: '#f4fcfb', cloudBottom: '#a9d8dc',
+    roles: {
+      grass: { color: '#e6d6a4', rough: 0.9 }, grassDark: { color: '#d1bd86', rough: 0.9 },
+      rock: { color: '#5f8fa0', rough: 0.8 }, rockDark: { color: '#3f6272', rough: 0.8 },
+      stone: { color: '#f1e6c8', rough: 0.8 }, trunk: { color: '#9a7b55', rough: 0.9 },
+      leaf0: { color: '#2fa58a', rough: 0.8 }, leaf1: { color: '#e88a7a', rough: 0.8 }, leaf2: { color: '#6cc3d5', rough: 0.8 },
+      bridge: { color: '#d9c9a0', rough: 0.85 }, rail: { color: '#e88a7a', rough: 0.8 },
+      wall: { color: '#f4efe2', rough: 0.8 }, roof: { color: '#3a8fb0', rough: 0.75 },
+      crystal: { color: '#8fdce4', emissive: '#8fdce4', ei: 0.4 }, gold: { color: '#f0c060', emissive: '#d9a030', ei: 0.3, rough: 0.5 },
+      white: { color: '#ffffff', rough: 0.7 }, dark: { color: '#274553', rough: 0.7 }, red: { color: '#e07060', rough: 0.75 },
+      barrier: { color: '#f09a6a', emissive: '#f09a6a', ei: 0.4 },
+      ...islandRoles(i => ({
+        ground: { color: mix(i.ground, '#e6d6a4', 0.5), rough: 0.9 },
+        main: { color: mix(i.color, '#f4efe2', 0.35), rough: 0.8 },
+        accent: { color: '#2fa58a', emissive: '#2fa58a', ei: 0.15 },
+      })),
+    },
+  },
   paper: {
     id: 'paper',
     ...THEME_NAMES.paper,
@@ -136,7 +160,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
 }
 
-export const THEME_ORDER: ThemeId[] = ['story', 'neon', 'paper', 'robots']
+export const THEME_ORDER: ThemeId[] = ['story', 'neon', 'paper', 'robots', 'ocean']
 
 /**
  * Shared material registry. `mat(role)` returns the same material for every mesh with that role;

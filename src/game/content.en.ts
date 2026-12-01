@@ -634,6 +634,7 @@ export const NICKS: string[] = ['NEXO Falcon', 'Safety Star', 'Thunder Shield', 
 /** World names and one-line descriptions. */
 export const THEME_NAMES: ThemeNames = {
   story: { name: 'Story World', desc: 'Warm sunset islands, calm and friendly' },
+  ocean: { name: 'Calm Sea', desc: 'Islands on a quiet blue sea, with sand, coral and soft colors and nothing that flashes' },
   robots: { name: 'Robot Factory', desc: 'A tidy, friendly robot workshop with shiny metal and calm lights' },
   neon: { name: 'Neon City', desc: 'A glowing digital city at night, loud and electric' },
   paper: { name: 'Egyptian Paper Sky', desc: 'Paper and cardboard islands with Egyptian patterns' },

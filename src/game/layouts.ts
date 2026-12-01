@@ -21,6 +21,7 @@ export const LAYOUT_OF_THEME: Record<ThemeId, LayoutId> = {
   neon: 'ring',
   paper: 'ring',
   robots: 'ring',
+  ocean: 'ring',
 }
 
 export function layoutOf(theme: ThemeId): LayoutId {

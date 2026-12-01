@@ -218,7 +218,9 @@ export class World {
     this.addPostBox(postSpot)
     const towerSpot = this.hubSpot([Math.atan2(lanternSpot.z, lanternSpot.x), Math.atan2(postSpot.z, postSpot.x)])
     this.addSignalTower(towerSpot)
-    this.addHelperBot(this.hubSpot([lanternSpot, postSpot, towerSpot].map(v => Math.atan2(v.z, v.x))))
+    const botSpot = this.hubSpot([lanternSpot, postSpot, towerSpot].map(v => Math.atan2(v.z, v.x)))
+    this.addHelperBot(botSpot)
+    this.addDolphin(this.hubSpot([lanternSpot, postSpot, towerSpot, botSpot].map(v => Math.atan2(v.z, v.x))))
 
     // Decorative trees and lamps around the plaza.
     for (let i = 0; i < 10; i += 1) {
@@ -399,6 +401,41 @@ export class World {
     this.scene.add(g)
     this.physics.addStaticCylinder(new THREE.Vector3(p.x, p.y + 1, p.z), 0.9, 2.5)
     this.stations.push({ kind: 'activity', island: -1, pos: p.clone().setY(p.y + 1), mesh: g, theme: 'robots', activity: 'robot' })
+  }
+
+  /** Dolphin Chat: a friendly dolphin on a sand mound, matte colors, nothing that glows or moves fast. */
+  private addDolphin(p: THREE.Vector3): void {
+    const g = new THREE.Group()
+    const mound = this.mesh(new THREE.CylinderGeometry(1.1, 1.4, 0.5, 12), 'stone')
+    mound.position.y = 0.25
+    const body = this.mesh(new THREE.SphereGeometry(0.75, 14, 10), 'roof')
+    body.scale.set(0.8, 1.35, 0.8)
+    body.position.y = 1.7
+    const belly = this.mesh(new THREE.SphereGeometry(0.6, 12, 8), 'white', { outline: false })
+    belly.scale.set(0.75, 1.1, 0.6)
+    belly.position.set(0, 1.55, 0.32)
+    const beak = this.mesh(new THREE.ConeGeometry(0.18, 0.7, 8), 'roof')
+    beak.rotation.x = Math.PI / 2
+    beak.position.set(0, 2.1, 0.85)
+    const finGeo = new THREE.ConeGeometry(0.22, 0.7, 6)
+    const fin = this.mesh(finGeo, 'roof')
+    fin.position.set(0, 2.5, -0.55)
+    fin.rotation.x = -0.5
+    const tail = this.mesh(new THREE.BoxGeometry(0.9, 0.12, 0.35), 'roof')
+    tail.position.set(0, 0.85, -0.7)
+    const eyeGeo = new THREE.SphereGeometry(0.08, 8, 6)
+    const eyeL = this.mesh(eyeGeo, 'dark', { outline: false })
+    eyeL.position.set(-0.3, 2.15, 0.55)
+    const eyeR = this.mesh(eyeGeo, 'dark', { outline: false })
+    eyeR.position.set(0.3, 2.15, 0.55)
+    const ball = this.mesh(new THREE.SphereGeometry(0.28, 10, 8), 'red')
+    ball.position.set(0.95, 0.8, 0.2)
+    g.add(mound, body, belly, beak, fin, tail, eyeL, eyeR, ball)
+    g.position.copy(p)
+    g.rotation.y = Math.atan2(-p.x, -p.z)
+    this.scene.add(g)
+    this.physics.addStaticCylinder(new THREE.Vector3(p.x, p.y + 1, p.z), 1, 2.5)
+    this.stations.push({ kind: 'activity', island: -1, pos: p.clone().setY(p.y + 1), mesh: g, theme: 'ocean', activity: 'dolphin' })
   }
 
   /** Signal Station: a small antenna tower with three glowing rings (steady light, no blinking). */
