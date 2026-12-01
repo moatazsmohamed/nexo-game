@@ -11,7 +11,8 @@
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
     "test:mobile": "node scripts/mobile-check.mjs",
-    "test:pwa": "node scripts/pwa-check.mjs"
+    "test:pwa": "node scripts/pwa-check.mjs",
+    "test:motion": "node scripts/motion-check.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

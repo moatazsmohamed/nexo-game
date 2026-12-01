@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import { Input } from '../src/engine/input'
 import { Game } from '../src/game/game'
+import { Owl } from '../src/game/characters'
+import { OWL_JOIN_LEVEL } from '../src/game/content'
+import { xpForLevel } from '../src/game/rules'
 
 let input: Input
 let axes: number[]
@@ -74,5 +77,42 @@ describe('look tutorial', () => {
     state.advanceTutorial('look'); hint.mockClear()
     input.look.x = 0.02; game.render(0, 1 / 60)
     expect(hint).not.toHaveBeenCalled()
+  })
+})
+
+describe('animation integration', () => {
+  it('passes reduced motion to both hero and companion, with an explicit perch/flight mode', () => {
+    state.reducedMotion = true
+    state.player.animate = vi.fn()
+    state.owl.update = vi.fn()
+    game.render(0, 1 / 60)
+    expect(state.player.animate.mock.calls[0][4]).toBe(true)
+    expect(state.owl.update.mock.calls[0].slice(3)).toEqual([true, false])
+    state.progress.xp = xpForLevel(OWL_JOIN_LEVEL)
+    game.render(0, 1 / 60)
+    expect(state.owl.update.mock.calls[1].slice(3)).toEqual([true, true])
+  })
+  it('seats the actual owl on the shoulder without the old duplicate flight offset', () => {
+    const owl = new Owl()
+    state.owl = owl
+    state.player.root.position.set(4, 3, -2)
+    game.render(0, 1 / 60)
+    expect(owl.root.userData.flightState).toBe('perched')
+    expect(owl.root.position.toArray()).toEqual([3.48, 3.32, -2])
+    state.progress.xp = xpForLevel(OWL_JOIN_LEVEL)
+    game.render(0, 1 / 60)
+    expect(owl.root.userData.flightState).toBe('flying')
+    owl.dispose()
+  })
+  it('restores the correct shoulder/flight anchor on spawn or respawn', () => {
+    const owl = new Owl()
+    state.owl = owl
+    const safe = new THREE.Vector3(20, 5, -30)
+    state.snapOwl(safe)
+    expect(owl.root.position.distanceTo(new THREE.Vector3(19.48, 5.32, -30))).toBeLessThan(1e-10)
+    state.progress.xp = xpForLevel(OWL_JOIN_LEVEL)
+    state.snapOwl(safe)
+    expect(owl.root.position.distanceTo(new THREE.Vector3(18.9, 5.95, -29.6))).toBeLessThan(1e-10)
+    owl.dispose()
   })
 })

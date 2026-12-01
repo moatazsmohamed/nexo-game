@@ -22,8 +22,8 @@ export async function createCompanionPortraits(): Promise<Record<CompanionId, st
   renderer.setClearColor(0x000000, 0)
 
   const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 10)
-  camera.position.set(0, 0.24, -2.65)
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 10)
+  camera.position.set(0, 0.24, -3.9)
   camera.lookAt(0, 0.15, 0)
   scene.add(new THREE.HemisphereLight(0xfff6df, 0x2b3150, 2.1))
   const key = new THREE.DirectionalLight(0xffffff, 2.4)

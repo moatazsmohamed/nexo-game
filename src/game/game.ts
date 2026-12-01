@@ -50,7 +50,6 @@ export class Game {
   private readonly shields: Collectibles
   private readonly goldLetters: Collectibles
   private readonly owl = new Owl()
-  private readonly owlPerch = new THREE.Vector3()
   private readonly shoulder = new THREE.Vector3()
   private readonly feet = new THREE.Vector3()
   private readonly boss = new Boss()
@@ -83,8 +82,7 @@ export class Game {
     this.world.scene.add(this.player.root, this.player.shadowMesh, this.shields.group, this.goldLetters.group, this.owl.root, this.boss.root, this.fx.mesh)
     for (const l of this.boss.letters) this.world.scene.add(l.mesh)
     this.cam.reset(this.world.spawn, 0)
-    this.owlPerch.copy(this.world.spawn).add(new THREE.Vector3(2.2, 0.6, -1.5))
-    this.owl.snap(this.world.spawn)
+    this.snapOwl(this.world.spawn)
     this.restore()
   }
 
@@ -126,7 +124,7 @@ export class Game {
     this.player.facing = 0
     this.cam.pitch = 0.35
     this.cam.reset(this.world.spawn, 0)
-    this.owl.snap(this.world.spawn)
+    this.snapOwl(this.world.spawn)
     this.mode = 'playing'
     this.lastIsland = -2
     this.input.endFrame()
@@ -188,9 +186,13 @@ export class Game {
 
   /** Low spot on the hero's shoulder, used while رفيق still hasn't learned to fly. */
   private shoulderSpot(target: THREE.Vector3): THREE.Vector3 {
-    return this.shoulder.set(Math.cos(this.player.facing) * -0.55, 0.55, Math.sin(this.player.facing) * 0.55).add(target)
+    return this.shoulder.set(Math.cos(this.player.facing) * -0.52, 0.32, Math.sin(this.player.facing) * 0.52).add(target)
   }
 
+  private snapOwl(target: THREE.Vector3): void {
+    const flying = levelInfo(this.progress.xp).level >= OWL_JOIN_LEVEL
+    this.owl.snap(flying ? target : this.shoulderSpot(target), this.player.facing, flying)
+  }
   step(dt: number): void {
     this.simTime += dt
     const jumpPressed = this.input.consume('jump')
@@ -282,6 +284,7 @@ export class Game {
       this.audio.play('whoosh')
       this.player.teleport(this.player.safe)
       this.cam.reset(this.player.safe)
+      this.snapOwl(this.player.safe)
       this.hooks.popup('الدرع الطاير لقطك! رجّعناك 😄', this.project(this.player.safe.clone().setY(this.player.safe.y + 1)), 'info')
     }
 
@@ -305,11 +308,10 @@ export class Game {
       }
       this.cam.update(target, look, frameSeconds, false, this.reducedMotion)
     }
-    this.player.animate(frameSeconds, this.time, false, this.groundBelow(target))
+    this.player.animate(frameSeconds, this.time, false, this.groundBelow(target), this.reducedMotion)
     // رفيق rides on the hero's shoulder until OWL_JOIN_LEVEL, then opens his wings and flies.
     const flying = levelInfo(this.progress.xp).level >= OWL_JOIN_LEVEL
-    if (flying) this.owl.update(frameSeconds, target, this.player.facing, this.reducedMotion)
-    else this.owl.update(frameSeconds, this.shoulderSpot(target), this.player.facing, this.reducedMotion)
+    this.owl.update(frameSeconds, flying ? target : this.shoulderSpot(target), this.player.facing, this.reducedMotion, flying)
     this.shields.animate(frameSeconds, this.reducedMotion)
     this.goldLetters.animate(frameSeconds, this.reducedMotion)
     this.boss.animate(frameSeconds, this.cam.camera, this.reducedMotion)
