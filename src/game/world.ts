@@ -206,7 +206,9 @@ export class World {
     this.stations.push({ kind: 'boss', island: -1, pos: new THREE.Vector3(0, 1, 4.4), mesh: portal })
 
     // Optional hub activities, each in its own world, in the widest gap between bridges.
-    this.addLantern(this.hubSpot([]))
+    const lanternSpot = this.hubSpot([])
+    this.addLantern(lanternSpot)
+    this.addPostBox(this.hubSpot([Math.atan2(lanternSpot.z, lanternSpot.x)]))
 
     // Decorative trees and lamps around the plaza.
     for (let i = 0; i < 10; i += 1) {
@@ -352,6 +354,33 @@ export class World {
       }
     }
     return new THREE.Vector3(Math.cos(bestA) * 9.5, HUB.top, Math.sin(bestA) * 9.5)
+  }
+
+  /** Paper Post: a red mailbox with a gold flag, in the paper world's hub. */
+  private addPostBox(p: THREE.Vector3): void {
+    const g = new THREE.Group()
+    const post = this.mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.4, 8), 'stone')
+    post.position.y = 0.7
+    const body = this.mesh(new THREE.BoxGeometry(1.4, 0.95, 0.95), 'red')
+    body.position.y = 1.85
+    const top = this.mesh(new THREE.CylinderGeometry(0.475, 0.475, 1.4, 12, 1, false, 0, Math.PI), 'red')
+    top.rotation.z = Math.PI / 2
+    top.rotation.y = Math.PI / 2
+    top.position.y = 2.32
+    const slot = this.mesh(new THREE.BoxGeometry(0.9, 0.08, 0.06), 'white', { outline: false })
+    slot.position.set(0, 2.0, 0.5)
+    const flagPole = this.mesh(new THREE.BoxGeometry(0.08, 0.8, 0.08), 'stone')
+    flagPole.position.set(0.78, 2.3, 0)
+    const flag = this.mesh(new THREE.BoxGeometry(0.4, 0.26, 0.06), 'gold')
+    flag.position.set(0.98, 2.6, 0)
+    const letter = this.mesh(new THREE.BoxGeometry(0.5, 0.36, 0.04), 'white', { outline: false })
+    letter.position.set(0, 2.0, 0.6)
+    letter.rotation.z = 0.12
+    g.add(post, body, top, slot, flagPole, flag, letter)
+    g.position.copy(p)
+    this.scene.add(g)
+    this.physics.addStaticCylinder(new THREE.Vector3(p.x, p.y + 1, p.z), 0.8, 2)
+    this.stations.push({ kind: 'activity', island: -1, pos: p.clone().setY(p.y + 1), mesh: g, theme: 'paper', activity: 'post' })
   }
 
   /** Story Lantern: an open book with a lantern floating over it. */

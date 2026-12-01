@@ -40,3 +40,32 @@ describe('hub activities', () => {
     expect(parseSave(JSON.stringify({ version: 2 })).activities).toEqual([])
   })
 })
+
+describe('Paper Post', () => {
+  it('has every text in both languages', async () => {
+    const { postKeys } = await import('../src/game/activities')
+    for (const key of postKeys()) {
+      expect((en as Record<string, string>)[key], `en ${key}`).toBeTruthy()
+      expect((ar as Record<string, string>)[key], `ar ${key}`).toBeTruthy()
+    }
+  })
+
+  it('accepts the right stamp and explains a wrong one', async () => {
+    const { POST_CARDS, AUDIENCES, postAnswer, postView } = await import('../src/game/activities')
+    POST_CARDS.forEach((c, n) => {
+      for (const a of AUDIENCES) {
+        const next = postAnswer(n, a)
+        const v = postView(next)
+        expect(v?.kind).toBe(a === c.correct ? 'good' : 'wrong')
+      }
+    })
+    expect(postView('ok2')).toMatchObject({ kind: 'good', last: true })
+    expect(postView('w0:me')).toBeNull()
+    expect(postView('nope')).toBeNull()
+  })
+
+  it('uses each audience as the right answer at least once', async () => {
+    const { POST_CARDS } = await import('../src/game/activities')
+    expect(new Set(POST_CARDS.map(c => c.correct)).size).toBe(3)
+  })
+})

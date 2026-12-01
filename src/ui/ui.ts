@@ -5,7 +5,7 @@ import type { I18n } from '../engine/i18n'
 import type { Input } from '../engine/input'
 import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
-import { ACTIVITIES, isEnding, LANTERN, otherEnding } from '../game/activities'
+import { ACTIVITIES, AUDIENCES, isEnding, LANTERN, otherEnding, postAnswer, postView } from '../game/activities'
 import type { Compass, Hint } from '../game/game'
 import type { Progress, ProgressEvent } from '../game/progress'
 import { challengeUnlocked, challengeXp, formatClock, islandStars, levelInfo, quizPoints, shuffled, totalStars } from '../game/rules'
@@ -516,6 +516,29 @@ export class Ui {
         + `<p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback"></div>`
         + `<p class="d-note">${this.t('bonus.offer', { n: this.i18n.n(BONUS_XP) })} · ${this.t('bonus.note')}</p>`
       texts.push(spec.bonus.q)
+    } else if (f.kind === 'activity' && f.id === 'post') {
+      const v = postView(f.node) ?? { kind: 'intro' as const }
+      const btn = (act: string, label: string, primary = true) => `<button data-nav class="btn${primary ? ' btn-primary' : ''}" data-act="post:${act}"><span>${this.t(label)}</span></button>`
+      let text = 'post.intro'
+      let fb = ''
+      let body = ''
+      if (v.kind === 'intro') body = `<div class="d-actions">${btn('c0', 'post.start')}</div>`
+      else if (v.kind === 'card') {
+        text = `post.card${v.n}`
+        body = `<p class="d-note">${this.t('post.stamp')}</p><div class="opts">${AUDIENCES.map(a => `<button data-nav class="opt" data-act="post:${postAnswer(v.n, a)}"><i>${ICON.check}</i><span>${this.t(`post.aud.${a}`)}</span></button>`).join('')}</div>`
+      } else if (v.kind === 'wrong') {
+        text = `post.card${v.n}.why.${v.audience}`
+        body = `<div class="d-actions">${btn(`c${v.n}`, 'post.retry')}</div>`
+      } else if (v.kind === 'good') {
+        text = 'post.right'
+        body = `<div class="d-actions">${btn(v.last ? 'end' : `c${v.n + 1}`, v.last ? 'post.finish' : 'post.next')}</div>`
+      } else {
+        text = 'post.end'
+        fb = `<div class="fb fb-right"><p>${this.t('post.end.lesson')}</p></div>`
+        body = `<div class="d-actions">${btn('c0', 'post.again', false)}<button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('post.done')}</span></button></div>`
+      }
+      html = head(`📮 ${this.t('post.title')}`, this.t('post.title'), '📮') + `<div class="d-scene"><p class="d-setup"></p></div>` + fb + body
+      texts.push(this.t(text))
     } else if (f.kind === 'activity') {
       const node = LANTERN[f.node] ?? LANTERN.start
       const ending = isEnding(f.node)
@@ -682,14 +705,15 @@ export class Ui {
   private activityStep(act: string): void {
     const f = this.flow
     if (!f || f.kind !== 'activity') return
-    const [id, node] = act.split(':')
-    if (id !== 'lantern' || !LANTERN[node]) return
+    const [id, ...rest] = act.split(':')
+    const node = rest.join(':')
+    if (id === 'post' ? !postView(node) : id !== 'lantern' || !LANTERN[node]) return
     f.node = node
-    this.audio.play('pop')
-    if (isEnding(node) && !this.save.data.activities.includes(id)) {
+    this.audio.play(id === 'post' && node.startsWith('w') ? 'oops' : 'pop')
+    if ((id === 'post' ? node === 'end' : isEnding(node)) && !this.save.data.activities.includes(id)) {
       this.save.update({ activities: [...this.save.data.activities, id] })
       this.audio.play('correct')
-      this.toast(this.t('lantern.saved'), 'info')
+      this.toast(this.t(`${id === 'post' ? 'post' : 'lantern'}.saved`), 'info')
     }
     this.renderFlow()
   }
