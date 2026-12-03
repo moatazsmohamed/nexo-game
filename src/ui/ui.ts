@@ -1000,7 +1000,20 @@ export class Ui {
     const boss = d.bossDone ? this.t('map.bossDone') : this.progress.bossOpen ? this.t('map.bossOpen') : this.t('map.bossLocked')
     const challengeLine = d.challengeBest >= 0 ? this.t('challenge.best', { n: this.i18n.n(d.challengeBest), m: this.i18n.n(CHALLENGE.length) }) : this.t('challenge.locked')
     const challenge = `<li class="map-node map-challenge ${challengeUnlocked(d) ? 'is-open' : 'is-locked'}"><span class="map-emoji">${challengeUnlocked(d) ? '🕵️' : ICON.lock}</span><div class="map-info"><b>${this.t('challenge.title')}</b><small>${challengeLine}</small></div></li>`
+    // How many islands exist and how many are open: counted from the content, never typed in.
+    const openCount = ISLANDS.filter((_, i) => this.progress.unlocked(i)).length
+    this.q('.map-count').textContent = this.t('map.count', { n: this.i18n.n(ISLANDS.length), open: this.i18n.n(openCount) })
     this.q('.map-list').innerHTML = rows + challenge + activityRows + `<li class="map-node map-boss ${d.bossDone ? 'is-done' : this.progress.bossOpen ? 'is-open' : 'is-locked'}"><span class="map-emoji">${this.progress.bossOpen ? '😈' : ICON.lock}</span><div class="map-info"><b>${this.t('map.boss')}</b><small>${boss}</small></div></li>`
+    // The islands are taller than their box: fade the cut edge so a child knows to keep scrolling.
+    // Which box scrolls depends on the screen, so follow whichever one actually does.
+    const list = this.q<HTMLElement>('.map-list')
+    const modal = list.closest<HTMLElement>('.modal')
+    const scroller = modal && modal.scrollHeight > modal.clientHeight + 8 ? modal : list
+    const syncFade = () => {
+      scroller.classList.toggle('is-more', scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 8)
+    }
+    syncFade()
+    scroller.onscroll = syncFade
     this.q('.badge-grid').innerHTML = BADGES.map(b => {
       const has = d.badges.includes(b.id)
       return `<li class="${has ? 'has' : ''}" title="${b.desc}"><span>${has ? b.emoji : '❔'}</span><b>${b.name}</b><small>${b.desc}</small>${has ? '' : `<em>${ICON.lock}</em>`}</li>`
@@ -1621,6 +1634,7 @@ export class Ui {
   <div class="modal modal-wide">
     <h2 class="modal-title" data-i18n="map.title"></h2>
     <div class="map-guidance"><button data-nav class="btn btn-small" data-action="track-auto"><span data-i18n="map.trackAuto"></span></button></div>
+    <p class="map-count" aria-live="polite"></p>
     <ol class="map-list"></ol>
     <h3 class="sub-title" data-i18n="map.badges"></h3>
     <ul class="badge-grid"></ul>
