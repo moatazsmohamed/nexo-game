@@ -2,6 +2,7 @@ import './styles/main.css'
 import './styles/mobile.css'
 import './styles/journey.css'
 import './styles/heroRoster.css'
+import './styles/accessories.css'
 import { Audio } from './engine/audio'
 import { Accounts } from './engine/accounts'
 import { I18n } from './engine/i18n'
@@ -78,6 +79,7 @@ async function boot(): Promise<void> {
       game.reducedMotion = d.reducedMotion
       game.setTheme(d.theme)
       game.setHero(d.hero)
+      game.setAccessories(d.accessories)
       game.setCompanion(d.companion)
     }
   }

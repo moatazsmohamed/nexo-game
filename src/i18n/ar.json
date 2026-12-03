@@ -384,5 +384,17 @@
   "guide.reportFoot": "التقرير ده بيتعمل من تقدم الطفل على الجهاز نفسه.",
   "guide.reportDate": "تاريخ التقرير",
   "guide.reportSign": "توقيع ولي الأمر",
-  "map.count": "{n} جزر · {open} مفتوحة"
+  "map.count": "{n} جزر · {open} مفتوحة",
+  "acc.title": "إكسسوارات",
+  "acc.glasses": "النضارة",
+  "acc.hat": "الطاقية",
+  "acc.hint": "اللي تختاره هنا بيفضل معاك في كل الجزر.",
+  "acc.none": "من غير",
+  "acc.round": "مدورة",
+  "acc.square": "مربعة",
+  "acc.sun": "شمس",
+  "acc.auto": "حسب الجزيرة",
+  "acc.cap": "كاب",
+  "acc.visor": "فيزور",
+  "acc.beanie": "بيهني"
 }

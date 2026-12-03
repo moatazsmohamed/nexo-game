@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Hero } from '../engine/heroes'
 import { addOutfitBadge, addOutfitHat, type Outfit } from './outfits'
+import { addGlasses, DEFAULT_ACCESSORIES, resolveHat, type Accessories } from './accessories'
 
 type NewHero = Exclude<Hero, 'boy' | 'girl'>
 
@@ -20,7 +21,7 @@ export type HeroRig = {
  * camera. Every piece is built in model space and then attached to the shared rig joints, so one
  * animation drives all five heroes and each costume moves like the two original ones.
  */
-export function populateNewHero(model: THREE.Group, hero: NewHero, outfit: Outfit): HeroRig {
+export function populateNewHero(model: THREE.Group, hero: NewHero, outfit: Outfit, accessories: Accessories = DEFAULT_ACCESSORIES): HeroRig {
   const material = (color: string, roughness = 0.7) => new THREE.MeshStandardMaterial({ color, roughness })
   const skin = material(hero === 'farida' ? '#ad7049' : hero === 'younes' ? '#70452f' : '#aa7454', 0.6)
   // Clothes come from the island outfit; skin and hair stay the hero's own.
@@ -80,11 +81,15 @@ export function populateNewHero(model: THREE.Group, hero: NewHero, outfit: Outfi
       bodyParts.push(add('overall-strap-back', new THREE.BoxGeometry(0.08, 0.42, 0.035), cloth, sx * 0.18, -0.08, 0.31))
       bodyParts.push(add('overall-button', new THREE.SphereGeometry(0.026, 8, 6), brass, sx * 0.18, -0.17, -0.33))
     }
-    const glasses = group('aqua-spectacles', 0, 0.46, -0.374)
-    for (const sx of [-1, 1]) add('round-frame', new THREE.TorusGeometry(0.102, 0.018, 6, 18), aqua, sx * 0.13, 0, 0, glasses)
-    add('spectacle-bridge', new THREE.BoxGeometry(0.07, 0.023, 0.024), aqua, 0, 0, 0, glasses)
-    for (const sx of [-1, 1]) add('spectacle-temple', new THREE.BoxGeometry(0.025, 0.025, 0.22), aqua, sx * 0.25, 0, 0.1, glasses)
-    headParts.push(glasses)
+    // Her own aqua spectacles are part of her portrait, so they only give way to a pair the
+    // player actually picked; 'none' leaves her as she is drawn everywhere else.
+    if (accessories.glasses === 'none') {
+      const glasses = group('aqua-spectacles', 0, 0.46, -0.374)
+      for (const sx of [-1, 1]) add('round-frame', new THREE.TorusGeometry(0.102, 0.018, 6, 18), aqua, sx * 0.13, 0, 0, glasses)
+      add('spectacle-bridge', new THREE.BoxGeometry(0.07, 0.023, 0.024), aqua, 0, 0, 0, glasses)
+      for (const sx of [-1, 1]) add('spectacle-temple', new THREE.BoxGeometry(0.025, 0.025, 0.22), aqua, sx * 0.25, 0, 0.1, glasses)
+      headParts.push(glasses)
+    }
     const blueprint = group('back-blueprint', 0, -0.2, 0.41)
     const paper = material('#9edbdc')
     const cream = material('#fff0cf')
@@ -174,7 +179,8 @@ export function populateNewHero(model: THREE.Group, hero: NewHero, outfit: Outfi
   // The back signature hangs from the scarf joint, so it swings with the run and the dash.
   for (const part of backParts) scarf.attach(part)
 
-  addOutfitHat(head, outfit, hero === 'salma')
+  addOutfitHat(head, outfit, hero === 'salma', resolveHat(outfit.hat, accessories.hat))
+  addGlasses(head, accessories.glasses)
   addOutfitBadge(body, outfit)
 
   return { body, head, arms, legs, scarf }

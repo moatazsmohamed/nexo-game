@@ -53,23 +53,30 @@ export function outfitFor(island: number | null | undefined): Outfit {
 /**
  * A trim hat on the head joint. Salma wears a hijab, so she keeps her own head shape and the
  * badge carries her island instead: passing `true` skips the hat rather than drawing one over it.
+ * The hat can also be overridden, which is how a hat the player picked replaces the island's own.
  */
-export function addOutfitHat(head: THREE.Object3D, outfit: Outfit, coveredHead = false): void {
-  if (outfit.hat === 'none' || coveredHead) return
-  const material = new THREE.MeshStandardMaterial({ color: outfit.accent, roughness: 0.65 })
+export function addOutfitHat(head: THREE.Object3D, outfit: Outfit, coveredHead = false, hat: OutfitHat = outfit.hat): void {
+  if (coveredHead) return
+  addTrimHat(head, hat, outfit.accent)
+}
+
+/** One hat shape in one colour, on the head joint. */
+export function addTrimHat(head: THREE.Object3D, hat: OutfitHat, color: string): void {
+  if (hat === 'none') return
+  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.65 })
   const add = (geometry: THREE.BufferGeometry, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(geometry, material)
-    mesh.name = `outfit-hat-${outfit.hat}`
+    mesh.name = `outfit-hat-${hat}`
     mesh.position.set(x, y, z)
     mesh.castShadow = true
     head.add(mesh)
     return mesh
   }
-  if (outfit.hat === 'cap') {
+  if (hat === 'cap') {
     // Crown over the hair, and a short brim that only sticks out at the front.
     add(new THREE.SphereGeometry(0.4, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0.12, 0.02).scale.y = 0.75
     add(new THREE.BoxGeometry(0.52, 0.035, 0.3), 0, 0.13, -0.34)
-  } else if (outfit.hat === 'visor') {
+  } else if (hat === 'visor') {
     add(new THREE.BoxGeometry(0.5, 0.035, 0.26), 0, 0.17, -0.35)
     add(new THREE.TorusGeometry(0.36, 0.04, 6, 22), 0, 0.17, 0).rotation.x = Math.PI / 2
   } else {

@@ -5,6 +5,7 @@ import { tuning } from './tuning'
 import type { Hero } from '../engine/heroes'
 import { populateNewHero, type HeroRig, type LimbRig } from './heroModel'
 import { addOutfitBadge, addOutfitHat, outfitFor, type Outfit } from './outfits'
+import { addGlasses, DEFAULT_ACCESSORIES, resolveHat, type Accessories } from './accessories'
 /** Moving platforms the player can ride (none in this level, kept for the controller). */
 export type MovingPlatform = { body: RAPIER.RigidBody; delta: THREE.Vector3; half: THREE.Vector3 }
 
@@ -32,6 +33,7 @@ export class Player {
   private rig: HeroRig | null = null
   private heroId: Hero | null = null
   private outfit: Outfit = outfitFor(null)
+  private accessories: Accessories = { ...DEFAULT_ACCESSORIES }
   private readonly shadow: THREE.Mesh
   private coyote = 0
   private jumpBuffer = 0
@@ -324,6 +326,13 @@ export class Player {
     if (this.heroId) this.rebuildAvatar()
   }
 
+  /** Glasses and hat the player picked; they sit on top of whatever island outfit is on. */
+  setAccessories(accessories: Accessories): void {
+    if (this.accessories.glasses === accessories.glasses && this.accessories.hat === accessories.hat) return
+    this.accessories = { ...accessories }
+    if (this.heroId) this.rebuildAvatar()
+  }
+
   private rebuildAvatar(): void {
     const hero = this.heroId
     if (!hero) return
@@ -342,7 +351,7 @@ export class Player {
     this.model.rotation.set(0, 0, 0)
     this.model.scale.set(1, 1, 1)
     if (hero !== 'boy' && hero !== 'girl') {
-      this.rig = populateNewHero(this.model, hero, outfit)
+      this.rig = populateNewHero(this.model, hero, outfit, this.accessories)
       return
     }
     const m = (color: string, rough = 0.7) => new THREE.MeshStandardMaterial({ color, roughness: rough })
@@ -414,7 +423,8 @@ export class Player {
     const rightArm = limb('right', 0.38, -0.08, hoodie, hoodie, skin, this.model, 'arm')
     const leftLeg = limb('left', -0.15, -0.6, pants, pants, shoe, this.model, 'thigh')
     const rightLeg = limb('right', 0.15, -0.6, pants, pants, shoe, this.model, 'thigh')
-    addOutfitHat(head, outfit)
+    addOutfitHat(head, outfit, false, resolveHat(outfit.hat, this.accessories.hat))
+    addGlasses(head, this.accessories.glasses)
     addOutfitBadge(body, outfit)
     this.rig = { body, head, arms: [leftArm, rightArm], legs: [leftLeg, rightLeg], scarf: scarfNode, ponytail }
   }
