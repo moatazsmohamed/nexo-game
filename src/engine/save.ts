@@ -3,6 +3,7 @@
  * it is easy to migrate. Corrupt or foreign data falls back to defaults instead of crashing.
  */
 import { isCompanionId, type CompanionId } from '../game/companions'
+import { DEFAULT_ACCESSORIES, parseAccessories, type Accessories } from '../game/accessories'
 
 export type Locale = 'ar' | 'en'
 export type Quality = 'low' | 'medium' | 'high'
@@ -40,6 +41,8 @@ export type SaveData = {
   narration: boolean
   playerName: string
   hero: Hero
+  /** Glasses and hat the player picked; they sit on top of the island outfit. */
+  accessories: Accessories
   companion: CompanionId
   theme: ThemeId
   started: boolean
@@ -87,6 +90,7 @@ export function defaultSave(): SaveData {
     narration: false,
     playerName: '',
     hero: 'boy',
+    accessories: { ...DEFAULT_ACCESSORIES },
     companion: 'rafeeq',
     theme: 'story',
     started: false,
@@ -157,6 +161,7 @@ export function parseSave(raw: string | null): SaveData {
     narration: data.narration === true,
     playerName: typeof data.playerName === 'string' ? data.playerName.trim().slice(0, 16) : '',
     hero: isHero(data.hero) ? data.hero : base.hero,
+    accessories: parseAccessories(data.accessories),
     companion: isCompanionId(data.companion) ? data.companion : base.companion,
     theme: data.theme === 'neon' || data.theme === 'paper' || data.theme === 'robots' || data.theme === 'ocean' ? data.theme : 'story',
     started: data.started === true,
@@ -261,6 +266,6 @@ export class SaveStore {
   resetProgress(): void {
     const d = defaultSave()
     const s = this.data
-    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, quality: s.quality, autoQuality: s.autoQuality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, companion: s.companion, theme: s.theme, leaderboard: s.leaderboard })
+    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, quality: s.quality, autoQuality: s.autoQuality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, accessories: s.accessories, companion: s.companion, theme: s.theme, leaderboard: s.leaderboard })
   }
 }

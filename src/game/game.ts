@@ -10,6 +10,7 @@ import { FollowCamera } from './camera'
 import { Boss, Owl } from './characters'
 import { Collectibles } from './collectibles'
 import type { CompanionId } from './companions'
+import type { Accessories } from './accessories'
 import { CONFIG } from './config'
 import { ISLANDS } from './content'
 import { outfitFor } from './outfits'
@@ -121,6 +122,10 @@ export class Game {
 
   setHero(hero: Hero): void {
     this.player.setHero(hero)
+  }
+
+  setAccessories(accessories: Accessories): void {
+    this.player.setAccessories(accessories)
   }
 
   setCompanion(id: CompanionId): void {

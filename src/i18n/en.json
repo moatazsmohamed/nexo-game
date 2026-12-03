@@ -384,5 +384,17 @@
   "guide.reportFoot": "This report is made from the child’s progress on this device.",
   "guide.reportDate": "Report date",
   "guide.reportSign": "Parent signature",
-  "map.count": "{n} islands · {open} open"
+  "map.count": "{n} islands · {open} open",
+  "acc.title": "Accessories",
+  "acc.glasses": "Glasses",
+  "acc.hat": "Hat",
+  "acc.hint": "What you pick here stays on across every island.",
+  "acc.none": "None",
+  "acc.round": "Round",
+  "acc.square": "Square",
+  "acc.sun": "Sun",
+  "acc.auto": "Island's own",
+  "acc.cap": "Cap",
+  "acc.visor": "Visor",
+  "acc.beanie": "Beanie"
 }

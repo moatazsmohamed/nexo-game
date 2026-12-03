@@ -8,6 +8,7 @@ import { HERO_IDS, isHero } from '../engine/heroes'
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
 import { ACTIVITIES, cardAnswer, cardView, CARD_ACTIVITIES, isCardActivity, isEnding, LANTERN, otherEnding } from '../game/activities'
 import { COMPANIONS, getCompanion, isCompanionId, type CompanionId } from '../game/companions'
+import { GLASSES_IDS, HAT_CHOICES, isGlasses, isHatChoice } from '../game/accessories'
 import { guardianFor } from '../game/guardians'
 import type { Compass, Hint } from '../game/game'
 import type { JourneyHud } from '../game/navigation'
@@ -29,6 +30,18 @@ export type UiActions = {
   bossWon(): void
   resetProgress(): void
   trackIsland(index: number | null): boolean
+}
+
+/** Accessory chip icons: each one draws the piece it stands for, in the theme's own colour. */
+const ACC_ICON: Record<string, string> = {
+  none: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>',
+  round: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="12" r="4"/><circle cx="16" cy="12" r="4"/><path d="M12 11.4v1.2" stroke-linecap="round"/></svg>',
+  square: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="7" height="6" rx="1.4"/><rect x="14" y="8" width="7" height="6" rx="1.4"/><path d="M10 11h4" stroke-linecap="round"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="7" height="6" rx="1.6" fill="currentColor"/><rect x="14" y="8" width="7" height="6" rx="1.6" fill="currentColor"/><path d="M10 11h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  auto: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15a6 6 0 0 1 12 0Z" fill="currentColor"/><rect x="3" y="15" width="14" height="2.4" rx="1.2" fill="currentColor"/><circle cx="19" cy="8" r="1.6" fill="currentColor"/><circle cx="21.5" cy="12" r="1" fill="currentColor"/></svg>',
+  cap: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a8 8 0 0 1 16 0Z" fill="currentColor"/><rect x="3" y="14" width="18" height="2.4" rx="1.2" fill="currentColor"/></svg>',
+  visor: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13a6 6 0 0 1 12 0" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="3" y="13" width="18" height="2.6" rx="1.3" fill="currentColor"/></svg>',
+  beanie: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a7 7 0 0 1 14 0Z" fill="currentColor"/><rect x="4" y="14" width="16" height="3.4" rx="1.7" fill="currentColor"/></svg>',
 }
 
 const ICON = {
@@ -1264,6 +1277,8 @@ export class Ui {
       const current = String(d[key])
       b.setAttribute('aria-pressed', String(b.dataset.value === current))
     }
+    for (const chip of this.qa<HTMLButtonElement>('[data-acc-glasses]')) chip.setAttribute('aria-pressed', String(chip.dataset.accGlasses === d.accessories.glasses))
+    for (const chip of this.qa<HTMLButtonElement>('[data-acc-hat]')) chip.setAttribute('aria-pressed', String(chip.dataset.accHat === d.accessories.hat))
     this.refreshAccountStatus()
     for (const r of this.qa<HTMLInputElement>('input[type="range"]')) r.style.setProperty('--fill', `${((Number(r.value) - Number(r.min)) / (Number(r.max) - Number(r.min))) * 100}%`)
     this.renderThemes()
@@ -1290,7 +1305,7 @@ export class Ui {
   // ─── events ─────────────────────────────────────────────────────────────
 
   private onClick(e: MouseEvent): void {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], [data-track-island], .toggle, .seg button, [data-opt], [data-hero], [data-settings-hero], [data-theme-pick], [data-challenge], [data-act], [data-companion]')
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], [data-track-island], .toggle, .seg button, [data-opt], [data-hero], [data-settings-hero], [data-theme-pick], [data-challenge], [data-act], [data-companion], [data-acc-glasses], [data-acc-hat]')
     if (!target) return
     this.audio.unlock()
     if (target.dataset.trackIsland !== undefined) {
@@ -1324,6 +1339,17 @@ export class Ui {
       if (this.screen !== 'settings' || !isHero(target.dataset.settingsHero)) return
       this.actions.settings({ hero: target.dataset.settingsHero })
       this.syncHeroSave()
+      this.audio.play('ui')
+      return
+    }
+    if (target.dataset.accGlasses !== undefined || target.dataset.accHat !== undefined) {
+      const glasses = target.dataset.accGlasses
+      const hat = target.dataset.accHat
+      if (this.screen !== 'settings') return
+      if (glasses !== undefined && isGlasses(glasses)) this.actions.settings({ accessories: { ...this.save.data.accessories, glasses } })
+      else if (hat !== undefined && isHatChoice(hat)) this.actions.settings({ accessories: { ...this.save.data.accessories, hat } })
+      else return
+      this.refreshSettings()
       this.audio.play('ui')
       return
     }
@@ -1595,6 +1621,13 @@ export class Ui {
       <div class="hero-selected" role="status" aria-live="polite" aria-atomic="true"><b class="hero-selected-name"></b><p class="hero-selected-bio"></p></div>
       <p class="hero-equal" data-i18n="hero.equal"></p>
     </div>`
+    const accChip = (group: 'glasses' | 'hat', value: string, label: string) =>
+      `<button type="button" data-nav class="acc-chip" data-acc-${group}="${value}" data-i18n-label="${label}" aria-pressed="false">${ACC_ICON[value] ?? ''}<b data-i18n="${label}"></b></button>`
+    const accPicker = () => `<div class="acc-rows">
+      <div class="acc-row"><span data-i18n="acc.glasses"></span><div class="acc-grid" role="group" data-i18n-label="acc.glasses">${GLASSES_IDS.map(id => accChip('glasses', id, `acc.${id}`)).join('')}</div></div>
+      <div class="acc-row"><span data-i18n="acc.hat"></span><div class="acc-grid" role="group" data-i18n-label="acc.hat">${HAT_CHOICES.map(id => accChip('hat', id, `acc.${id}`)).join('')}</div></div>
+      <p class="acc-hint" data-i18n="acc.hint"></p>
+    </div>`
     const logo = `<div class="logo"><img class="logo-img logo-light" src="./ui/logo-full-light.webp" alt="NEXO"><img class="logo-img logo-dark" src="./ui/logo-full-dark.webp" alt="NEXO"></div>`
     return /* html */ `
 <section class="screen screen-boot is-active" data-screen="boot">
@@ -1709,6 +1742,7 @@ export class Ui {
   <div class="modal modal-wide">
     <h2 class="modal-title" data-i18n="settings.title"></h2>
     <fieldset class="fs-heroes"><legend data-i18n="hero.roster"></legend>${roster('settings')}</fieldset>
+    <fieldset class="fs-accessories"><legend data-i18n="acc.title"></legend>${accPicker()}</fieldset>
     <fieldset class="fs-world"><legend data-i18n="settings.world"></legend><div class="theme-picker"></div></fieldset>
     <div class="settings-shortcuts"><button data-nav class="btn btn-small" data-action="companions"><span data-i18n="companions.menu"></span></button><button data-nav class="btn btn-small" data-action="app"><span data-i18n="app.menu"></span></button></div>
     <div class="settings-grid">
