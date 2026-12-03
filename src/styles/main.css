@@ -314,7 +314,12 @@ input[type='range']:focus-visible { box-shadow: 0 0 0 4px var(--accent-2); }
 .board .board-empty { display: block; text-align: center; padding: 20px; opacity: 0.8; background: none; }
 
 /* Map */
+.map-count { margin: 0 0 10px; font-size: 0.92em; opacity: 0.8; }
 .map-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+/* When more islands sit below the fold, the cut edge fades instead of ending mid-card.
+   The list scrolls on a phone and the modal scrolls on a wide screen; both get the same hint. */
+.map-list.is-more,
+.screen-map .modal.is-more { mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent 100%); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent 100%); }
 .map-node { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; border: 3px solid var(--line); background: var(--panel-2); border-right: 10px solid var(--c, var(--accent)); }
 .map-node.is-locked { opacity: 0.6; filter: grayscale(0.6); }
 .map-emoji { width: 52px; height: 52px; display: grid; place-items: center; font-size: 1.8rem; border-radius: 50%; background: var(--panel); border: 3px solid var(--line); }

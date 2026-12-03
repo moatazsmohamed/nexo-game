@@ -372,5 +372,6 @@
   "guide.printAll": "Print the whole guide",
   "guide.reportFoot": "This report is made from the child’s progress on this device.",
   "guide.reportDate": "Report date",
-  "guide.reportSign": "Parent signature"
+  "guide.reportSign": "Parent signature",
+  "map.count": "{n} islands · {open} open"
 }

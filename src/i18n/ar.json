@@ -372,5 +372,6 @@
   "guide.printAll": "اطبع الدليل كامل",
   "guide.reportFoot": "التقرير ده بيتعمل من تقدم الطفل على الجهاز نفسه.",
   "guide.reportDate": "تاريخ التقرير",
-  "guide.reportSign": "توقيع ولي الأمر"
+  "guide.reportSign": "توقيع ولي الأمر",
+  "map.count": "{n} جزر · {open} مفتوحة"
 }
