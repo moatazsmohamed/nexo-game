@@ -6,7 +6,8 @@ import { isCompanionId, type CompanionId } from '../game/companions'
 
 export type Locale = 'ar' | 'en'
 export type Quality = 'low' | 'medium' | 'high'
-export type Hero = 'boy' | 'girl'
+export type { Hero } from './heroes'
+import { isHero, type Hero } from './heroes'
 export type ThemeId = 'story' | 'neon' | 'paper' | 'robots' | 'ocean'
 
 export type ScoreEntry = { name: string; score: number; seconds: number; at: number }
@@ -152,7 +153,7 @@ export function parseSave(raw: string | null): SaveData {
     hints: data.hints !== false,
     narration: data.narration === true,
     playerName: typeof data.playerName === 'string' ? data.playerName.trim().slice(0, 16) : '',
-    hero: data.hero === 'girl' ? 'girl' : 'boy',
+    hero: isHero(data.hero) ? data.hero : base.hero,
     companion: isCompanionId(data.companion) ? data.companion : base.companion,
     theme: data.theme === 'neon' || data.theme === 'paper' || data.theme === 'robots' || data.theme === 'ocean' ? data.theme : 'story',
     started: data.started === true,
