@@ -204,11 +204,10 @@ export class Ui {
     this.renderThemes()
   }
 
-  /** Portraits follow the world the child picked (story / neon / paper). */
+  /** Portraits follow the world the child picked (story / neon / paper / robots / ocean). */
   private refreshPortraits(): void {
-    // The robot world borrows the neon portraits and the sea world the story ones (no art of their own yet).
-    const t = this.save.data.theme
-    const theme = t === 'robots' ? 'neon' : t === 'ocean' ? 'story' : t
+    // Every world has its own four portraits, so the picture always matches the world around it.
+    const theme = this.save.data.theme
     for (const img of this.qa<HTMLImageElement>('img[data-portrait]')) {
       const src = `./ui/portrait-${img.dataset.portrait}-${theme}.webp`
       if (img.getAttribute('src') !== src) img.setAttribute('src', src)
