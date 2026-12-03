@@ -396,5 +396,9 @@
   "acc.auto": "Island's own",
   "acc.cap": "Cap",
   "acc.visor": "Visor",
-  "acc.beanie": "Beanie"
+  "acc.beanie": "Beanie",
+  "emote.group": "Moves",
+  "emote.wave": "Wave",
+  "emote.cheer": "Cheer",
+  "emote.spin": "Spin"
 }
