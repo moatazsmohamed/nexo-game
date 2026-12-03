@@ -7,6 +7,7 @@ import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../eng
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
 import { ACTIVITIES, cardAnswer, cardView, CARD_ACTIVITIES, isCardActivity, isEnding, LANTERN, otherEnding } from '../game/activities'
 import { COMPANIONS, getCompanion, isCompanionId, type CompanionId } from '../game/companions'
+import { guardianFor } from '../game/guardians'
 import type { Compass, Hint } from '../game/game'
 import type { JourneyHud } from '../game/navigation'
 import type { Progress, ProgressEvent } from '../game/progress'
@@ -85,6 +86,8 @@ export class Ui {
   private lastTickSecond = -1
   private portraits: Partial<Record<CompanionId, string>> = {}
   private portraitsLoading = false
+  private guardianFaces: Record<string, string> = {}
+  private guardianFacesLoading = false
   private trackedIndex: number | null = null
 
   constructor(
@@ -215,6 +218,33 @@ export class Ui {
     const companion = getCompanion(this.save.data.companion)
     this.q('.owl-bubble [data-i18n="owl.name"]').textContent = companion.name[this.i18n.locale]
     for (const el of this.qa<HTMLElement>('[data-companion-face]')) el.innerHTML = this.companionFace(companion.id)
+  }
+
+  /** Island guardians are drawn from their own meshes, lazily, the same way companions are. */
+  private ensureGuardianFaces(): void {
+    if (this.guardianFacesLoading) return
+    this.guardianFacesLoading = true
+    void import('../game/guardian-portraits').then(m => m.createGuardianPortraits()).then(faces => {
+      this.guardianFaces = faces
+      this.paintGuardianFaces()
+    }).catch(() => {
+      // The guardian's first letter stays usable when WebGL is unavailable.
+    })
+  }
+
+  private paintGuardianFaces(): void {
+    for (const el of this.qa<HTMLElement>('[data-guardian]')) {
+      const url = this.guardianFaces[el.dataset.guardian ?? '']
+      if (url && !el.querySelector('img')) el.innerHTML = `<img src="${url}" alt="">`
+    }
+  }
+
+  private guardianFace(index: number): string {
+    const spec = guardianFor(index)
+    if (!spec) return ''
+    const url = this.guardianFaces[spec.island]
+    const initial = spec.name[this.i18n.locale].slice(0, 1)
+    return `<span class="guardian-face" data-guardian="${spec.island}" aria-hidden="true">${url ? `<img src="${url}" alt="">` : initial}</span>`
   }
 
   private companionFace(id: CompanionId): string {
@@ -585,7 +615,11 @@ export class Ui {
     if (f.kind === 'decision') {
       const spec = ISLANDS[f.island]
       const d = spec.decisions[f.order[f.at]]
+      const welcome = f.at === 0 && guardianFor(f.island)
+        ? `<div class="guardian-strip">${this.guardianFace(f.island)}<div><b>${guardianFor(f.island)!.name[this.i18n.locale]}</b><span>${guardianFor(f.island)!.greet[this.i18n.locale]}</span></div></div>`
+        : ''
       html = head(`${spec.emoji} ${spec.name} · ${this.t('decision.of', { i: this.i18n.n(f.at + 1), n: this.i18n.n(f.order.length) })}`, d.title, '✉️')
+        + welcome
         + `<div class="d-scene"><p class="d-setup"></p></div><p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback"></div>`
         + dots(f.order.length, f.at)
       texts.push(d.setup, d.question)
@@ -630,6 +664,9 @@ export class Ui {
         + `<div class="learn-box"><b>${this.t('island.learned')}</b><ul class="learn-list">${spec.decisions.map(() => `<li>${ICON.check}<span></span></li>`).join('')}</ul></div>`
         + `<p class="d-note">${next ? this.t('island.unlock', { name: `${next.emoji} ${next.name}` }) : this.t('island.boss')}</p>`
         + `<p class="d-note">${this.t('island.starsTotal', { n: this.i18n.n(totalStars(this.save.data)), m: this.i18n.n(ISLANDS.length * 3) })}</p>`
+        + (guardianFor(f.island)
+          ? `<div class="guardian-strip">${this.guardianFace(f.island)}<div><b>${guardianFor(f.island)!.name[this.i18n.locale]}</b><span>${guardianFor(f.island)!.tip[this.i18n.locale]}</span></div></div>`
+          : '')
         + `<div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`
     } else if (f.kind === 'challenge') {
       const item = CHALLENGE[f.order[f.at]]
@@ -715,6 +752,7 @@ export class Ui {
       if (hint) hint.textContent = this.t('challenge.hint')
     }
     this.refreshPortraits()
+    this.ensureGuardianFaces()
     this.renderOptions(-1)
     if (f.kind === 'challenge') this.renderChallengeButtons()
     this.speak(texts.join('. '))
@@ -1002,9 +1040,10 @@ export class Ui {
       const state = p.done ? this.t('map.done') : open ? this.t('map.open') : this.t('map.locked')
       const selected = open && this.trackedIndex === i
       const track = open ? `<button data-nav class="map-track" data-track-island="${i}" aria-pressed="${selected}" aria-label="${this.t(selected ? 'map.tracked' : 'map.track')} — ${spec.name}"><span>${this.t(selected ? 'map.tracked' : 'map.track')}</span></button>` : ''
+      const keeper = guardianFor(i) ? `${guardianFor(i)!.name[this.i18n.locale]} · ` : ''
       return `<li class="map-node ${p.done ? 'is-done' : open ? 'is-open' : 'is-locked'}" style="--c:${spec.color}">
         <span class="map-emoji">${open ? spec.emoji : ICON.lock}</span>
-        <div class="map-info"><b>${spec.name}</b><small>${spec.topic} · ${state}</small>
+        <div class="map-info"><b>${this.guardianFace(i)}${spec.name}</b><small>${keeper}${spec.topic} · ${state}</small>
           <div class="map-stats"><span>${ICON.shield} ${this.i18n.n(p.shields.length)}/${this.i18n.n(SHIELDS_PER_ISLAND)}</span><span>${ICON.letter} ${this.i18n.n(p.letters.length)}/${this.i18n.n(LETTERS_PER_ISLAND)}</span><span>✉️ ${this.i18n.n(p.decisions.length)}/${this.i18n.n(spec.decisions.length)} ${this.t('map.decisions')}</span><span>❓ ${p.quizBest >= 0 ? `${this.i18n.n(p.quizBest)}/${this.i18n.n(spec.quiz.length)}` : '—'}</span></div></div>
         <div class="map-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}">${ICON.star}</i>`).join('')}</div>${track}</li>`
     }).join('')
@@ -1016,6 +1055,7 @@ export class Ui {
     const openCount = ISLANDS.filter((_, i) => this.progress.unlocked(i)).length
     this.q('.map-count').textContent = this.t('map.count', { n: this.i18n.n(ISLANDS.length), open: this.i18n.n(openCount) })
     this.q('.map-list').innerHTML = rows + challenge + activityRows + `<li class="map-node map-boss ${d.bossDone ? 'is-done' : this.progress.bossOpen ? 'is-open' : 'is-locked'}"><span class="map-emoji">${this.progress.bossOpen ? '😈' : ICON.lock}</span><div class="map-info"><b>${this.t('map.boss')}</b><small>${boss}</small></div></li>`
+    this.ensureGuardianFaces()
     // The islands are taller than their box: fade the cut edge so a child knows to keep scrolling.
     // Which box scrolls depends on the screen, so follow whichever one actually does.
     const list = this.q<HTMLElement>('.map-list')
