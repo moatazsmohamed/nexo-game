@@ -4,6 +4,7 @@ import { CONFIG } from './config'
 import { tuning } from './tuning'
 import type { Hero } from '../engine/heroes'
 import { populateNewHero, type HeroRig, type LimbRig } from './heroModel'
+import { addOutfitBadge, addOutfitHat, outfitFor, type Outfit } from './outfits'
 /** Moving platforms the player can ride (none in this level, kept for the controller). */
 export type MovingPlatform = { body: RAPIER.RigidBody; delta: THREE.Vector3; half: THREE.Vector3 }
 
@@ -30,6 +31,7 @@ export class Player {
   private readonly model = new THREE.Group()
   private rig: HeroRig | null = null
   private heroId: Hero | null = null
+  private outfit: Outfit = outfitFor(null)
   private readonly shadow: THREE.Mesh
   private coyote = 0
   private jumpBuffer = 0
@@ -312,6 +314,20 @@ export class Player {
   setHero(hero: Hero): void {
     if (this.heroId === hero) return
     this.heroId = hero
+    this.rebuildAvatar()
+  }
+
+  /** The island's clothes on the same hero: movement, collider and joints stay untouched. */
+  setOutfit(outfit: Outfit): void {
+    if (this.outfit.id === outfit.id) return
+    this.outfit = outfit
+    if (this.heroId) this.rebuildAvatar()
+  }
+
+  private rebuildAvatar(): void {
+    const hero = this.heroId
+    if (!hero) return
+    const outfit = this.outfit
     const geometries = new Set<THREE.BufferGeometry>()
     const materials = new Set<THREE.Material>()
     this.model.traverse(object => {
@@ -326,15 +342,15 @@ export class Player {
     this.model.rotation.set(0, 0, 0)
     this.model.scale.set(1, 1, 1)
     if (hero !== 'boy' && hero !== 'girl') {
-      this.rig = populateNewHero(this.model, hero)
+      this.rig = populateNewHero(this.model, hero, outfit)
       return
     }
     const m = (color: string, rough = 0.7) => new THREE.MeshStandardMaterial({ color, roughness: rough })
     const skin = m('#c98a5e', 0.6)
     const hair = m('#2a1a12', 0.8)
-    const hoodie = m(hero === 'boy' ? '#1f6f86' : '#6a3fb5')
-    const scarf = m(hero === 'boy' ? '#e0622d' : '#f2c94c')
-    const pants = m(hero === 'boy' ? '#c9a46a' : '#2d2c45')
+    const hoodie = m(outfit.cloth)
+    const scarf = m(outfit.accent)
+    const pants = m(outfit.trousers)
     const shoe = m('#f4f1ea', 0.5)
     const eye = m('#1b1838', 0.3)
     const glow = new THREE.MeshStandardMaterial({ color: '#7ef9ff', emissive: '#7ef9ff', emissiveIntensity: 1.2 })
@@ -398,6 +414,8 @@ export class Player {
     const rightArm = limb('right', 0.38, -0.08, hoodie, hoodie, skin, this.model, 'arm')
     const leftLeg = limb('left', -0.15, -0.6, pants, pants, shoe, this.model, 'thigh')
     const rightLeg = limb('right', 0.15, -0.6, pants, pants, shoe, this.model, 'thigh')
+    addOutfitHat(head, outfit)
+    addOutfitBadge(body, outfit)
     this.rig = { body, head, arms: [leftArm, rightArm], legs: [leftLeg, rightLeg], scarf: scarfNode, ponytail }
   }
 }
