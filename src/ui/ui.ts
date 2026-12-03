@@ -9,6 +9,7 @@ import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLAN
 import { ACTIVITIES, cardAnswer, cardView, CARD_ACTIVITIES, isCardActivity, isEnding, LANTERN, otherEnding } from '../game/activities'
 import { COMPANIONS, getCompanion, isCompanionId, type CompanionId } from '../game/companions'
 import { GLASSES_IDS, HAT_CHOICES, isGlasses, isHatChoice } from '../game/accessories'
+import { EMOTE_IDS, isEmoteId, type EmoteId } from '../game/emotes'
 import { guardianFor } from '../game/guardians'
 import type { Compass, Hint } from '../game/game'
 import type { JourneyHud } from '../game/navigation'
@@ -20,6 +21,8 @@ import type { Station } from '../game/world'
 export type Screen = 'boot' | 'title' | 'hero' | 'hud' | 'pause' | 'settings' | 'heroes' | 'map' | 'guide' | 'dialog' | 'account' | 'app' | 'companions'
 
 export type UiActions = {
+  /** Play a short emote on the hero (wave, cheer, spin). */
+  emote: (id: EmoteId) => void
   play(): void
   resume(): void
   quit(): void
@@ -42,6 +45,9 @@ const ACC_ICON: Record<string, string> = {
   cap: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a8 8 0 0 1 16 0Z" fill="currentColor"/><rect x="3" y="14" width="18" height="2.4" rx="1.2" fill="currentColor"/></svg>',
   visor: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13a6 6 0 0 1 12 0" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="3" y="13" width="18" height="2.6" rx="1.3" fill="currentColor"/></svg>',
   beanie: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a7 7 0 0 1 14 0Z" fill="currentColor"/><rect x="4" y="14" width="16" height="3.4" rx="1.7" fill="currentColor"/></svg>',
+  wave: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 12V6"/><path d="M12 12V5"/><path d="M15 12V7"/><path d="M6 12.6V10"/><path d="M6 12.6c0 4.2 2.6 6.9 6 6.9s6-2.7 6-6.9"/></svg>',
+  cheer: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 21v-8l-2.4-4.4"/><path d="M16 21v-8l2.4-4.4"/><circle cx="5" cy="7" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="7" r="1.7" fill="currentColor" stroke="none"/></svg>',
+  spin: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-3.2-6.6"/><path d="M20.5 3.5v5h-5"/></svg>',
 }
 
 const ICON = {
@@ -1419,6 +1425,11 @@ export class Ui {
       case 'back': this.back(); break
       case 'pause': window.dispatchEvent(new CustomEvent('game:pause')); break
       case 'hud-map': window.dispatchEvent(new CustomEvent('game:map')); break
+      case 'emote-wave': case 'emote-cheer': case 'emote-spin': {
+        const id = String(target.dataset.action).slice('emote-'.length)
+        if (isEmoteId(id)) this.actions.emote(id)
+        break
+      }
       case 'account': this.push('account'); break
       case 'account-create': void this.createAccount(); break
       case 'account-signin': void this.signInAccount(); break
@@ -1705,6 +1716,7 @@ export class Ui {
     <div class="hud-stars">${ICON.star}<b data-slot="stars"></b></div>
     <div class="hud-dash-meter is-hidden" role="img"><span data-i18n="journey.dash"></span><i><b class="hud-dash-meter-fill"></b></i></div>
   </div>
+  <div class="hud-emotes" role="group" data-i18n-label="emote.group">${EMOTE_IDS.map(id => `<button class="hud-btn" data-action="emote-${id}" data-i18n-label="emote.${id}">${ACC_ICON[id]}</button>`).join('')}</div>
   <div class="hud-prompt"></div>
   <div class="owl-bubble" role="status"><span data-companion-face></span><div><b data-i18n="owl.name"></b><p class="owl-text"></p></div></div>
   <div class="toasts" role="status" aria-live="polite"></div>

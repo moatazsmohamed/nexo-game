@@ -1,0 +1,37 @@
+/* The three emote buttons sit under the top-left HUD cluster, clear of the touch stick and the
+   talk/jump buttons, so a child can reach them with one thumb without covering the view. */
+@media screen {
+  .hud-emotes {
+    position: absolute;
+    top: calc(84px + var(--safe-t));
+    left: calc(14px + var(--safe-l));
+    display: flex;
+    gap: 8px;
+    z-index: 3;
+  }
+
+  .hud-emotes .hud-btn {
+    width: 48px;
+    height: 48px;
+    padding: 10px;
+  }
+
+  .hud-emotes .hud-btn svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  @media (max-width: 720px) {
+    .hud-emotes {
+      top: calc(96px + var(--safe-t));
+      left: calc(8px + var(--safe-l));
+      gap: 6px;
+    }
+
+    .hud-emotes .hud-btn {
+      width: 44px;
+      height: 44px;
+      padding: 9px;
+    }
+  }
+}

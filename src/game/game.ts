@@ -11,6 +11,7 @@ import { Boss, Owl } from './characters'
 import { Collectibles } from './collectibles'
 import type { CompanionId } from './companions'
 import type { Accessories } from './accessories'
+import type { EmoteId } from './emotes'
 import { CONFIG } from './config'
 import { ISLANDS } from './content'
 import { outfitFor } from './outfits'
@@ -126,6 +127,10 @@ export class Game {
 
   setAccessories(accessories: Accessories): void {
     this.player.setAccessories(accessories)
+  }
+
+  playEmote(id: EmoteId): void {
+    this.player.playEmote(id)
   }
 
   setCompanion(id: CompanionId): void {

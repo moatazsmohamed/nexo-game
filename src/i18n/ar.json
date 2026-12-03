@@ -396,5 +396,9 @@
   "acc.auto": "حسب الجزيرة",
   "acc.cap": "كاب",
   "acc.visor": "فيزور",
-  "acc.beanie": "بيهني"
+  "acc.beanie": "بيهني",
+  "emote.group": "حركات",
+  "emote.wave": "سلّم",
+  "emote.cheer": "مبروك",
+  "emote.spin": "لفة"
 }

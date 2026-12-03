@@ -3,6 +3,7 @@ import './styles/mobile.css'
 import './styles/journey.css'
 import './styles/heroRoster.css'
 import './styles/accessories.css'
+import './styles/emotes.css'
 import { Audio } from './engine/audio'
 import { Accounts } from './engine/accounts'
 import { I18n } from './engine/i18n'
@@ -188,6 +189,7 @@ async function boot(): Promise<void> {
       progress.bossDefeated()
     },
     trackIsland: index => game?.trackIsland(index) ?? false,
+    emote: id => game?.playEmote(id),
     resetProgress: () => {
       save.resetProgress()
       game?.trackIsland(null)
@@ -195,6 +197,14 @@ async function boot(): Promise<void> {
       ui.show('title')
     },
   }, accounts)
+  // 1/2/3 play the three short emotes. Typing in a name field never triggers them.
+  window.addEventListener('keydown', e => {
+    if (e.repeat) return
+    const typing = (e.target as HTMLElement | null)?.matches?.('input, textarea, [contenteditable="true"]')
+    if (typing) return
+    const id = ({ Digit1: 'wave', Digit2: 'cheer', Digit3: 'spin' } as const)[e.code as 'Digit1']
+    if (id) game?.playEmote(id)
+  })
   initPwa()
   ui.show('boot')
   applySettings(save.data)
