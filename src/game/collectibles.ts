@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Materials } from './themes'
+import type { Materials } from './materials'
 import type { Spot } from './world'
 
 type Item = { mesh: THREE.Group; spot: Spot; taken: boolean; phase: number }

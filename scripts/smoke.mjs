@@ -41,6 +41,8 @@ async function openGame(context, errors) {
   page.on('pageerror', e => errors.push(String(e)))
   page.on('response', r => r.status() >= 400 && errors.push(`HTTP ${r.status()} ${r.url()}`))
   await page.goto(url)
+  // The 3D bundle streams in behind the title, so wait for it before touching __game.
+  await page.waitForFunction(() => window.__game?.game, null, { timeout: 60_000 })
   await page.waitForSelector('[data-screen="title"].is-active', { timeout: 40_000 })
   await page.evaluate(async () => {
     await document.fonts.ready

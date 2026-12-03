@@ -4,7 +4,8 @@ import { RAPIER } from '../engine/physics'
 import { ISLANDS, LETTERS_PER_ISLAND, SHIELDS_PER_ISLAND, type IslandSpec } from './content'
 import { placesFor, type LayoutId } from './layouts'
 import type { ThemeId } from '../engine/save'
-import { Materials, type Role, type Theme } from './themes'
+import { Materials } from './materials'
+import type { Role, Theme } from './themes'
 
 /**
  * Procedural «جُزُر نِكسو»: a central plaza with the Cloud Tower, one themed island per topic on cloud

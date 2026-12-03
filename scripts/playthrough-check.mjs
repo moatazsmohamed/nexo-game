@@ -110,6 +110,8 @@ async function openCase(context, testCase, errors) {
     if (response.status() >= 400) errors.push(`HTTP ${response.status()} ${response.url()}`)
   })
   await page.goto(url)
+  // The 3D bundle streams in behind the title, so wait for it before touching __game.
+  await page.waitForFunction(() => window.__game?.game, null, { timeout: 60_000 })
   await page.waitForSelector('[data-screen="title"].is-active', { timeout: 60_000 })
   await page.waitForFunction(({ lang }) => document.documentElement.lang === lang, { lang: testCase.lang })
   if (testCase.lang === 'ar') {
