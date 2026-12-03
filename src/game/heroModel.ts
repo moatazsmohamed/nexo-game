@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Hero } from '../engine/heroes'
+import { addOutfitBadge, addOutfitHat, type Outfit } from './outfits'
 
 type NewHero = Exclude<Hero, 'boy' | 'girl'>
 
@@ -19,11 +20,12 @@ export type HeroRig = {
  * camera. Every piece is built in model space and then attached to the shared rig joints, so one
  * animation drives all five heroes and each costume moves like the two original ones.
  */
-export function populateNewHero(model: THREE.Group, hero: NewHero): HeroRig {
+export function populateNewHero(model: THREE.Group, hero: NewHero, outfit: Outfit): HeroRig {
   const material = (color: string, roughness = 0.7) => new THREE.MeshStandardMaterial({ color, roughness })
   const skin = material(hero === 'farida' ? '#ad7049' : hero === 'younes' ? '#70452f' : '#aa7454', 0.6)
-  const cloth = material(hero === 'farida' ? '#168b8d' : hero === 'younes' ? '#243957' : '#c96e54')
-  const trousers = material(hero === 'farida' ? '#14686e' : hero === 'younes' ? '#b6a080' : '#68415c')
+  // Clothes come from the island outfit; skin and hair stay the hero's own.
+  const cloth = material(outfit.cloth)
+  const trousers = material(outfit.trousers)
   const shoe = material('#f4f1ea', 0.5)
   const eye = material('#211b29', 0.3)
   const add = (name: string, geometry: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = model) => {
@@ -171,6 +173,9 @@ export function populateNewHero(model: THREE.Group, hero: NewHero): HeroRig {
   for (const part of bodyParts) body.attach(part)
   // The back signature hangs from the scarf joint, so it swings with the run and the dash.
   for (const part of backParts) scarf.attach(part)
+
+  addOutfitHat(head, outfit, hero === 'salma')
+  addOutfitBadge(body, outfit)
 
   return { body, head, arms, legs, scarf }
 }

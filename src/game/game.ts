@@ -12,6 +12,7 @@ import { Collectibles } from './collectibles'
 import type { CompanionId } from './companions'
 import { CONFIG } from './config'
 import { ISLANDS } from './content'
+import { outfitFor } from './outfits'
 import type { LayoutId } from './layouts'
 import { Effects } from './fx'
 import { routeObjective, type JourneyHud, type NavigationTarget } from './navigation'
@@ -297,6 +298,7 @@ export class Game {
     }
 
     const isl = this.world.islandAt(pos)
+    this.player.setOutfit(outfitFor(isl >= 0 ? isl : null))
     if (isl !== this.lastIsland) {
       if (this.lastIsland !== -2 && isl >= 0) this.hooks.location(isl)
       this.lastIsland = isl
