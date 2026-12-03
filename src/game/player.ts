@@ -2,21 +2,13 @@ import * as THREE from 'three'
 import { RAPIER, type Physics } from '../engine/physics'
 import { CONFIG } from './config'
 import { tuning } from './tuning'
+import type { Hero } from '../engine/heroes'
+import { populateNewHero, type HeroRig, type LimbRig } from './heroModel'
 /** Moving platforms the player can ride (none in this level, kept for the controller). */
 export type MovingPlatform = { body: RAPIER.RigidBody; delta: THREE.Vector3; half: THREE.Vector3 }
 
 export type PlayerIntent = { moveX: number; moveY: number; sprint: boolean; jumpPressed: boolean; jumpHeld: boolean; dashPressed: boolean }
 export type PlayerEvent = { type: 'jump' } | { type: 'land'; impact: number } | { type: 'dash' }
-
-type LimbRig = { upper: THREE.Object3D; lower: THREE.Object3D; end: THREE.Object3D }
-type HeroRig = {
-  body: THREE.Object3D
-  head: THREE.Object3D
-  arms: [LimbRig, LimbRig]
-  legs: [LimbRig, LimbRig]
-  scarf: THREE.Object3D
-  ponytail?: THREE.Object3D
-}
 
 const P = CONFIG.player
 const UP = new THREE.Vector3(0, 1, 0)
@@ -37,7 +29,7 @@ export class Player {
   private readonly controller: RAPIER.KinematicCharacterController
   private readonly model = new THREE.Group()
   private rig: HeroRig | null = null
-  private heroId: 'boy' | 'girl' | null = null
+  private heroId: Hero | null = null
   private readonly shadow: THREE.Mesh
   private coyote = 0
   private jumpBuffer = 0
@@ -313,8 +305,11 @@ export class Player {
     }
   }
 
-  /** Rebuild the procedural hero (boy: curly hair + orange scarf; girl: ponytail + yellow scarf). */
-  setHero(hero: 'boy' | 'girl'): void {
+  /**
+   * Rebuild the avatar. The two original heroes are drawn here (boy: curly hair + orange scarf;
+   * girl: ponytail + yellow scarf); the three extra heroes get their costume from heroModel.ts.
+   */
+  setHero(hero: Hero): void {
     if (this.heroId === hero) return
     this.heroId = hero
     const geometries = new Set<THREE.BufferGeometry>()
@@ -330,6 +325,10 @@ export class Player {
     this.model.position.set(0, 0, 0)
     this.model.rotation.set(0, 0, 0)
     this.model.scale.set(1, 1, 1)
+    if (hero !== 'boy' && hero !== 'girl') {
+      this.rig = populateNewHero(this.model, hero)
+      return
+    }
     const m = (color: string, rough = 0.7) => new THREE.MeshStandardMaterial({ color, roughness: rough })
     const skin = m('#c98a5e', 0.6)
     const hair = m('#2a1a12', 0.8)
