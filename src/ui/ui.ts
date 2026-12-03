@@ -50,7 +50,7 @@ const GLYPH = {
 }
 
 type Flow =
-  | { kind: 'decision'; island: number; order: number[]; at: number; answered: boolean; review: boolean }
+  | { kind: 'decision'; island: number; order: number[]; seed: number; at: number; answered: boolean; review: boolean }
   | { kind: 'quiz'; island: number; qs: { q: Question; opts: Option[] }[]; at: number; correct: number; shownAt: number; answered: boolean; speed: number }
   | { kind: 'boss-intro' }
   | { kind: 'boss-quiz'; at: number; opts: Option[]; answered: boolean; ok: boolean }
@@ -546,7 +546,7 @@ export class Ui {
     if (station.kind === 'decision') {
       const pending = spec.decisions.map((_, k) => k).filter(k => !p.decisions.includes(spec.decisions[k].id))
       const review = pending.length === 0
-      this.startFlow({ kind: 'decision', island: i, order: review ? spec.decisions.map((_, k) => k) : pending, at: 0, answered: false, review })
+      this.startFlow({ kind: 'decision', island: i, order: review ? spec.decisions.map((_, k) => k) : pending, seed: Date.now() & 0xffff, at: 0, answered: false, review })
     } else {
       if (p.decisions.length < spec.decisions.length) {
         this.startFlow({ kind: 'info', title: this.t('quiz.title'), body: this.t('quiz.locked') })
@@ -735,9 +735,9 @@ export class Ui {
     body.innerHTML = html
     if (f.kind === 'island-done') {
       this.audio.play('star')
-      // The three lessons of the island, as its own decision titles: a recap, not a new quiz.
+      // Recap concrete actions rather than the names of the scenarios.
       body.querySelectorAll<HTMLElement>('.learn-list li span').forEach((el, k) => {
-        el.textContent = ISLANDS[f.island].decisions[k]?.title ?? ''
+        el.textContent = ISLANDS[f.island].decisions[k]?.tip ?? ''
       })
     }
     // Player-visible content assigned as text, never HTML.
@@ -765,7 +765,11 @@ export class Ui {
   private currentOptions(): Option[] | null {
     const f = this.flow
     if (!f) return null
-    if (f.kind === 'decision') return ISLANDS[f.island].decisions[f.order[f.at]].options
+    if (f.kind === 'decision') {
+      const k = f.order[f.at]
+      // The seed lives with the visit: drawing feedback or retrying never moves the choices.
+      return shuffled(ISLANDS[f.island].decisions[k].options, f.seed + k * 31)
+    }
     if (f.kind === 'quiz') return f.qs[f.at].opts
     if (f.kind === 'boss-quiz') return f.opts
     if (f.kind === 'bonus') return f.opts
