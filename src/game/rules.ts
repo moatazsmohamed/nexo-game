@@ -38,6 +38,7 @@ export function islandStars(p: IslandProgress, decisions: number, quizLength: nu
 
 /** Island `index` is open when every earlier island is done. The first is always open. */
 export function islandUnlocked(index: number, save: Pick<SaveData, 'islands'>): boolean {
+  if (!Number.isInteger(index) || index < 0 || index >= ISLANDS.length) return false
   for (let i = 0; i < index; i += 1) if (!save.islands[ISLANDS[i].id]?.done) return false
   return true
 }
@@ -52,8 +53,9 @@ export function challengeXp(correct: number): number {
   return Math.max(0, Math.floor(correct)) * XP.shield
 }
 
-export function bossUnlocked(save: Pick<SaveData, 'islands'>): boolean {
-  return ISLANDS.every(i => save.islands[i.id]?.done)
+/** New campaigns require every island; earned legacy access and boss victories are never revoked. */
+export function bossUnlocked(save: Pick<SaveData, 'islands'> & Partial<Pick<SaveData, 'bossDone' | 'legacyBossUnlocked'>>): boolean {
+  return save.bossDone === true || save.legacyBossUnlocked === true || ISLANDS.every(i => save.islands[i.id]?.done)
 }
 
 export function totalStars(save: Pick<SaveData, 'islands'>): number {

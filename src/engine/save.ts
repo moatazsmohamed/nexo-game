@@ -47,6 +47,8 @@ export type SaveData = {
   badges: string[]
   islands: Record<string, IslandProgress>
   bossDone: boolean
+  /** Grandfathered boss access for saves that completed the original eight-island campaign. */
+  legacyBossUnlocked: boolean
   /** Haku's challenge: best number of messages judged right (-1 = not played yet). */
   challengeBest: number
   /** Islands whose bonus question was answered right (the XP is paid once each). */
@@ -92,6 +94,7 @@ export function defaultSave(): SaveData {
     badges: [],
     islands: {},
     bossDone: false,
+    legacyBossUnlocked: false,
     challengeBest: -1,
     bonus: [],
     activities: [],
@@ -161,6 +164,11 @@ export function parseSave(raw: string | null): SaveData {
     badges: strs(data.badges),
     islands,
     bossDone: data.bossDone === true,
+    // Explicit false on new saves prevents eight completions from masquerading as a legacy save.
+    legacyBossUnlocked: data.legacyBossUnlocked === true || (
+      data.legacyBossUnlocked === undefined && !Object.hasOwn(islands, 'permissions') &&
+      ['mail', 'locks', 'privacy', 'friends', 'lab', 'strangers', 'images', 'screentime'].every(id => islands[id]?.done)
+    ),
     challengeBest: typeof data.challengeBest === 'number' && Number.isInteger(data.challengeBest) && data.challengeBest >= -1 && data.challengeBest <= 20 ? data.challengeBest : -1,
     bonus: strs(data.bonus),
     activities: strs(data.activities),
