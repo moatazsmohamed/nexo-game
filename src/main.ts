@@ -16,6 +16,16 @@ import { Progress } from './game/progress'
 import { TouchControls } from './ui/touch'
 import { Ui } from './ui/ui'
 
+/** One message for every way the 3D bundle can fail to arrive, so the child can try again. */
+function showBootError(): void {
+  const label = document.querySelector('.boot-label')
+  const retry = document.querySelector('.boot-retry')
+  if (label) label.textContent = document.documentElement.lang === 'en'
+    ? 'Something went wrong while loading the game. Check that your device supports WebGL and try again.'
+    : 'حصلت مشكلة واحنا بنحمّل اللعبة. اتأكد إن الجهاز بيدعم WebGL وجرّب تاني.'
+  retry?.classList.remove('is-hidden')
+}
+
 async function boot(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game')!
   const save = new SaveStore()
@@ -39,6 +49,10 @@ async function boot(): Promise<void> {
   const audio = new Audio()
   const progress = new Progress(save)
   let game: Game | undefined
+  let loop: GameLoop | undefined
+  /** A play tap that arrived while the 3D bundle was still downloading. */
+  let pendingStart = false
+  let gameLoading: Promise<void> | undefined
   const governor = new QualityGovernor()
   /** Resolution multiplier on top of the preset; the governor lowers it before dropping a preset. */
   let resolutionScale = 1
@@ -104,7 +118,7 @@ async function boot(): Promise<void> {
     game.start(!save.data.tutorialDone)
     ui.show('hud')
     ui.welcome()
-    loop.resetAccumulator()
+    loop?.resetAccumulator()
     input.lockPointer()
     governor.reset()
   }
@@ -119,12 +133,21 @@ async function boot(): Promise<void> {
     if (game?.mode !== 'paused') return
     game.resume()
     ui.show('hud')
-    loop.resetAccumulator()
+    loop?.resetAccumulator()
     input.lockPointer()
   }
 
   const ui = new Ui(i18n, save, progress, audio, input, {
-    play: startRun,
+    play: () => {
+      // The title screen is up before the game bundle is: hold the tap, not the child.
+      if (game) {
+        startRun()
+        return
+      }
+      pendingStart = true
+      ui.show('boot')
+      void loadGame().catch(() => undefined)
+    },
     resume,
     quit: () => {
       game?.toTitle()
@@ -148,13 +171,13 @@ async function boot(): Promise<void> {
     },
     closeDialog: () => {
       game?.resume()
-      loop.resetAccumulator()
+      loop?.resetAccumulator()
       input.lockPointer()
     },
     startBoss: () => {
       game?.resume()
       game?.startBoss()
-      loop.resetAccumulator()
+      loop?.resetAccumulator()
       input.lockPointer()
     },
     bossWon: () => {
@@ -191,101 +214,130 @@ async function boot(): Promise<void> {
     if (e.type === 'unlock') audio.play('gate')
   })
 
-  let loaded = 0
-  const track = <T>(p: Promise<T>): Promise<T> => p.then(v => (ui.setBootProgress(0.1 + (++loaded / 4) * 0.9), v))
-  ui.setBootProgress(0.1)
-  const [{ Game }, { Renderer, suggestQuality }, physics] = await Promise.all([
-    track(import('./game/game')),
-    track(import('./engine/renderer')),
-    track(import('./engine/physics')),
-    track(document.fonts.ready),
-  ])
-  await physics.initPhysics()
-  if (firstRun) {
-    save.update({ quality: suggestQuality() })
-    ui.refreshSettings()
+  /**
+   * Everything 3D lives behind this: three.js, the physics WASM and the level builder are most of
+   * the download, and none of it is needed to read the map, the guide, the settings or the report.
+   * The title shows first and this streams in behind it; a tap on "ابدأ المغامرة" waits here.
+   */
+  const loadGame = (): Promise<void> => {
+    gameLoading ??= (async () => {
+      try {
+        let loaded = 0
+        const track = <T>(p: Promise<T>): Promise<T> => p.then(v => (ui.setBootProgress(0.15 + (++loaded / 4) * 0.8), v))
+        ui.setBootProgress(0.15)
+        const [{ Game }, { Renderer, suggestQuality }, physics] = await Promise.all([
+          track(import('./game/game')),
+          track(import('./engine/renderer')),
+          track(import('./engine/physics')),
+          track(document.fonts.ready),
+        ])
+        await physics.initPhysics()
+        ui.setBootProgress(0.95)
+        if (firstRun) {
+          save.update({ quality: suggestQuality() })
+          ui.refreshSettings()
+        }
+
+        const renderer = new Renderer(canvas, save.data.quality)
+        const g = new Game(renderer, input, audio, progress, {
+          popup: (text, at, kind) => ui.popup(text, at, kind),
+          prompt: s => ui.setPrompt(s),
+          open: s => {
+            input.unlockPointer()
+            ui.openStation(s)
+          },
+          hint: h => ui.hint(h),
+          tutorialDone: () => save.update({ tutorialDone: true }),
+          location: i => ui.location(i),
+          bossLetter: (fake, left, total, text) => ui.bossLetter(fake, left, total, text),
+          bossPhaseDone: () => {
+            g.mode = 'dialog'
+            input.unlockPointer()
+            ui.bossPhaseDone()
+          },
+        }, layoutOf(save.data.theme))
+        game = g
+        applySettings(save.data)
+
+        const l = new GameLoop({
+          beforeFrame: frameSeconds => input.update(frameSeconds),
+          step: dt => g.step(dt),
+          render: (alpha, frameSeconds) => {
+            if (input.consume('pause') && performance.now() - lockLostAt > 300) {
+              if (g.mode === 'playing') pause()
+              else if (g.mode === 'paused' && ui.screen === 'pause') resume()
+            }
+            ui.frame(frameSeconds)
+            l.paused = g.mode === 'paused'
+            // Nothing to draw for a tab nobody is looking at; save the battery.
+            if (document.hidden) return
+            g.render(alpha, frameSeconds)
+            if (g.mode === 'playing' && save.data.autoQuality) {
+              const step = governor.sample(frameSeconds)
+              if (step) stepQuality(step)
+            }
+            if (g.mode === 'playing') {
+              ui.updateHud(g.compass(), g.world.islandAt(g.playerPosition), frameSeconds, g.journeyHud())
+              playAcc += frameSeconds
+              if (playAcc >= 10) {
+                save.update({ playSeconds: save.data.playSeconds + Math.round(playAcc) })
+                playAcc = 0
+              }
+            }
+          },
+        })
+        loop = l
+        l.start()
+
+        document.addEventListener('pointerlockchange', () => {
+          if (!document.pointerLockElement && g.mode === 'playing' && input.method === 'keyboard') {
+            lockLostAt = performance.now()
+            pause()
+          }
+        })
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) pause()
+        })
+        window.addEventListener('game:pause', pause)
+        window.addEventListener('game:map', () => {
+          pause()
+          if (g.mode === 'paused') ui.push('map')
+        })
+        canvas.addEventListener('click', () => {
+          if (g.mode === 'playing') input.lockPointer()
+        })
+        new TouchControls(document.getElementById('ui')!, input, () => g.mode === 'playing')
+
+        // Debug/test hook (read-only use): smoke tests inspect run state through it.
+        ;(window as unknown as { __game: unknown }).__game = { game: g, ui, input, save, progress }
+        ui.setBootProgress(1)
+        if (pendingStart) {
+          pendingStart = false
+          startRun()
+        }
+      } catch (error) {
+        console.error(error)
+        showBootError()
+        // Let a later tap try the download again instead of leaving a dead button.
+        gameLoading = undefined
+        throw error
+      }
+    })()
+    return gameLoading
   }
 
-  const renderer = new Renderer(canvas, save.data.quality)
-  game = new Game(renderer, input, audio, progress, {
-    popup: (text, at, kind) => ui.popup(text, at, kind),
-    prompt: s => ui.setPrompt(s),
-    open: s => {
-      input.unlockPointer()
-      ui.openStation(s)
-    },
-    hint: h => ui.hint(h),
-    tutorialDone: () => save.update({ tutorialDone: true }),
-    location: i => ui.location(i),
-    bossLetter: (fake, left, total, text) => ui.bossLetter(fake, left, total, text),
-    bossPhaseDone: () => {
-      game!.mode = 'dialog'
-      input.unlockPointer()
-      ui.bossPhaseDone()
-    },
-  }, layoutOf(save.data.theme))
-  applySettings(save.data)
-  const g = game
-
-  const loop = new GameLoop({
-    beforeFrame: frameSeconds => input.update(frameSeconds),
-    step: dt => g.step(dt),
-    render: (alpha, frameSeconds) => {
-      if (input.consume('pause') && performance.now() - lockLostAt > 300) {
-        if (g.mode === 'playing') pause()
-        else if (g.mode === 'paused' && ui.screen === 'pause') resume()
-      }
-      ui.frame(frameSeconds)
-      loop.paused = g.mode === 'paused'
-      // Nothing to draw for a tab nobody is looking at; save the battery.
-      if (document.hidden) return
-      g.render(alpha, frameSeconds)
-      if (g.mode === 'playing' && save.data.autoQuality) {
-        const step = governor.sample(frameSeconds)
-        if (step) stepQuality(step)
-      }
-      if (g.mode === 'playing') {
-        ui.updateHud(g.compass(), g.world.islandAt(g.playerPosition), frameSeconds, g.journeyHud())
-        playAcc += frameSeconds
-        if (playAcc >= 10) {
-          save.update({ playSeconds: save.data.playSeconds + Math.round(playAcc) })
-          playAcc = 0
-        }
-      }
-    },
-  })
-  loop.start()
-
-  document.addEventListener('pointerlockchange', () => {
-    if (!document.pointerLockElement && g.mode === 'playing' && input.method === 'keyboard') {
-      lockLostAt = performance.now()
-      pause()
-    }
-  })
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) pause()
-  })
-  window.addEventListener('game:pause', pause)
-  window.addEventListener('game:map', () => {
-    pause()
-    if (g.mode === 'paused') ui.push('map')
-  })
-  canvas.addEventListener('click', () => {
-    if (g.mode === 'playing') input.lockPointer()
-  })
-  new TouchControls(document.getElementById('ui')!, input, () => g.mode === 'playing')
-
-  window.setTimeout(() => ui.show('title'), 250)
-  // Debug/test hook (read-only use): smoke tests inspect run state through it.
-  ;(window as unknown as { __game: unknown }).__game = { game: g, ui, input, save, progress }
+  ui.setBootProgress(0.1)
+  // Fonts are already preloaded; waiting for them keeps the title from reflowing as it appears.
+  await document.fonts.ready.catch(() => undefined)
+  ui.show('title')
+  // Warm the 3D bundle only where data is cheap. On a metered or slow connection it waits for the
+  // play tap, so a child who only reads the map never pays for 1.7 MB of physics.
+  const connection = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+  const slow = ['slow-2g', '2g', '3g'].includes(connection?.effectiveType ?? '')
+  if (!connection?.saveData && !slow) window.setTimeout(() => { if (!game) void loadGame().catch(() => undefined) }, 1500)
 }
 
 boot().catch(err => {
   console.error(err)
-  const label = document.querySelector('.boot-label')
-  const retry = document.querySelector('.boot-retry')
-  if (label) label.textContent = document.documentElement.lang === 'en'
-    ? 'Something went wrong while loading the game. Check that your device supports WebGL and try again.'
-    : 'حصلت مشكلة واحنا بنحمّل اللعبة. اتأكد إن الجهاز بيدعم WebGL وجرّب تاني.'
-  retry?.classList.remove('is-hidden')
+  showBootError()
 })
