@@ -523,13 +523,39 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   body *, body *::before, body *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
-/* Print: only the teacher report. */
+/* The report sheet: a date line on screen, and a signature line once it is on paper. */
+.report-meta { margin: 0 0 10px; font-size: 0.92em; opacity: 0.75; }
+.report-foot { display: none; }
+
+/* Print: the guide, or just the progress report on its own sheet. */
 @media print {
+  @page { size: A4; margin: 14mm 12mm; }
+  html, body, #ui { overflow: visible; height: auto; position: static; background: #fff !important; }
   #game, .screen:not(.screen-guide) { display: none !important; }
-  .screen-guide { position: static; opacity: 1; visibility: visible; background: #fff; }
-  .screen-guide .modal { width: 100%; max-height: none; box-shadow: none; clip-path: none; border: 0; background: #fff; color: #000; }
-  .screen-guide .menu { display: none; }
-  html, body, #ui { overflow: visible; height: auto; position: static; }
+  .screen-guide { position: static; opacity: 1; visibility: visible; background: #fff !important; }
+  .screen-guide .modal { width: 100%; max-height: none; box-shadow: none; clip-path: none; border: 0; background: #fff; color: #000; padding: 0; }
+  .screen-guide .menu { display: none !important; }
+  /* Report only: the lessons, the tips and the guide's own title stay off the sheet. */
+  body.print-report-only .screen-guide .modal-title,
+  body.print-report-only .screen-guide .guide-intro,
+  body.print-report-only .screen-guide .rule,
+  body.print-report-only .screen-guide .guide-lessons,
+  body.print-report-only .screen-guide .guide-tips,
+  /* the headings that belong to those two lists (the report keeps its own one) */
+  body.print-report-only .screen-guide .modal > .sub-title { display: none !important; }
+  .report-sheet { break-inside: avoid; }
+  .report-foot {
+    display: flex; justify-content: space-between; gap: 16px; align-items: baseline;
+    margin-top: 20px; padding-top: 10px; border-top: 1px dashed #777;
+    font-size: 10.5pt; color: #333;
+  }
+  .report-foot .report-sign { white-space: nowrap; }
+  .report-grid div { background: #f2f2f2 !important; border-color: #888 !important; break-inside: avoid; }
+  .report-grid dt, .report-grid dd { color: #000 !important; }
+  .report-table { break-inside: avoid; }
+  .report-table th, .report-table td { border-color: #777 !important; color: #000 !important; }
+  .report-table thead th { background: #e6e6e6 !important; }
+  .guide-privacy { color: #444 !important; }
 }
 
 /* In-game character portraits (follow the chosen world) */

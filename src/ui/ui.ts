@@ -272,6 +272,19 @@ export class Ui {
     this.refreshAccountStatus()
   }
 
+  /**
+   * Print either the progress report alone or the full guide. The class on <body> is what the
+   * print stylesheet reads, so the same page can print two very different sheets.
+   */
+  private printSheet(reportOnly: boolean): void {
+    document.body.classList.toggle('print-report-only', reportOnly)
+    const done = () => document.body.classList.remove('print-report-only')
+    window.addEventListener('afterprint', done, { once: true })
+    window.print()
+    // Safari fires afterprint late or not at all; clear it on the next task as well.
+    window.setTimeout(done, 0)
+  }
+
   private confirmHero(): void {
     const input = this.q<HTMLInputElement>('.nick-input')
     const nick = input.value.trim().replace(/\s+/g, ' ').slice(0, 16)
@@ -1028,6 +1041,9 @@ export class Ui {
     </dl>
     <table class="report-table"><thead><tr><th>${this.t('guide.islands')}</th><th>${this.t('map.decisions')}</th><th>${this.t('map.quiz')}</th><th>${this.t('hud.stars')}</th></tr></thead><tbody>${rows}</tbody></table>`
     r.querySelector('.rp-name')!.textContent = d.playerName || '—'
+    // A printed sheet needs its own date; Latin digits keep it unambiguous on paper.
+    const stamp = new Date().toLocaleDateString(document.documentElement.lang.startsWith('en') ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' })
+    this.q('.rp-date').textContent = stamp
     // The counts in the intro come from the content, so the guide cannot claim an old number of moments.
     const intro = this.q<HTMLElement>('.guide-intro')
     intro.textContent = this.t('guide.intro', { d: this.i18n.n(ISLANDS[0].decisions.length), q: this.i18n.n(ISLANDS[0].quiz.length) })
@@ -1272,7 +1288,9 @@ export class Ui {
       case 'guide': this.push('guide'); break
       case 'app': this.push('app'); break
       case 'companions': this.push('companions'); break
-      case 'print': window.print(); break
+      // The report prints on its own; the whole guide (lessons and tips) has its own button.
+      case 'print': this.printSheet(true); break
+      case 'print-guide': this.printSheet(false); break
       case 'back': this.back(); break
       case 'pause': window.dispatchEvent(new CustomEvent('game:pause')); break
       case 'hud-map': window.dispatchEvent(new CustomEvent('game:map')); break
@@ -1676,10 +1694,14 @@ export class Ui {
     <ol class="guide-lessons"></ol>
     <h3 class="sub-title" data-i18n="guide.tips"></h3>
     <ul class="guide-tips"></ul>
-    <h3 class="sub-title" data-i18n="guide.report"></h3>
-    <div class="guide-report"></div>
-    <p class="note guide-privacy" data-i18n="guide.privacy"></p>
-    <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="print"><span data-i18n="guide.print"></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
+    <section class="report-sheet">
+      <h3 class="sub-title" data-i18n="guide.report"></h3>
+      <p class="report-meta"><span data-i18n="guide.reportDate"></span>: <span class="rp-date"></span></p>
+      <div class="guide-report"></div>
+      <p class="note guide-privacy" data-i18n="guide.privacy"></p>
+      <p class="report-foot"><span data-i18n="guide.reportFoot"></span><span class="report-sign"><span data-i18n="guide.reportSign"></span>: ........................</span></p>
+    </section>
+    <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="print"><span data-i18n="guide.print"></span></button><button data-nav class="btn" data-action="print-guide"><span data-i18n="guide.printAll"></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
   </div>
 </section>`
   }

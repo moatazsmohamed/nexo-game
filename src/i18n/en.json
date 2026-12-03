@@ -368,5 +368,9 @@
   "controls.dash": "Dash",
   "controls.touchHelp": "On mobile: drag on the left to walk and on the right to look. Tap Jump, hold Run to go faster, and tap Talk near an activity.",
   "controls.touchLook": "Drag right to look around",
-  "hint.look.touch": "Drag on the right half to turn the camera"
+  "hint.look.touch": "Drag on the right half to turn the camera",
+  "guide.printAll": "Print the whole guide",
+  "guide.reportFoot": "This report is made from the child’s progress on this device.",
+  "guide.reportDate": "Report date",
+  "guide.reportSign": "Parent signature"
 }
