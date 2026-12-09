@@ -9,15 +9,10 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.18.0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run build
+    # Shared workflow: pnpm (10.18.0 from package.json packageManager),
+    # install --frozen-lockfile, build. run-test is off to keep this job
+    # identical to the old one (it never ran the vitest suite).
+    uses: moatazsmohamed/icpc-hub/.github/workflows/node-ci.yml@main
+    with:
+      node-version: "20"
+      run-test: false
