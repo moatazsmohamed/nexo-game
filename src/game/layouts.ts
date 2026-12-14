@@ -41,32 +41,30 @@ const RING: Place[] = ISLANDS.map(i => ({ x: i.x, z: i.z, top: i.top, r: i.r }))
  * (the first four lessons), then four bigger ones out on the far ring, each a little higher.
  */
 const FACTORY: Place[] = [
-  ...[45, 135, 225, 315].map(deg => polar(deg, 38, 2, 10)),
-  ...[0, 90, 180, 270].map(deg => polar(deg, 60, 4, 12)),
+  ...[0, 80, 160, 240].map((deg, i) => polar(deg, 42, 2 + (i % 2), 10)),
+  ...[40, 120, 200, 280, 320].map((deg, i) => polar(deg, 56, 4 + (i % 2), 10)),
 ]
 
 /**
  * Calm Sea: a slow spiral. The islands wind outward from the hub like a shell, each one a bit
  * farther than the last, so the lessons feel like swimming out along a current.
  */
-const ARCHIPELAGO: Place[] = Array.from({ length: 8 }, (_, i) => polar(-90 + i * 47, 36 + i * 3.4, 2 + (i % 3), 10 + (i % 2)))
+const ARCHIPELAGO: Place[] = [33, 38, 42, 45.5, 48.5, 51, 53, 54.5, 56].map((dist, i) => polar(i * 40, dist, 2 + (i % 3), 8))
 
 /**
  * Neon City: a skyline. Uneven gaps like city blocks, near and far islands taking turns, and the
  * heights going up and down like towers of different sizes.
  */
-const SKYLINE: Place[] = [
-  polar(-80, 40, 1, 10), polar(-35, 58, 5, 11), polar(8, 42, 2, 10), polar(52, 58, 6, 12),
-  polar(100, 40, 1, 10), polar(150, 58, 5, 11), polar(195, 42, 3, 10), polar(240, 58, 4, 12),
-]
+const SKYLINE: Place[] = [-80, -40, 0, 40, 80, 120, 160, 200, 240]
+  .map((deg, i) => polar(deg, i % 2 === 0 ? 56 : 40, [1, 5, 2, 6, 1, 5, 3, 4, 2][i], 10))
 
 /**
  * Paper Sky: a paper trail. The islands fan out over one side of the hub, like a folded paper
  * airplane's path, in two staggered rows; the other side of the hub is open sky.
  */
 const TRAIL: Place[] = [
-  polar(200, 38, 2, 10), polar(250, 38, 3, 10), polar(300, 38, 3, 10), polar(350, 38, 4, 10),
-  polar(225, 57, 3, 9), polar(275, 57, 4, 9), polar(325, 57, 5, 9), polar(15, 57, 5, 9),
+  ...[190, 230, 270, 310, 350].map((deg, i) => polar(deg, 36, 2 + (i % 3), 8)),
+  ...[210, 250, 290, 330].map((deg, i) => polar(deg, 56, 3 + (i % 2), 8)),
 ]
 
 export const LAYOUTS: Record<LayoutId, Place[]> = { ring: RING, factory: FACTORY, archipelago: ARCHIPELAGO, skyline: SKYLINE, trail: TRAIL }

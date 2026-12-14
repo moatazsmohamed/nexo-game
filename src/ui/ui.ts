@@ -4,9 +4,13 @@ import type { Audio } from '../engine/audio'
 import type { I18n } from '../engine/i18n'
 import type { Input } from '../engine/input'
 import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
+import { HERO_IDS, isHero } from '../engine/heroes'
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
 import { ACTIVITIES, cardAnswer, cardView, CARD_ACTIVITIES, isCardActivity, isEnding, LANTERN, otherEnding } from '../game/activities'
 import { COMPANIONS, getCompanion, isCompanionId, type CompanionId } from '../game/companions'
+import { GLASSES_IDS, HAT_CHOICES, isGlasses, isHatChoice } from '../game/accessories'
+import { EMOTE_IDS, isEmoteId, type EmoteId } from '../game/emotes'
+import { guardianFor } from '../game/guardians'
 import type { Compass, Hint } from '../game/game'
 import type { JourneyHud } from '../game/navigation'
 import type { Progress, ProgressEvent } from '../game/progress'
@@ -17,6 +21,8 @@ import type { Station } from '../game/world'
 export type Screen = 'boot' | 'title' | 'hero' | 'hud' | 'pause' | 'settings' | 'heroes' | 'map' | 'guide' | 'dialog' | 'account' | 'app' | 'companions'
 
 export type UiActions = {
+  /** Play a short emote on the hero (wave, cheer, spin). */
+  emote: (id: EmoteId) => void
   play(): void
   resume(): void
   quit(): void
@@ -27,6 +33,21 @@ export type UiActions = {
   bossWon(): void
   resetProgress(): void
   trackIsland(index: number | null): boolean
+}
+
+/** Accessory chip icons: each one draws the piece it stands for, in the theme's own colour. */
+const ACC_ICON: Record<string, string> = {
+  none: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>',
+  round: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="12" r="4"/><circle cx="16" cy="12" r="4"/><path d="M12 11.4v1.2" stroke-linecap="round"/></svg>',
+  square: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="7" height="6" rx="1.4"/><rect x="14" y="8" width="7" height="6" rx="1.4"/><path d="M10 11h4" stroke-linecap="round"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="7" height="6" rx="1.6" fill="currentColor"/><rect x="14" y="8" width="7" height="6" rx="1.6" fill="currentColor"/><path d="M10 11h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  auto: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15a6 6 0 0 1 12 0Z" fill="currentColor"/><rect x="3" y="15" width="14" height="2.4" rx="1.2" fill="currentColor"/><circle cx="19" cy="8" r="1.6" fill="currentColor"/><circle cx="21.5" cy="12" r="1" fill="currentColor"/></svg>',
+  cap: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a8 8 0 0 1 16 0Z" fill="currentColor"/><rect x="3" y="14" width="18" height="2.4" rx="1.2" fill="currentColor"/></svg>',
+  visor: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 13a6 6 0 0 1 12 0" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="3" y="13" width="18" height="2.6" rx="1.3" fill="currentColor"/></svg>',
+  beanie: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14a7 7 0 0 1 14 0Z" fill="currentColor"/><rect x="4" y="14" width="16" height="3.4" rx="1.7" fill="currentColor"/></svg>',
+  wave: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 12V6"/><path d="M12 12V5"/><path d="M15 12V7"/><path d="M6 12.6V10"/><path d="M6 12.6c0 4.2 2.6 6.9 6 6.9s6-2.7 6-6.9"/></svg>',
+  cheer: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 21v-8l-2.4-4.4"/><path d="M16 21v-8l2.4-4.4"/><circle cx="5" cy="7" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="7" r="1.7" fill="currentColor" stroke="none"/></svg>',
+  spin: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-3.2-6.6"/><path d="M20.5 3.5v5h-5"/></svg>',
 }
 
 const ICON = {
@@ -49,7 +70,7 @@ const GLYPH = {
 }
 
 type Flow =
-  | { kind: 'decision'; island: number; order: number[]; at: number; answered: boolean; review: boolean }
+  | { kind: 'decision'; island: number; order: number[]; seed: number; at: number; answered: boolean; review: boolean }
   | { kind: 'quiz'; island: number; qs: { q: Question; opts: Option[] }[]; at: number; correct: number; shownAt: number; answered: boolean; speed: number }
   | { kind: 'boss-intro' }
   | { kind: 'boss-quiz'; at: number; opts: Option[]; answered: boolean; ok: boolean }
@@ -80,11 +101,15 @@ export class Ui {
   private tipIndex = 0
   private prompt: Station | null = null
   private heroPick: Hero = 'boy'
+  /** Last value the save actually committed, so a settings refresh never eats a draft. */
+  private heroCommitted: Hero | null = null
   private quizTick = 0
   private lastHover: HTMLElement | null = null
   private lastTickSecond = -1
   private portraits: Partial<Record<CompanionId, string>> = {}
   private portraitsLoading = false
+  private guardianFaces: Record<string, string> = {}
+  private guardianFacesLoading = false
   private trackedIndex: number | null = null
 
   constructor(
@@ -204,11 +229,10 @@ export class Ui {
     this.renderThemes()
   }
 
-  /** Portraits follow the world the child picked (story / neon / paper). */
+  /** Portraits follow the world the child picked (story / neon / paper / robots / ocean). */
   private refreshPortraits(): void {
-    // The robot world borrows the neon portraits and the sea world the story ones (no art of their own yet).
-    const t = this.save.data.theme
-    const theme = t === 'robots' ? 'neon' : t === 'ocean' ? 'story' : t
+    // Every world has its own four portraits, so the picture always matches the world around it.
+    const theme = this.save.data.theme
     for (const img of this.qa<HTMLImageElement>('img[data-portrait]')) {
       const src = `./ui/portrait-${img.dataset.portrait}-${theme}.webp`
       if (img.getAttribute('src') !== src) img.setAttribute('src', src)
@@ -216,6 +240,33 @@ export class Ui {
     const companion = getCompanion(this.save.data.companion)
     this.q('.owl-bubble [data-i18n="owl.name"]').textContent = companion.name[this.i18n.locale]
     for (const el of this.qa<HTMLElement>('[data-companion-face]')) el.innerHTML = this.companionFace(companion.id)
+  }
+
+  /** Island guardians are drawn from their own meshes, lazily, the same way companions are. */
+  private ensureGuardianFaces(): void {
+    if (this.guardianFacesLoading) return
+    this.guardianFacesLoading = true
+    void import('../game/guardian-portraits').then(m => m.createGuardianPortraits()).then(faces => {
+      this.guardianFaces = faces
+      this.paintGuardianFaces()
+    }).catch(() => {
+      // The guardian's first letter stays usable when WebGL is unavailable.
+    })
+  }
+
+  private paintGuardianFaces(): void {
+    for (const el of this.qa<HTMLElement>('[data-guardian]')) {
+      const url = this.guardianFaces[el.dataset.guardian ?? '']
+      if (url && !el.querySelector('img')) el.innerHTML = `<img src="${url}" alt="">`
+    }
+  }
+
+  private guardianFace(index: number): string {
+    const spec = guardianFor(index)
+    if (!spec) return ''
+    const url = this.guardianFaces[spec.island]
+    const initial = spec.name[this.i18n.locale].slice(0, 1)
+    return `<span class="guardian-face" data-guardian="${spec.island}" aria-hidden="true">${url ? `<img src="${url}" alt="">` : initial}</span>`
   }
 
   private companionFace(id: CompanionId): string {
@@ -265,11 +316,55 @@ export class Ui {
   }
 
   private renderHero(): void {
-    for (const b of this.qa<HTMLElement>('[data-hero]')) b.setAttribute('aria-pressed', String(b.dataset.hero === this.heroPick))
+    // Opening is a fresh draft of the current save, including cloud pulls and replays.
+    this.heroPick = this.save.data.hero
+    this.heroCommitted = this.save.data.hero
     const input = this.q<HTMLInputElement>('.nick-input')
     if (!input.value) input.value = this.save.data.playerName
+    this.refreshHeroSelection('initial')
     this.q('.nick-error').classList.add('is-hidden')
     this.refreshAccountStatus()
+  }
+
+  /** Only a changed committed value replaces the draft; ordinary settings refreshes do not. */
+  private syncHeroSave(): void {
+    const d = this.save.data
+    if (this.heroCommitted !== d.hero) {
+      this.heroCommitted = d.hero
+      this.heroPick = d.hero
+      this.refreshHeroSelection('initial')
+    }
+    this.refreshHeroSelection('settings')
+  }
+
+  /** Update existing nodes in place: portraits, focus and the typed nickname stay intact. */
+  private refreshHeroSelection(mode: 'initial' | 'settings'): void {
+    const host = this.root.querySelector<HTMLElement>(`[data-hero-roster="${mode}"]`)
+    if (!host) return
+    const selected = mode === 'initial' ? this.heroPick : this.save.data.hero
+    const attr = mode === 'initial' ? 'data-hero' : 'data-settings-hero'
+    for (const button of host.querySelectorAll<HTMLElement>(`[${attr}]`)) {
+      button.setAttribute('aria-pressed', String(button.getAttribute(attr) === selected))
+    }
+    const name = this.t(`hero.${selected}`)
+    const bio = this.t(`hero.bio.${selected}`)
+    const nameEl = host.querySelector<HTMLElement>('.hero-selected-name')
+    const bioEl = host.querySelector<HTMLElement>('.hero-selected-bio')
+    if (nameEl && nameEl.textContent !== name) nameEl.textContent = name
+    if (bioEl && bioEl.textContent !== bio) bioEl.textContent = bio
+  }
+
+  /**
+   * Print either the progress report alone or the full guide. The class on <body> is what the
+   * print stylesheet reads, so the same page can print two very different sheets.
+   */
+  private printSheet(reportOnly: boolean): void {
+    document.body.classList.toggle('print-report-only', reportOnly)
+    const done = () => document.body.classList.remove('print-report-only')
+    window.addEventListener('afterprint', done, { once: true })
+    window.print()
+    // Safari fires afterprint late or not at all; clear it on the next task as well.
+    window.setTimeout(done, 0)
   }
 
   private confirmHero(): void {
@@ -504,7 +599,7 @@ export class Ui {
     if (station.kind === 'decision') {
       const pending = spec.decisions.map((_, k) => k).filter(k => !p.decisions.includes(spec.decisions[k].id))
       const review = pending.length === 0
-      this.startFlow({ kind: 'decision', island: i, order: review ? spec.decisions.map((_, k) => k) : pending, at: 0, answered: false, review })
+      this.startFlow({ kind: 'decision', island: i, order: review ? spec.decisions.map((_, k) => k) : pending, seed: Date.now() & 0xffff, at: 0, answered: false, review })
     } else {
       if (p.decisions.length < spec.decisions.length) {
         this.startFlow({ kind: 'info', title: this.t('quiz.title'), body: this.t('quiz.locked') })
@@ -573,7 +668,11 @@ export class Ui {
     if (f.kind === 'decision') {
       const spec = ISLANDS[f.island]
       const d = spec.decisions[f.order[f.at]]
+      const welcome = f.at === 0 && guardianFor(f.island)
+        ? `<div class="guardian-strip">${this.guardianFace(f.island)}<div><b>${guardianFor(f.island)!.name[this.i18n.locale]}</b><span>${guardianFor(f.island)!.greet[this.i18n.locale]}</span></div></div>`
+        : ''
       html = head(`${spec.emoji} ${spec.name} · ${this.t('decision.of', { i: this.i18n.n(f.at + 1), n: this.i18n.n(f.order.length) })}`, d.title, '✉️')
+        + welcome
         + `<div class="d-scene"><p class="d-setup"></p></div><p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback"></div>`
         + dots(f.order.length, f.at)
       texts.push(d.setup, d.question)
@@ -618,6 +717,9 @@ export class Ui {
         + `<div class="learn-box"><b>${this.t('island.learned')}</b><ul class="learn-list">${spec.decisions.map(() => `<li>${ICON.check}<span></span></li>`).join('')}</ul></div>`
         + `<p class="d-note">${next ? this.t('island.unlock', { name: `${next.emoji} ${next.name}` }) : this.t('island.boss')}</p>`
         + `<p class="d-note">${this.t('island.starsTotal', { n: this.i18n.n(totalStars(this.save.data)), m: this.i18n.n(ISLANDS.length * 3) })}</p>`
+        + (guardianFor(f.island)
+          ? `<div class="guardian-strip">${this.guardianFace(f.island)}<div><b>${guardianFor(f.island)!.name[this.i18n.locale]}</b><span>${guardianFor(f.island)!.tip[this.i18n.locale]}</span></div></div>`
+          : '')
         + `<div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`
     } else if (f.kind === 'challenge') {
       const item = CHALLENGE[f.order[f.at]]
@@ -686,9 +788,9 @@ export class Ui {
     body.innerHTML = html
     if (f.kind === 'island-done') {
       this.audio.play('star')
-      // The three lessons of the island, as its own decision titles: a recap, not a new quiz.
+      // Recap concrete actions rather than the names of the scenarios.
       body.querySelectorAll<HTMLElement>('.learn-list li span').forEach((el, k) => {
-        el.textContent = ISLANDS[f.island].decisions[k]?.title ?? ''
+        el.textContent = ISLANDS[f.island].decisions[k]?.tip ?? ''
       })
     }
     // Player-visible content assigned as text, never HTML.
@@ -703,6 +805,7 @@ export class Ui {
       if (hint) hint.textContent = this.t('challenge.hint')
     }
     this.refreshPortraits()
+    this.ensureGuardianFaces()
     this.renderOptions(-1)
     if (f.kind === 'challenge') this.renderChallengeButtons()
     this.speak(texts.join('. '))
@@ -715,7 +818,11 @@ export class Ui {
   private currentOptions(): Option[] | null {
     const f = this.flow
     if (!f) return null
-    if (f.kind === 'decision') return ISLANDS[f.island].decisions[f.order[f.at]].options
+    if (f.kind === 'decision') {
+      const k = f.order[f.at]
+      // The seed lives with the visit: drawing feedback or retrying never moves the choices.
+      return shuffled(ISLANDS[f.island].decisions[k].options, f.seed + k * 31)
+    }
     if (f.kind === 'quiz') return f.qs[f.at].opts
     if (f.kind === 'boss-quiz') return f.opts
     if (f.kind === 'bonus') return f.opts
@@ -990,9 +1097,10 @@ export class Ui {
       const state = p.done ? this.t('map.done') : open ? this.t('map.open') : this.t('map.locked')
       const selected = open && this.trackedIndex === i
       const track = open ? `<button data-nav class="map-track" data-track-island="${i}" aria-pressed="${selected}" aria-label="${this.t(selected ? 'map.tracked' : 'map.track')} — ${spec.name}"><span>${this.t(selected ? 'map.tracked' : 'map.track')}</span></button>` : ''
+      const keeper = guardianFor(i) ? `${guardianFor(i)!.name[this.i18n.locale]} · ` : ''
       return `<li class="map-node ${p.done ? 'is-done' : open ? 'is-open' : 'is-locked'}" style="--c:${spec.color}">
         <span class="map-emoji">${open ? spec.emoji : ICON.lock}</span>
-        <div class="map-info"><b>${spec.name}</b><small>${spec.topic} · ${state}</small>
+        <div class="map-info"><b>${this.guardianFace(i)}${spec.name}</b><small>${keeper}${spec.topic} · ${state}</small>
           <div class="map-stats"><span>${ICON.shield} ${this.i18n.n(p.shields.length)}/${this.i18n.n(SHIELDS_PER_ISLAND)}</span><span>${ICON.letter} ${this.i18n.n(p.letters.length)}/${this.i18n.n(LETTERS_PER_ISLAND)}</span><span>✉️ ${this.i18n.n(p.decisions.length)}/${this.i18n.n(spec.decisions.length)} ${this.t('map.decisions')}</span><span>❓ ${p.quizBest >= 0 ? `${this.i18n.n(p.quizBest)}/${this.i18n.n(spec.quiz.length)}` : '—'}</span></div></div>
         <div class="map-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}">${ICON.star}</i>`).join('')}</div>${track}</li>`
     }).join('')
@@ -1004,6 +1112,7 @@ export class Ui {
     const openCount = ISLANDS.filter((_, i) => this.progress.unlocked(i)).length
     this.q('.map-count').textContent = this.t('map.count', { n: this.i18n.n(ISLANDS.length), open: this.i18n.n(openCount) })
     this.q('.map-list').innerHTML = rows + challenge + activityRows + `<li class="map-node map-boss ${d.bossDone ? 'is-done' : this.progress.bossOpen ? 'is-open' : 'is-locked'}"><span class="map-emoji">${this.progress.bossOpen ? '😈' : ICON.lock}</span><div class="map-info"><b>${this.t('map.boss')}</b><small>${boss}</small></div></li>`
+    this.ensureGuardianFaces()
     // The islands are taller than their box: fade the cut edge so a child knows to keep scrolling.
     // Which box scrolls depends on the screen, so follow whichever one actually does.
     const list = this.q<HTMLElement>('.map-list')
@@ -1041,6 +1150,9 @@ export class Ui {
     </dl>
     <table class="report-table"><thead><tr><th>${this.t('guide.islands')}</th><th>${this.t('map.decisions')}</th><th>${this.t('map.quiz')}</th><th>${this.t('hud.stars')}</th></tr></thead><tbody>${rows}</tbody></table>`
     r.querySelector('.rp-name')!.textContent = d.playerName || '—'
+    // A printed sheet needs its own date; Latin digits keep it unambiguous on paper.
+    const stamp = new Date().toLocaleDateString(document.documentElement.lang.startsWith('en') ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' })
+    this.q('.rp-date').textContent = stamp
     // The counts in the intro come from the content, so the guide cannot claim an old number of moments.
     const intro = this.q<HTMLElement>('.guide-intro')
     intro.textContent = this.t('guide.intro', { d: this.i18n.n(ISLANDS[0].decisions.length), q: this.i18n.n(ISLANDS[0].quiz.length) })
@@ -1135,6 +1247,7 @@ export class Ui {
 
   /** The little status label in Settings, and the hero button that opens the account screen. */
   refreshAccountStatus(): void {
+    this.syncHeroSave()
     const account = this.accounts.account
     const el = this.root.querySelector('.account-status')
     if (el) el.textContent = account ? account.nickname : this.t('account.none')
@@ -1170,6 +1283,8 @@ export class Ui {
       const current = String(d[key])
       b.setAttribute('aria-pressed', String(b.dataset.value === current))
     }
+    for (const chip of this.qa<HTMLButtonElement>('[data-acc-glasses]')) chip.setAttribute('aria-pressed', String(chip.dataset.accGlasses === d.accessories.glasses))
+    for (const chip of this.qa<HTMLButtonElement>('[data-acc-hat]')) chip.setAttribute('aria-pressed', String(chip.dataset.accHat === d.accessories.hat))
     this.refreshAccountStatus()
     for (const r of this.qa<HTMLInputElement>('input[type="range"]')) r.style.setProperty('--fill', `${((Number(r.value) - Number(r.min)) / (Number(r.max) - Number(r.min))) * 100}%`)
     this.renderThemes()
@@ -1196,7 +1311,7 @@ export class Ui {
   // ─── events ─────────────────────────────────────────────────────────────
 
   private onClick(e: MouseEvent): void {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], [data-track-island], .toggle, .seg button, [data-opt], [data-hero], [data-theme-pick], [data-challenge], [data-act], [data-companion]')
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], [data-track-island], .toggle, .seg button, [data-opt], [data-hero], [data-settings-hero], [data-theme-pick], [data-challenge], [data-act], [data-companion], [data-acc-glasses], [data-acc-hat]')
     if (!target) return
     this.audio.unlock()
     if (target.dataset.trackIsland !== undefined) {
@@ -1226,9 +1341,28 @@ export class Ui {
     if (target.dataset.act) return this.activityStep(target.dataset.act)
     if (target.dataset.challenge) return this.judgeChallenge(target.dataset.challenge === 'fake')
     if (target.dataset.opt !== undefined) return this.pick(Number(target.dataset.opt))
-    if (target.dataset.hero) {
-      this.heroPick = target.dataset.hero as Hero
-      this.renderHero()
+    if (target.dataset.settingsHero !== undefined) {
+      if (this.screen !== 'settings' || !isHero(target.dataset.settingsHero)) return
+      this.actions.settings({ hero: target.dataset.settingsHero })
+      this.syncHeroSave()
+      this.audio.play('ui')
+      return
+    }
+    if (target.dataset.accGlasses !== undefined || target.dataset.accHat !== undefined) {
+      const glasses = target.dataset.accGlasses
+      const hat = target.dataset.accHat
+      if (this.screen !== 'settings') return
+      if (glasses !== undefined && isGlasses(glasses)) this.actions.settings({ accessories: { ...this.save.data.accessories, glasses } })
+      else if (hat !== undefined && isHatChoice(hat)) this.actions.settings({ accessories: { ...this.save.data.accessories, hat } })
+      else return
+      this.refreshSettings()
+      this.audio.play('ui')
+      return
+    }
+    if (target.dataset.hero !== undefined) {
+      if (this.screen !== 'hero' || !isHero(target.dataset.hero)) return
+      this.heroPick = target.dataset.hero
+      this.refreshHeroSelection('initial')
       this.audio.play('ui')
       return
     }
@@ -1285,10 +1419,17 @@ export class Ui {
       case 'guide': this.push('guide'); break
       case 'app': this.push('app'); break
       case 'companions': this.push('companions'); break
-      case 'print': window.print(); break
+      // The report prints on its own; the whole guide (lessons and tips) has its own button.
+      case 'print': this.printSheet(true); break
+      case 'print-guide': this.printSheet(false); break
       case 'back': this.back(); break
       case 'pause': window.dispatchEvent(new CustomEvent('game:pause')); break
       case 'hud-map': window.dispatchEvent(new CustomEvent('game:map')); break
+      case 'emote-wave': case 'emote-cheer': case 'emote-spin': {
+        const id = String(target.dataset.action).slice('emote-'.length)
+        if (isEmoteId(id)) this.actions.emote(id)
+        break
+      }
       case 'account': this.push('account'); break
       case 'account-create': void this.createAccount(); break
       case 'account-signin': void this.signInAccount(); break
@@ -1481,6 +1622,23 @@ export class Ui {
       `<label class="row"><span data-i18n="${label}"></span><input data-nav type="range" name="${name}" min="${min}" max="${max}" step="${step}"></label>`
     const toggle = (setting: string, label: string) =>
       `<div class="row"><span data-i18n="${label}"></span><button data-nav class="toggle" data-setting="${setting}" aria-pressed="false"><i></i><span></span></button></div>`
+    const roster = (mode: 'initial' | 'settings') => `<div class="hero-roster" data-hero-roster="${mode}">
+      <div class="hero-cards" role="group" data-i18n-label="hero.roster">
+        ${HERO_IDS.map(id => `<button type="button" data-nav class="card-pick hero-card" ${mode === 'initial' ? 'data-hero' : 'data-settings-hero'}="${id}" data-i18n-label="hero.${id}" aria-pressed="false">
+          <img data-portrait="${id}" src="./ui/portrait-${id}-${this.save.data.theme}.webp" alt="" width="240" height="240" decoding="async">
+          <b data-i18n="hero.${id}"></b><span class="hero-active-label" data-i18n="hero.active" aria-hidden="true"></span><i class="pick-check" aria-hidden="true">${ICON.check}</i>
+        </button>`).join('')}
+      </div>
+      <div class="hero-selected" role="status" aria-live="polite" aria-atomic="true"><b class="hero-selected-name"></b><p class="hero-selected-bio"></p></div>
+      <p class="hero-equal" data-i18n="hero.equal"></p>
+    </div>`
+    const accChip = (group: 'glasses' | 'hat', value: string, label: string) =>
+      `<button type="button" data-nav class="acc-chip" data-acc-${group}="${value}" data-i18n-label="${label}" aria-pressed="false">${ACC_ICON[value] ?? ''}<b data-i18n="${label}"></b></button>`
+    const accPicker = () => `<div class="acc-rows">
+      <div class="acc-row"><span data-i18n="acc.glasses"></span><div class="acc-grid" role="group" data-i18n-label="acc.glasses">${GLASSES_IDS.map(id => accChip('glasses', id, `acc.${id}`)).join('')}</div></div>
+      <div class="acc-row"><span data-i18n="acc.hat"></span><div class="acc-grid" role="group" data-i18n-label="acc.hat">${HAT_CHOICES.map(id => accChip('hat', id, `acc.${id}`)).join('')}</div></div>
+      <p class="acc-hint" data-i18n="acc.hint"></p>
+    </div>`
     const logo = `<div class="logo"><img class="logo-img logo-light" src="./ui/logo-full-light.webp" alt="NEXO"><img class="logo-img logo-dark" src="./ui/logo-full-dark.webp" alt="NEXO"></div>`
     return /* html */ `
 <section class="screen screen-boot is-active" data-screen="boot">
@@ -1525,10 +1683,7 @@ export class Ui {
 <section class="screen screen-hero screen-modal" data-screen="hero">
   <div class="modal modal-wide">
     <h2 class="modal-title" data-i18n="hero.title"></h2>
-    <div class="hero-cards">
-      <button data-nav class="card-pick hero-card" data-hero="boy" aria-pressed="true"><img data-portrait="boy" src="./ui/portrait-boy-story.webp" alt=""><b data-i18n="hero.boy"></b><i class="pick-check">${ICON.check}</i></button>
-      <button data-nav class="card-pick hero-card" data-hero="girl" aria-pressed="false"><img data-portrait="girl" src="./ui/portrait-girl-story.webp" alt=""><b data-i18n="hero.girl"></b><i class="pick-check">${ICON.check}</i></button>
-    </div>
+    ${roster('initial')}
     <label class="nick"><span data-i18n="hero.nick"></span>
       <div class="nick-row"><input data-nav class="nick-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" data-i18n-placeholder="hero.placeholder"><button data-nav class="btn btn-small" data-action="suggest"><span>🎲 <b data-i18n="hero.suggest"></b></span></button></div>
     </label>
@@ -1561,6 +1716,7 @@ export class Ui {
     <div class="hud-stars">${ICON.star}<b data-slot="stars"></b></div>
     <div class="hud-dash-meter is-hidden" role="img"><span data-i18n="journey.dash"></span><i><b class="hud-dash-meter-fill"></b></i></div>
   </div>
+  <div class="hud-emotes" role="group" data-i18n-label="emote.group">${EMOTE_IDS.map(id => `<button class="hud-btn" data-action="emote-${id}" data-i18n-label="emote.${id}">${ACC_ICON[id]}</button>`).join('')}</div>
   <div class="hud-prompt"></div>
   <div class="owl-bubble" role="status"><span data-companion-face></span><div><b data-i18n="owl.name"></b><p class="owl-text"></p></div></div>
   <div class="toasts" role="status" aria-live="polite"></div>
@@ -1597,6 +1753,8 @@ export class Ui {
 <section class="screen screen-settings screen-modal" data-screen="settings">
   <div class="modal modal-wide">
     <h2 class="modal-title" data-i18n="settings.title"></h2>
+    <fieldset class="fs-heroes"><legend data-i18n="hero.roster"></legend>${roster('settings')}</fieldset>
+    <fieldset class="fs-accessories"><legend data-i18n="acc.title"></legend>${accPicker()}</fieldset>
     <fieldset class="fs-world"><legend data-i18n="settings.world"></legend><div class="theme-picker"></div></fieldset>
     <div class="settings-shortcuts"><button data-nav class="btn btn-small" data-action="companions"><span data-i18n="companions.menu"></span></button><button data-nav class="btn btn-small" data-action="app"><span data-i18n="app.menu"></span></button></div>
     <div class="settings-grid">
@@ -1690,10 +1848,14 @@ export class Ui {
     <ol class="guide-lessons"></ol>
     <h3 class="sub-title" data-i18n="guide.tips"></h3>
     <ul class="guide-tips"></ul>
-    <h3 class="sub-title" data-i18n="guide.report"></h3>
-    <div class="guide-report"></div>
-    <p class="note guide-privacy" data-i18n="guide.privacy"></p>
-    <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="print"><span data-i18n="guide.print"></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
+    <section class="report-sheet">
+      <h3 class="sub-title" data-i18n="guide.report"></h3>
+      <p class="report-meta"><span data-i18n="guide.reportDate"></span>: <span class="rp-date"></span></p>
+      <div class="guide-report"></div>
+      <p class="note guide-privacy" data-i18n="guide.privacy"></p>
+      <p class="report-foot"><span data-i18n="guide.reportFoot"></span><span class="report-sign"><span data-i18n="guide.reportSign"></span>: ........................</span></p>
+    </section>
+    <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="print"><span data-i18n="guide.print"></span></button><button data-nav class="btn" data-action="print-guide"><span data-i18n="guide.printAll"></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
   </div>
 </section>`
   }

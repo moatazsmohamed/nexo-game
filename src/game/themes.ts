@@ -1,4 +1,3 @@
-import * as THREE from 'three'
 import type { ThemeId } from '../engine/save'
 import { ISLANDS, THEME_NAMES } from './content'
 
@@ -48,7 +47,26 @@ function islandRoles(fn: (c: { color: string; accent: string; ground: string }) 
   return out
 }
 
-const mix = (a: string, b: string, t: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()
+/**
+ * Blend two hex colours the way three.js does it (in linear light), without importing three:
+ * the theme table is data the title screen needs before any 3D bundle is downloaded.
+ */
+const srgbToLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+const linearToSrgb = (c: number): number => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)
+const channels = (hex: string): number[] => {
+  const h = hex.replace('#', '')
+  const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h
+  return [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16) / 255)
+}
+const mix = (a: string, b: string, t: number): string => {
+  const ca = channels(a)
+  const cb = channels(b)
+  const out = [0, 1, 2].map(i => {
+    const v = linearToSrgb(srgbToLinear(ca[i]) + (srgbToLinear(cb[i]) - srgbToLinear(ca[i])) * t)
+    return Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')
+  })
+  return `#${out.join('')}`
+}
 
 export const THEMES: Record<ThemeId, Theme> = {
   story: {
@@ -161,67 +179,3 @@ export const THEMES: Record<ThemeId, Theme> = {
 }
 
 export const THEME_ORDER: ThemeId[] = ['story', 'neon', 'paper', 'robots', 'ocean']
-
-/**
- * Shared material registry. `mat(role)` returns the same material for every mesh with that role;
- * `apply(theme)` repaints them all in place.
- */
-export class Materials {
-  private readonly cache = new Map<string, THREE.MeshStandardMaterial>()
-  private readonly edgeMats: THREE.LineBasicMaterial[] = []
-  private readonly edgeLines: THREE.LineSegments[] = []
-  theme: Theme = THEMES.story
-  /** Outlines cost one draw call per mesh; the low quality preset turns them off. */
-  outlines = true
-
-  mat(role: Role): THREE.MeshStandardMaterial {
-    let m = this.cache.get(role)
-    if (!m) {
-      m = new THREE.MeshStandardMaterial({ flatShading: true })
-      this.cache.set(role, m)
-      this.paint(role, m)
-    }
-    return m
-  }
-
-  /** Attach an outline to a mesh; visible only in themes with edges. */
-  outline(mesh: THREE.Mesh, threshold = 30): void {
-    const mat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false })
-    const lines = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, threshold), mat)
-    lines.raycast = () => undefined
-    mesh.add(lines)
-    this.edgeMats.push(mat)
-    this.edgeLines.push(lines)
-    this.paintEdges(mat, lines)
-  }
-
-  /** Show or hide every outline at once (cheap: it only toggles visibility). */
-  setOutlines(on: boolean): void {
-    this.outlines = on
-    this.edgeMats.forEach((m, i) => this.paintEdges(m, this.edgeLines[i]))
-  }
-
-  apply(theme: Theme): void {
-    this.theme = theme
-    for (const [role, m] of this.cache) this.paint(role, m)
-    this.edgeMats.forEach((m, i) => this.paintEdges(m, this.edgeLines[i]))
-  }
-
-  private paint(role: string, m: THREE.MeshStandardMaterial): void {
-    const p = this.theme.roles[role] ?? { color: '#ff00ff' }
-    m.color.set(p.color)
-    m.emissive.set(p.emissive ?? '#000000')
-    m.emissiveIntensity = p.ei ?? 0
-    m.roughness = p.rough ?? 0.9
-    m.metalness = p.metal ?? 0
-  }
-
-  private paintEdges(m: THREE.LineBasicMaterial, lines: THREE.LineSegments): void {
-    const e = this.theme.edges
-    lines.visible = this.outlines && !!e
-    if (e) {
-      m.color.set(e.color)
-      m.opacity = e.opacity
-    }
-  }
-}

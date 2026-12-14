@@ -16,7 +16,7 @@ beforeEach(() => {
     feet: new THREE.Vector3(), stepDist: 0,
     input: { consume: () => false, move: { x: 0, y: 0 }, held: () => false, endFrame() {}, takeLook() {} },
     physics: { step() {} },
-    player: { position: pos, root: { position: pos }, velocity: new THREE.Vector3(), grounded: false, safe: new THREE.Vector3(10, 2, 10), step() {}, teleport: vi.fn() },
+    player: { position: pos, root: { position: pos }, velocity: new THREE.Vector3(), grounded: false, safe: new THREE.Vector3(10, 2, 10), step() {}, setOutfit() {}, teleport: vi.fn() },
     owl: { react: vi.fn(), setAttention: vi.fn(), alert: false },
     cam: { yaw: 0, addShake: vi.fn(), reset: vi.fn() },
     fx: { puff: vi.fn(), burst: vi.fn() }, audio: { play: vi.fn() },

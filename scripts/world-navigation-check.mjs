@@ -25,6 +25,8 @@ try {
     page.on('pageerror', error => result.errors.push(String(error)))
     page.on('console', message => { if (message.type() === 'error') result.errors.push(message.text()) })
     await page.goto(url)
+    // The 3D bundle streams in behind the title, so wait for it before touching __game.
+    await page.waitForFunction(() => window.__game?.game, null, { timeout: 60_000 })
     await page.waitForSelector('[data-screen="title"].is-active', { timeout: 60_000 })
     assert(await page.locator('.title-worlds [data-theme-pick]').count() === 5, 'world picker lost a world during merge')
     await page.click('[data-screen="title"] [data-action="play"]')

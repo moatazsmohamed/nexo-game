@@ -24,6 +24,8 @@ try {
  const page = await ctx.newPage()
  page.on('pageerror',e=>out.errors.push(String(e)))
  await page.goto(url)
+ // The 3D bundle streams in behind the title, so wait for it before touching __game.
+ await page.waitForFunction(() => window.__game?.game, null, { timeout: 60_000 })
  await page.waitForFunction(()=>document.documentElement.dataset.pwaState==='ready',{timeout:60000})
  await page.reload()
  await page.waitForSelector('[data-screen="title"].is-active',{timeout:60000})

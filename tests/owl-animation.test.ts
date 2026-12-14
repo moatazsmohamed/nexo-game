@@ -14,8 +14,9 @@ const tick = (owl: Owl, seconds: number, flying = true, reduced = false) => {
 }
 
 describe('articulated companion animation', () => {
-  it('gives every companion two wide articulated wings, feathers, head, tail and feet', () => {
-    for (const companion of COMPANIONS) {
+  it('gives every owl companion two wide articulated wings, feathers, head, tail and feet', () => {
+    // The robot is a machine on the same rig, so the owl anatomy checks skip it.
+    for (const companion of COMPANIONS.filter(c => c.id !== 'robot')) {
       const owl = new Owl(companion.id)
       const left = node(owl, 'owl-wing-left')
       const right = node(owl, 'owl-wing-right')
@@ -32,6 +33,18 @@ describe('articulated companion animation', () => {
       expect(box.max.x - box.min.x).toBeGreaterThan(1.45)
       owl.dispose()
     }
+  })
+
+  it('builds the robot companion as a robot, not an owl', () => {
+    const owl = new Owl('robot')
+    const names: string[] = []
+    owl.root.traverse(object => { if (object.name) names.push(object.name) })
+    expect(names).toContain('robot-shell')
+    expect(names).toContain('robot-visor')
+    expect(names).toContain('robot-antenna-tip')
+    expect(names).not.toContain('owl-wing-left')
+    expect(names).not.toContain('owl-tail')
+    owl.dispose()
   })
   it('mirrors strokes, bends wing tips with a delay, and keeps the visual horizontal root pinned', () => {
     const owl = new Owl()

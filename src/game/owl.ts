@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { getCompanion, type Companion, type CompanionId } from './companions'
+import { applyRobotPose, buildRobotCompanion, robotPose, type RobotRig } from './robotCompanion'
 
 type Wing = { side: number; shoulder: THREE.Group; tip: THREE.Group }
 type Reaction = 'none' | 'success' | 'jump' | 'land' | 'fall'
@@ -22,6 +23,7 @@ export class Owl {
   private readonly want = new THREE.Vector3()
   private readonly previousTarget = new THREE.Vector3()
   private readonly attention = new THREE.Vector3()
+  private robot: RobotRig | null = null
   private body!: THREE.Mesh
   private eyes!: THREE.MeshStandardMaterial
   private companion: Companion
@@ -75,6 +77,18 @@ export class Owl {
     this.root.scale.setScalar(companion.scale)
     this.root.userData.companionId = companion.id
     this.root.userData.companionAccessory = companion.accessory
+    // The robot companion is a machine, not an owl: it gets its own model on the same root, so
+    // following, reactions and the attention system keep working unchanged.
+    if (companion.id === 'robot') {
+      this.root.scale.setScalar(1)
+      this.robot = buildRobotCompanion(companion)
+      this.rig.add(this.robot.root)
+      this.eyes = this.robot.eyes[0].material as THREE.MeshStandardMaterial
+      this.body = this.robot.root.getObjectByName('robot-shell') as THREE.Mesh ?? this.robot.eyes[0]
+      this.pose(0, false)
+      return
+    }
+    this.robot = null
     const body = new THREE.MeshStandardMaterial({ color: companion.color, roughness: 0.82 })
     const belly = new THREE.MeshStandardMaterial({ color: companion.belly, roughness: 0.85 })
     const dark = new THREE.MeshStandardMaterial({ color: '#1b1838', roughness: 0.65 })
@@ -226,6 +240,7 @@ export class Owl {
     this.rig.clear()
     this.head.clear()
     this.tail.clear()
+    this.robot = null
     geometries.forEach(geometry => geometry.dispose())
     materials.forEach(material => material.dispose())
     this.wings.length = this.eyeGroups.length = this.feet.length = 0
@@ -393,7 +408,8 @@ export class Owl {
     this.head.rotation.z = damp(this.head.rotation.z, reactionRoll, 7, dt)
     this.tail.rotation.x = reducedMotion ? 0 : -0.12 - energy * 0.2 * mix + Math.sin(this.phase - 0.9) * 0.08 * mix
     this.tail.rotation.y = reducedMotion ? 0 : -this.rig.rotation.z * 0.65
-    this.body.scale.y = 1.12 + (reducedMotion ? 0 : Math.sin(this.time * 2) * 0.008 + reactionPulse * 0.012)
+    if (this.robot) applyRobotPose(this.robot, robotPose(this.time, mix > 0.25, reducedMotion))
+    else this.body.scale.y = 1.12 + (reducedMotion ? 0 : Math.sin(this.time * 2) * 0.008 + reactionPulse * 0.012)
     const blinkTime = this.time % 4.7
     const blink = !reducedMotion && blinkTime < 0.16 ? Math.sin(blinkTime / 0.16 * Math.PI) : 0
     for (const eye of this.eyeGroups) eye.scale.y = Math.max(0.06, 1 - blink * 0.97 - reactionEye)

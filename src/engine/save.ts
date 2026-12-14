@@ -3,10 +3,12 @@
  * it is easy to migrate. Corrupt or foreign data falls back to defaults instead of crashing.
  */
 import { isCompanionId, type CompanionId } from '../game/companions'
+import { DEFAULT_ACCESSORIES, parseAccessories, type Accessories } from '../game/accessories'
 
 export type Locale = 'ar' | 'en'
 export type Quality = 'low' | 'medium' | 'high'
-export type Hero = 'boy' | 'girl'
+export type { Hero } from './heroes'
+import { isHero, type Hero } from './heroes'
 export type ThemeId = 'story' | 'neon' | 'paper' | 'robots' | 'ocean'
 
 export type ScoreEntry = { name: string; score: number; seconds: number; at: number }
@@ -39,6 +41,8 @@ export type SaveData = {
   narration: boolean
   playerName: string
   hero: Hero
+  /** Glasses and hat the player picked; they sit on top of the island outfit. */
+  accessories: Accessories
   companion: CompanionId
   theme: ThemeId
   started: boolean
@@ -46,6 +50,8 @@ export type SaveData = {
   badges: string[]
   islands: Record<string, IslandProgress>
   bossDone: boolean
+  /** Grandfathered boss access for saves that completed the original eight-island campaign. */
+  legacyBossUnlocked: boolean
   /** Haku's challenge: best number of messages judged right (-1 = not played yet). */
   challengeBest: number
   /** Islands whose bonus question was answered right (the XP is paid once each). */
@@ -84,6 +90,7 @@ export function defaultSave(): SaveData {
     narration: false,
     playerName: '',
     hero: 'boy',
+    accessories: { ...DEFAULT_ACCESSORIES },
     companion: 'rafeeq',
     theme: 'story',
     started: false,
@@ -91,6 +98,7 @@ export function defaultSave(): SaveData {
     badges: [],
     islands: {},
     bossDone: false,
+    legacyBossUnlocked: false,
     challengeBest: -1,
     bonus: [],
     activities: [],
@@ -152,7 +160,8 @@ export function parseSave(raw: string | null): SaveData {
     hints: data.hints !== false,
     narration: data.narration === true,
     playerName: typeof data.playerName === 'string' ? data.playerName.trim().slice(0, 16) : '',
-    hero: data.hero === 'girl' ? 'girl' : 'boy',
+    hero: isHero(data.hero) ? data.hero : base.hero,
+    accessories: parseAccessories(data.accessories),
     companion: isCompanionId(data.companion) ? data.companion : base.companion,
     theme: data.theme === 'neon' || data.theme === 'paper' || data.theme === 'robots' || data.theme === 'ocean' ? data.theme : 'story',
     started: data.started === true,
@@ -160,6 +169,11 @@ export function parseSave(raw: string | null): SaveData {
     badges: strs(data.badges),
     islands,
     bossDone: data.bossDone === true,
+    // Explicit false on new saves prevents eight completions from masquerading as a legacy save.
+    legacyBossUnlocked: data.legacyBossUnlocked === true || (
+      data.legacyBossUnlocked === undefined && !Object.hasOwn(islands, 'permissions') &&
+      ['mail', 'locks', 'privacy', 'friends', 'lab', 'strangers', 'images', 'screentime'].every(id => islands[id]?.done)
+    ),
     challengeBest: typeof data.challengeBest === 'number' && Number.isInteger(data.challengeBest) && data.challengeBest >= -1 && data.challengeBest <= 20 ? data.challengeBest : -1,
     bonus: strs(data.bonus),
     activities: strs(data.activities),
@@ -252,6 +266,6 @@ export class SaveStore {
   resetProgress(): void {
     const d = defaultSave()
     const s = this.data
-    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, quality: s.quality, autoQuality: s.autoQuality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, companion: s.companion, theme: s.theme, leaderboard: s.leaderboard })
+    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, quality: s.quality, autoQuality: s.autoQuality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, accessories: s.accessories, companion: s.companion, theme: s.theme, leaderboard: s.leaderboard })
   }
 }
