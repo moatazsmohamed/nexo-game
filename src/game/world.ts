@@ -2,8 +2,10 @@ import * as THREE from 'three'
 import type { Physics } from '../engine/physics'
 import { RAPIER } from '../engine/physics'
 import { ISLANDS, LETTERS_PER_ISLAND, SHIELDS_PER_ISLAND, type IslandSpec } from './content'
+import { placesFor, type LayoutId } from './layouts'
 import type { ThemeId } from '../engine/save'
-import { Materials, type Role, type Theme } from './themes'
+import { Materials } from './materials'
+import type { Role, Theme } from './themes'
 
 /**
  * Procedural «جُزُر نِكسو»: a central plaza with the Cloud Tower, one themed island per topic on cloud
@@ -57,7 +59,12 @@ export class World {
   private readonly cloudMat: THREE.MeshBasicMaterial
   private time = 0
 
-  constructor(private readonly physics: Physics, shadowMapSize: number) {
+  /** The islands as this world lays them out (content plus the layout's places). */
+  private readonly islands: IslandSpec[]
+
+  constructor(private readonly physics: Physics, shadowMapSize: number, readonly layoutId: LayoutId = 'ring') {
+    const places = placesFor(layoutId)
+    this.islands = ISLANDS.map((isl, i) => ({ ...isl, ...places[i] }))
     const random = rng(2026)
     this.scene.fog = new THREE.Fog('#ffffff', 60, 190)
     this.skyMat = this.makeSkyMaterial()
@@ -83,11 +90,16 @@ export class World {
     this.cloudMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true })
 
     this.buildHub(random)
-    ISLANDS.forEach((isl, i) => this.buildIsland(isl, i, random))
+    this.islands.forEach((isl, i) => this.buildIsland(isl, i, random))
     this.addClouds(random)
   }
 
   // ─── runtime ───────────────────────────────────────────────────────────
+
+  /** Immutable view for navigation; content ids stay shared, coordinates belong to this world. */
+  get islandPlaces(): readonly IslandSpec[] {
+    return this.islands
+  }
 
   applyTheme(theme: Theme): void {
     this.mats.apply(theme)
@@ -136,8 +148,8 @@ export class World {
 
   /** Which island (index) the point is on, -1 = hub or air. */
   islandAt(p: THREE.Vector3): number {
-    for (let i = 0; i < ISLANDS.length; i += 1) {
-      const isl = ISLANDS[i]
+    for (let i = 0; i < this.islands.length; i += 1) {
+      const isl = this.islands[i]
       if (Math.hypot(p.x - isl.x, p.z - isl.z) < isl.r + 3) return i
     }
     return -1
@@ -212,12 +224,14 @@ export class World {
     this.addPostBox(postSpot)
     const towerSpot = this.hubSpot([Math.atan2(lanternSpot.z, lanternSpot.x), Math.atan2(postSpot.z, postSpot.x)])
     this.addSignalTower(towerSpot)
-    this.addHelperBot(this.hubSpot([lanternSpot, postSpot, towerSpot].map(v => Math.atan2(v.z, v.x))))
+    const botSpot = this.hubSpot([lanternSpot, postSpot, towerSpot].map(v => Math.atan2(v.z, v.x)))
+    this.addHelperBot(botSpot)
+    this.addDolphin(this.hubSpot([lanternSpot, postSpot, towerSpot, botSpot].map(v => Math.atan2(v.z, v.x))))
 
     // Decorative trees and lamps around the plaza.
     for (let i = 0; i < 10; i += 1) {
       const a = (i / 10) * Math.PI * 2 + 0.3
-      if (ISLANDS.some(isl => Math.abs(angleDiff(Math.atan2(isl.z, isl.x), a)) < 0.35)) continue
+      if (this.islands.some(isl => Math.abs(angleDiff(Math.atan2(isl.z, isl.x), a)) < 0.35)) continue
       const d = HUB.r * (0.72 + random() * 0.14)
       this.addTree(Math.cos(a) * d, 0, Math.sin(a) * d, 0.9 + random() * 0.4, random)
     }
@@ -346,7 +360,7 @@ export class World {
 
   /** A spot on the plaza ring that is as far as possible from every bridge, the spawn and `avoid`. */
   private hubSpot(avoid: number[]): THREE.Vector3 {
-    const blocked = [...ISLANDS.map(isl => Math.atan2(isl.z, isl.x)), Math.PI / 2, ...avoid]
+    const blocked = [...this.islands.map(isl => Math.atan2(isl.z, isl.x)), Math.PI / 2, ...avoid]
     let bestA = 0
     let bestGap = -1
     for (let k = 0; k < 90; k += 1) {
@@ -393,6 +407,41 @@ export class World {
     this.scene.add(g)
     this.physics.addStaticCylinder(new THREE.Vector3(p.x, p.y + 1, p.z), 0.9, 2.5)
     this.stations.push({ kind: 'activity', island: -1, pos: p.clone().setY(p.y + 1), mesh: g, theme: 'robots', activity: 'robot' })
+  }
+
+  /** Dolphin Chat: a friendly dolphin on a sand mound, matte colors, nothing that glows or moves fast. */
+  private addDolphin(p: THREE.Vector3): void {
+    const g = new THREE.Group()
+    const mound = this.mesh(new THREE.CylinderGeometry(1.1, 1.4, 0.5, 12), 'stone')
+    mound.position.y = 0.25
+    const body = this.mesh(new THREE.SphereGeometry(0.75, 14, 10), 'roof')
+    body.scale.set(0.8, 1.35, 0.8)
+    body.position.y = 1.7
+    const belly = this.mesh(new THREE.SphereGeometry(0.6, 12, 8), 'white', { outline: false })
+    belly.scale.set(0.75, 1.1, 0.6)
+    belly.position.set(0, 1.55, 0.32)
+    const beak = this.mesh(new THREE.ConeGeometry(0.18, 0.7, 8), 'roof')
+    beak.rotation.x = Math.PI / 2
+    beak.position.set(0, 2.1, 0.85)
+    const finGeo = new THREE.ConeGeometry(0.22, 0.7, 6)
+    const fin = this.mesh(finGeo, 'roof')
+    fin.position.set(0, 2.5, -0.55)
+    fin.rotation.x = -0.5
+    const tail = this.mesh(new THREE.BoxGeometry(0.9, 0.12, 0.35), 'roof')
+    tail.position.set(0, 0.85, -0.7)
+    const eyeGeo = new THREE.SphereGeometry(0.08, 8, 6)
+    const eyeL = this.mesh(eyeGeo, 'dark', { outline: false })
+    eyeL.position.set(-0.3, 2.15, 0.55)
+    const eyeR = this.mesh(eyeGeo, 'dark', { outline: false })
+    eyeR.position.set(0.3, 2.15, 0.55)
+    const ball = this.mesh(new THREE.SphereGeometry(0.28, 10, 8), 'red')
+    ball.position.set(0.95, 0.8, 0.2)
+    g.add(mound, body, belly, beak, fin, tail, eyeL, eyeR, ball)
+    g.position.copy(p)
+    g.rotation.y = Math.atan2(-p.x, -p.z)
+    this.scene.add(g)
+    this.physics.addStaticCylinder(new THREE.Vector3(p.x, p.y + 1, p.z), 1, 2.5)
+    this.stations.push({ kind: 'activity', island: -1, pos: p.clone().setY(p.y + 1), mesh: g, theme: 'ocean', activity: 'dolphin' })
   }
 
   /** Signal Station: a small antenna tower with three glowing rings (steady light, no blinking). */
@@ -627,6 +676,61 @@ export class World {
           flask.position.set(-3.2 + i * 0.9, 0.6, 2.4)
           g.add(flask)
         }
+        break
+      }
+      case 'permissions': {
+        // Permission Port: a compact harbour lighthouse with camera, mic and location controls.
+        // Its narrow footprint keeps the arrival route and inner collectible ring unobstructed.
+        g.name = 'permission-port'
+        const base = this.mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.4, 8), 'stone')
+        base.position.y = 0.2
+        const tower = this.mesh(new THREE.CylinderGeometry(0.9, 1.1, 4.8, 8), main)
+        tower.position.y = 2.8
+        const balcony = this.mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.3, 8), accent)
+        balcony.position.y = 5.35
+        const lantern = this.mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.1, 8), 'crystal', { outline: false })
+        lantern.position.y = 6.05
+        const roof = this.mesh(new THREE.ConeGeometry(1.25, 0.9, 8), accent)
+        roof.position.y = 7.05
+        g.add(base, tower, balcony, lantern, roof)
+
+        // Raised toggles and pictograms use only shared materials, so all three themes repaint them.
+        for (let i = 0; i < 3; i += 1) {
+          const a = (i / 3) * Math.PI * 2
+          const panel = new THREE.Group()
+          panel.position.set(Math.sin(a) * 1.03, 3.55, Math.cos(a) * 1.03)
+          panel.rotation.y = a
+          const plate = this.mesh(new THREE.BoxGeometry(0.85, 1.15, 0.12), 'wall')
+          const toggle = this.mesh(new THREE.BoxGeometry(0.6, 0.2, 0.14), accent)
+          toggle.position.set(0, -0.35, 0.12)
+          const knob = this.mesh(new THREE.IcosahedronGeometry(0.12, 0), 'gold', { outline: false })
+          knob.position.set(0.18, -0.35, 0.22)
+          panel.add(plate, toggle, knob)
+          if (i === 0) {
+            const camera = this.mesh(new THREE.BoxGeometry(0.5, 0.32, 0.12), main)
+            camera.position.set(0, 0.15, 0.14)
+            const lens = this.mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.12, 8), 'gold')
+            lens.rotation.x = Math.PI / 2
+            lens.position.set(0, 0.15, 0.25)
+            panel.add(camera, lens)
+          } else if (i === 1) {
+            const mic = this.mesh(new THREE.CapsuleGeometry(0.12, 0.22, 2, 6), main)
+            mic.position.set(0, 0.2, 0.15)
+            const stem = this.mesh(new THREE.BoxGeometry(0.08, 0.22, 0.1), 'gold')
+            stem.position.set(0, -0.06, 0.15)
+            panel.add(mic, stem)
+          } else {
+            const pin = this.mesh(new THREE.TorusGeometry(0.17, 0.07, 4, 8), main)
+            pin.position.set(0, 0.26, 0.15)
+            const tip = this.mesh(new THREE.ConeGeometry(0.17, 0.28, 3), main)
+            tip.rotation.z = Math.PI
+            tip.position.set(0, 0.02, 0.15)
+            panel.add(pin, tip)
+          }
+          g.add(panel)
+        }
+        radius = 1.3
+        height = 7.5
         break
       }
     }

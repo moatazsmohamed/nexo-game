@@ -1,4 +1,3 @@
-import * as THREE from 'three'
 import type { ThemeId } from '../engine/save'
 import { ISLANDS, THEME_NAMES } from './content'
 
@@ -48,7 +47,26 @@ function islandRoles(fn: (c: { color: string; accent: string; ground: string }) 
   return out
 }
 
-const mix = (a: string, b: string, t: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()
+/**
+ * Blend two hex colours the way three.js does it (in linear light), without importing three:
+ * the theme table is data the title screen needs before any 3D bundle is downloaded.
+ */
+const srgbToLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+const linearToSrgb = (c: number): number => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)
+const channels = (hex: string): number[] => {
+  const h = hex.replace('#', '')
+  const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h
+  return [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16) / 255)
+}
+const mix = (a: string, b: string, t: number): string => {
+  const ca = channels(a)
+  const cb = channels(b)
+  const out = [0, 1, 2].map(i => {
+    const v = linearToSrgb(srgbToLinear(ca[i]) + (srgbToLinear(cb[i]) - srgbToLinear(ca[i])) * t)
+    return Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')
+  })
+  return `#${out.join('')}`
+}
 
 export const THEMES: Record<ThemeId, Theme> = {
   story: {
@@ -71,22 +89,22 @@ export const THEMES: Record<ThemeId, Theme> = {
     id: 'neon',
     ...THEME_NAMES.neon,
     skyTop: '#0a0730', horizon: '#3b1f6e', fogNear: 50, fogFar: 170,
-    sun: '#b9c8ff', sunI: 1.1, hemiSky: '#6c7cff', hemiGround: '#1a0f33', hemiI: 0.9, exposure: 1.15,
-    stars: true, edges: { color: '#5ef2ff', opacity: 0.85 }, cloudTop: '#5b4aa8', cloudBottom: '#24164f',
+    sun: '#b9c8ff', sunI: 1.1, hemiSky: '#6c7cff', hemiGround: '#1a0f33', hemiI: 0.9, exposure: 0.95,
+    stars: true, edges: { color: '#4a8a9c', opacity: 0.3 }, cloudTop: '#5b4aa8', cloudBottom: '#24164f',
     roles: {
-      grass: { color: '#1d2357', emissive: '#2b3a9c', ei: 0.35, rough: 0.4, metal: 0.4 }, grassDark: { color: '#141a44' },
+      grass: { color: '#1d2357', emissive: '#2b3a9c', ei: 0.2, rough: 0.4, metal: 0.4 }, grassDark: { color: '#141a44' },
       rock: { color: '#231a4a', rough: 0.5, metal: 0.3 }, rockDark: { color: '#170f33' },
-      stone: { color: '#2c2f7a', emissive: '#3b5bff', ei: 0.6, metal: 0.4 }, trunk: { color: '#2a2060' },
-      leaf0: { color: '#1fe2c4', emissive: '#1fe2c4', ei: 0.9 }, leaf1: { color: '#ff4fd8', emissive: '#ff4fd8', ei: 0.9 }, leaf2: { color: '#5ef2ff', emissive: '#5ef2ff', ei: 0.9 },
-      bridge: { color: '#1b2a7a', emissive: '#4c7dff', ei: 0.8, metal: 0.5, rough: 0.3 }, rail: { color: '#5ef2ff', emissive: '#5ef2ff', ei: 2.2 },
-      wall: { color: '#20205a', metal: 0.5, rough: 0.35 }, roof: { color: '#ff4fd8', emissive: '#ff4fd8', ei: 1.4 },
-      crystal: { color: '#5ef2ff', emissive: '#5ef2ff', ei: 3 }, gold: { color: '#ffe066', emissive: '#ffcc33', ei: 2.6, rough: 0.2, metal: 0.3 },
-      white: { color: '#d8e4ff', emissive: '#8fb0ff', ei: 0.5 }, dark: { color: '#0d0a26' }, red: { color: '#ff3d7f', emissive: '#ff3d7f', ei: 1.6 },
-      barrier: { color: '#ff3d7f', emissive: '#ff3d7f', ei: 2.4 },
+      stone: { color: '#2c2f7a', emissive: '#3b5bff', ei: 0.3, metal: 0.4 }, trunk: { color: '#2a2060' },
+      leaf0: { color: '#2fb5a0', emissive: '#2fb5a0', ei: 0.3 }, leaf1: { color: '#c05aa8', emissive: '#c05aa8', ei: 0.3 }, leaf2: { color: '#58b0c0', emissive: '#58b0c0', ei: 0.3 },
+      bridge: { color: '#1b2a7a', emissive: '#4c7dff', ei: 0.3, metal: 0.5, rough: 0.3 }, rail: { color: '#4f9fb0', emissive: '#4f9fb0', ei: 0.35 },
+      wall: { color: '#20205a', metal: 0.5, rough: 0.35 }, roof: { color: '#b0508f', emissive: '#b0508f', ei: 0.35 },
+      crystal: { color: '#58b0c0', emissive: '#58b0c0', ei: 0.7 }, gold: { color: '#e0c060', emissive: '#c9a030', ei: 0.7, rough: 0.2, metal: 0.3 },
+      white: { color: '#d8e4ff', emissive: '#8fb0ff', ei: 0.2 }, dark: { color: '#0d0a26' }, red: { color: '#c0507a', emissive: '#c0507a', ei: 0.4 },
+      barrier: { color: '#c0507a', emissive: '#c0507a', ei: 0.5 },
       ...islandRoles(i => ({
-        ground: { color: mix(i.color, '#10123a', 0.82), emissive: i.color, ei: 0.12, rough: 0.35, metal: 0.4 },
-        main: { color: mix(i.color, '#202060', 0.45), emissive: i.color, ei: 1.2, metal: 0.4 },
-        accent: { color: '#5ef2ff', emissive: '#5ef2ff', ei: 2 },
+        ground: { color: mix(i.color, '#10123a', 0.82), emissive: i.color, ei: 0.08, rough: 0.35, metal: 0.4 },
+        main: { color: mix(i.color, '#202060', 0.45), emissive: i.color, ei: 0.35, metal: 0.4 },
+        accent: { color: '#58b0c0', emissive: '#58b0c0', ei: 0.5 },
       })),
     },
   },
@@ -114,6 +132,30 @@ export const THEMES: Record<ThemeId, Theme> = {
       })),
     },
   },
+  // Calm Sea: soft blue water, sand, coral and driftwood. Matte everywhere, almost no glow.
+  ocean: {
+    id: 'ocean',
+    ...THEME_NAMES.ocean,
+    skyTop: '#2f80ad', horizon: '#a6dbe0', fogNear: 60, fogFar: 190,
+    sun: '#fff6e0', sunI: 1.9, hemiSky: '#d2f0f3', hemiGround: '#4f7580', hemiI: 1.1, exposure: 1,
+    stars: false, edges: null, cloudTop: '#f4fcfb', cloudBottom: '#a9d8dc',
+    roles: {
+      grass: { color: '#e6d6a4', rough: 0.9 }, grassDark: { color: '#d1bd86', rough: 0.9 },
+      rock: { color: '#5f8fa0', rough: 0.8 }, rockDark: { color: '#3f6272', rough: 0.8 },
+      stone: { color: '#f1e6c8', rough: 0.8 }, trunk: { color: '#9a7b55', rough: 0.9 },
+      leaf0: { color: '#2fa58a', rough: 0.8 }, leaf1: { color: '#e88a7a', rough: 0.8 }, leaf2: { color: '#6cc3d5', rough: 0.8 },
+      bridge: { color: '#d9c9a0', rough: 0.85 }, rail: { color: '#e88a7a', rough: 0.8 },
+      wall: { color: '#f4efe2', rough: 0.8 }, roof: { color: '#3a8fb0', rough: 0.75 },
+      crystal: { color: '#8fdce4', emissive: '#8fdce4', ei: 0.4 }, gold: { color: '#f0c060', emissive: '#d9a030', ei: 0.3, rough: 0.5 },
+      white: { color: '#ffffff', rough: 0.7 }, dark: { color: '#274553', rough: 0.7 }, red: { color: '#e07060', rough: 0.75 },
+      barrier: { color: '#f09a6a', emissive: '#f09a6a', ei: 0.4 },
+      ...islandRoles(i => ({
+        ground: { color: mix(i.ground, '#e6d6a4', 0.5), rough: 0.9 },
+        main: { color: mix(i.color, '#f4efe2', 0.35), rough: 0.8 },
+        accent: { color: '#2fa58a', emissive: '#2fa58a', ei: 0.15 },
+      })),
+    },
+  },
   paper: {
     id: 'paper',
     ...THEME_NAMES.paper,
@@ -136,68 +178,4 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
 }
 
-export const THEME_ORDER: ThemeId[] = ['story', 'neon', 'paper', 'robots']
-
-/**
- * Shared material registry. `mat(role)` returns the same material for every mesh with that role;
- * `apply(theme)` repaints them all in place.
- */
-export class Materials {
-  private readonly cache = new Map<string, THREE.MeshStandardMaterial>()
-  private readonly edgeMats: THREE.LineBasicMaterial[] = []
-  private readonly edgeLines: THREE.LineSegments[] = []
-  theme: Theme = THEMES.story
-  /** Outlines cost one draw call per mesh; the low quality preset turns them off. */
-  outlines = true
-
-  mat(role: Role): THREE.MeshStandardMaterial {
-    let m = this.cache.get(role)
-    if (!m) {
-      m = new THREE.MeshStandardMaterial({ flatShading: true })
-      this.cache.set(role, m)
-      this.paint(role, m)
-    }
-    return m
-  }
-
-  /** Attach an outline to a mesh; visible only in themes with edges. */
-  outline(mesh: THREE.Mesh, threshold = 30): void {
-    const mat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false })
-    const lines = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, threshold), mat)
-    lines.raycast = () => undefined
-    mesh.add(lines)
-    this.edgeMats.push(mat)
-    this.edgeLines.push(lines)
-    this.paintEdges(mat, lines)
-  }
-
-  /** Show or hide every outline at once (cheap: it only toggles visibility). */
-  setOutlines(on: boolean): void {
-    this.outlines = on
-    this.edgeMats.forEach((m, i) => this.paintEdges(m, this.edgeLines[i]))
-  }
-
-  apply(theme: Theme): void {
-    this.theme = theme
-    for (const [role, m] of this.cache) this.paint(role, m)
-    this.edgeMats.forEach((m, i) => this.paintEdges(m, this.edgeLines[i]))
-  }
-
-  private paint(role: string, m: THREE.MeshStandardMaterial): void {
-    const p = this.theme.roles[role] ?? { color: '#ff00ff' }
-    m.color.set(p.color)
-    m.emissive.set(p.emissive ?? '#000000')
-    m.emissiveIntensity = p.ei ?? 0
-    m.roughness = p.rough ?? 0.9
-    m.metalness = p.metal ?? 0
-  }
-
-  private paintEdges(m: THREE.LineBasicMaterial, lines: THREE.LineSegments): void {
-    const e = this.theme.edges
-    lines.visible = this.outlines && !!e
-    if (e) {
-      m.color.set(e.color)
-      m.opacity = e.opacity
-    }
-  }
-}
+export const THEME_ORDER: ThemeId[] = ['story', 'neon', 'paper', 'robots', 'ocean']

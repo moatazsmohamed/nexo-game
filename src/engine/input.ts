@@ -48,17 +48,18 @@ export class Input {
     }
     on(window, 'keydown', e => {
       if (e.repeat) return
+      const typing = (e.target as HTMLElement | null)?.matches?.('input, textarea, [contenteditable="true"]')
+      if (typing) return
       this.keys.add(e.code)
       this.method = 'keyboard'
       for (const [action, codes] of Object.entries(KEY_BINDINGS) as [Action, string[]][]) {
         if (codes.includes(e.code)) this.pressed_.add(action)
       }
       // Keep the page from scrolling, but never block typing in text fields (leaderboard name).
-      const typing = (e.target as HTMLElement | null)?.matches?.('input, textarea')
       if (!typing && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault()
     })
     on(window, 'keyup', e => this.keys.delete(e.code))
-    on(window, 'blur', () => this.keys.clear())
+    on(window, 'blur', () => this.reset())
     on(window, 'gamepaddisconnected', e => {
       if (e.gamepad.index === this.padIndex) this.resetPad()
     })
@@ -102,6 +103,32 @@ export class Input {
     if (down && !this.touchButtons.has(action)) this.pressed_.add(action)
     if (down) this.touchButtons.add(action)
     else this.touchButtons.delete(action)
+  }
+
+  cancelTouchButton(action: Action): void {
+    this.touchButtons.delete(action)
+    this.held_.delete(action)
+    this.pressed_.delete(action)
+  }
+
+  /** Cancel all touch intent on rotation, lost capture, menus or app backgrounding. */
+  resetTouch(): void {
+    for (const action of this.touchButtons) {
+      this.held_.delete(action)
+      this.pressed_.delete(action)
+    }
+    this.touchButtons.clear()
+    this.touchMove.x = this.touchMove.y = 0
+    this.move.x = this.move.y = 0
+    this.look.x = this.look.y = 0
+  }
+
+  /** Keep the chosen input method, but never carry an old press into a resumed game. */
+  reset(): void {
+    this.resetTouch()
+    this.keys.clear()
+    this.held_.clear()
+    this.pressed_.clear()
   }
 
   private resetPad(): void {

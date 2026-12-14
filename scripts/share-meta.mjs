@@ -29,6 +29,7 @@ const absolute = path => (origin ? `${origin}/${path.replace(/^\/+/, '')}` : `./
 const shareDir = join(dist, 'share')
 mkdirSync(shareDir, { recursive: true })
 const assets = sharing.assets ?? {}
+const copied = new Map()
 for (const [key, rel] of Object.entries(assets)) {
   const source = join(root, rel)
   if (!existsSync(source)) {
@@ -36,13 +37,14 @@ for (const [key, rel] of Object.entries(assets)) {
     continue
   }
   copyFileSync(source, join(shareDir, basename(rel)))
+  copied.set(key, absolute(`share/${basename(rel)}`))
 }
 
 const escape = value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const title = sharing.title ?? 'NEXO'
 const description = sharing.description ?? ''
-const ogImage = assets.og ? absolute(`share/${basename(assets.og)}`) : ''
-const icon = assets.favicon ? absolute(`share/${basename(assets.favicon)}`) : ''
+const ogImage = copied.get('og')
+const icon = copied.get('favicon')
 
 const tags = [
   `<meta property="og:type" content="website">`,

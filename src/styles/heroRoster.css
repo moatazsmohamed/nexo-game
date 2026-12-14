@@ -1,0 +1,275 @@
+/* Roster screens keep the game's theme tokens. The base page has touch-action:
+   none; enabling it only on a child cannot restore a touch gesture. Relax the
+   ancestor chain only while these menus are open, leaving gameplay unchanged. */
+@media screen {
+  html:has(#ui[data-active-screen='hero']),
+  html:has(#ui[data-active-screen='settings']),
+  body:has(#ui[data-active-screen='hero']),
+  body:has(#ui[data-active-screen='settings']),
+  #ui:is([data-active-screen='hero'], [data-active-screen='settings']) {
+    touch-action: pan-y;
+  }
+
+  :is(.screen-hero, .screen-settings) {
+    min-width: 0;
+    min-height: 0;
+    padding: calc(12px + var(--safe-t)) calc(12px + var(--safe-r)) calc(12px + var(--safe-b)) calc(12px + var(--safe-l));
+    touch-action: pan-y;
+  }
+
+  :is(.screen-hero, .screen-settings) > .modal {
+    width: min(820px, 100%);
+    min-width: 0;
+    min-height: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    scrollbar-color: var(--ink-soft) var(--panel);
+    scrollbar-width: thin;
+    scroll-padding-block: 16px;
+    /* A clipped paper silhouette also clips the scrollbar and focus outlines. */
+    clip-path: none;
+  }
+
+  body[data-theme='paper'] :is(.screen-hero, .screen-settings) > .modal {
+    clip-path: none;
+  }
+
+  /* A flex modal's default shrink can compress the grid over later controls.
+     Keep intrinsic content height and let the modal, not the page, scroll. */
+  :is(.screen-hero, .screen-settings) > .modal > * {
+    flex-shrink: 0;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  :is(.screen-hero, .screen-settings) :is(button, input, fieldset) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  :is(.screen-hero, .screen-settings) :is(.btn, .seg button) {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    min-height: 44px;
+  }
+
+  :is(.screen-hero, .screen-settings) .menu-row .btn {
+    flex: 1 1 12rem;
+  }
+
+  :is(.screen-hero, .screen-settings) .btn span {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .screen-hero .nick-row {
+    flex-wrap: wrap;
+  }
+
+  .screen-hero .nick-row .nick-input {
+    flex: 1 1 12rem;
+    width: 0;
+  }
+
+  .screen-hero .nick-row .btn {
+    flex: 0 1 auto;
+  }
+
+  .screen-settings .settings-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  }
+
+  .screen-settings :is(fieldset, legend, .row, .seg, .theme-picker) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .screen-settings .theme-picker {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .screen-settings .theme-card :is(b, small) {
+    overflow-wrap: anywhere;
+  }
+
+  .hero-roster {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .hero-roster .hero-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    align-items: stretch;
+    gap: 12px;
+    padding: 5px;
+    min-width: 0;
+  }
+
+  .hero-roster .hero-card {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 5px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px;
+    text-align: center;
+    border-radius: calc(var(--radius) * 0.75);
+    border-width: 2px;
+    box-shadow: 0 3px 0 var(--line);
+    transition: background-color 140ms ease, border-color 140ms ease;
+    touch-action: pan-y;
+  }
+
+  .hero-roster .hero-card img {
+    width: 100%;
+    height: auto;
+    max-width: 150px;
+    max-height: none;
+    aspect-ratio: 1;
+    margin: 0 auto;
+    object-fit: cover;
+    border-radius: calc(var(--radius) * 0.5);
+    border: 1px solid var(--line);
+  }
+
+  .hero-roster .hero-card b {
+    padding: 0;
+    width: 100%;
+    font: 800 1.05rem/1.5 var(--display);
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  .hero-roster .hero-card:is(:hover, :focus-visible) {
+    transform: none;
+    border-color: var(--accent-2);
+  }
+
+  .hero-roster .hero-card:focus-visible {
+    outline: 3px solid var(--accent-2);
+    outline-offset: 2px;
+  }
+
+  .hero-roster .hero-card[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent-ink);
+    box-shadow: 0 3px 0 var(--accent-ink), inset 0 0 0 2px var(--accent-ink);
+  }
+
+  .hero-roster .pick-check {
+    inset: 7px auto auto 7px;
+    width: 25px;
+    height: 25px;
+    border-width: 2px;
+    background: var(--accent-ink);
+    color: var(--accent);
+  }
+
+  .hero-roster .pick-check svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .hero-active-label {
+    display: block;
+    visibility: hidden;
+    margin-top: auto;
+    font: 800 0.72rem/1.5 var(--body);
+    overflow-wrap: anywhere;
+  }
+
+  .hero-card[aria-pressed='true'] .hero-active-label {
+    visibility: visible;
+  }
+
+  .hero-selected {
+    display: grid;
+    gap: 2px;
+    padding: 10px 14px;
+    border: 2px solid var(--line);
+    border-radius: calc(var(--radius) * 0.6);
+    background: var(--panel-2);
+    color: var(--panel-text);
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .hero-selected-name {
+    font: 800 1.1rem/1.5 var(--display);
+  }
+
+  .hero-selected-bio,
+  .hero-equal {
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.8;
+    text-wrap: pretty;
+  }
+
+  .hero-equal {
+    color: var(--ink-soft);
+    text-align: center;
+    padding-inline: 4px;
+  }
+
+  .screen-settings .fs-heroes {
+    padding: 8px 10px 12px;
+  }
+}
+
+@media screen and (max-height: 520px) and (min-width: 601px) {
+  .hero-roster .hero-card img {
+    max-width: clamp(64px, 19vh, 100px);
+  }
+
+  .hero-roster {
+    gap: 8px;
+  }
+
+  .hero-roster .hero-cards {
+    gap: 8px;
+  }
+}
+
+@media screen and (max-width: 380px) {
+  :is(.screen-hero, .screen-settings) > .modal {
+    padding-inline: 12px;
+  }
+
+  .hero-roster .hero-cards {
+    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  }
+
+  .screen-settings .fs-heroes {
+    padding-inline: 6px;
+  }
+}
+
+@media screen and (prefers-reduced-motion: reduce) {
+  :is(.screen-hero, .screen-settings),
+  :is(.screen-hero, .screen-settings) * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media screen {
+  body.reduce-motion :is(.screen-hero, .screen-settings),
+  body.reduce-motion :is(.screen-hero, .screen-settings) * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

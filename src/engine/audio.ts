@@ -104,6 +104,19 @@ export const MUSIC_PLANS: Record<ThemeId, MusicPlan> = {
     drums: 'soft',
     ambience: 'paper',
   },
+  // Calm sea: slow sine pad, a soft pluck tune, a gentle bass and a quiet wave bed. No drums at all.
+  ocean: {
+    chords: [[196, 246.9, 293.7], [220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 311.1]],
+    bar: 4.4,
+    wave: 'sine',
+    pad: 0.07,
+    arp: 'pluck',
+    melody: [3, -1, -1, 4, 3, -1, 2, -1],
+    lead: { wave: 'sine', vol: 0.1 },
+    bass: 0.045,
+    drums: 'none',
+    ambience: 'wind',
+  },
   // Robot factory: bright and tidy. A clean square lead over a soft pad, gentle blips, a quiet hum.
   robots: {
     chords: [[261.6, 329.6, 392], [220, 277.2, 329.6], [246.9, 311.1, 370], [220, 293.7, 349.2]],

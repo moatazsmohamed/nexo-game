@@ -1,59 +1,7 @@
 import * as THREE from 'three'
 import { BOSS } from './content'
+export { Owl } from './owl'
 import { HUB } from './world'
-
-/** «رفيق» the owl: floats beside the player and glows when it has a tip. */
-export class Owl {
-  readonly root = new THREE.Group()
-  private readonly eyes: THREE.MeshStandardMaterial
-  private readonly wings: THREE.Mesh[] = []
-  private time = 0
-  alert = false
-
-  constructor() {
-    const body = new THREE.MeshStandardMaterial({ color: '#8a5a3c', roughness: 0.8 })
-    const belly = new THREE.MeshStandardMaterial({ color: '#f6ead6', roughness: 0.8 })
-    this.eyes = new THREE.MeshStandardMaterial({ color: '#7ef9ff', emissive: '#4fe9ff', emissiveIntensity: 1.6 })
-    const dark = new THREE.MeshStandardMaterial({ color: '#1b1838' })
-    const beak = new THREE.MeshStandardMaterial({ color: '#ffb020' })
-    const scarf = new THREE.MeshStandardMaterial({ color: '#2bb3a3' })
-    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
-      const m = new THREE.Mesh(geo, mat)
-      m.position.set(x, y, z)
-      m.castShadow = true
-      this.root.add(m)
-      return m
-    }
-    add(new THREE.SphereGeometry(0.32, 18, 14), body, 0, 0, 0).scale.set(1, 1.05, 0.95)
-    add(new THREE.SphereGeometry(0.22, 14, 10), belly, 0, -0.06, -0.14).scale.set(1, 1.1, 0.6)
-    for (const sx of [-1, 1]) {
-      add(new THREE.SphereGeometry(0.11, 12, 10), belly, sx * 0.12, 0.1, -0.24)
-      add(new THREE.SphereGeometry(0.07, 12, 10), this.eyes, sx * 0.12, 0.1, -0.31)
-      add(new THREE.SphereGeometry(0.03, 8, 6), dark, sx * 0.12, 0.1, -0.37)
-      add(new THREE.ConeGeometry(0.06, 0.16, 4), body, sx * 0.18, 0.34, 0).rotation.z = -sx * 0.3
-      const wing = add(new THREE.SphereGeometry(0.16, 10, 8), body, sx * 0.3, -0.02, 0.02)
-      wing.scale.set(0.4, 1, 0.8)
-      this.wings.push(wing)
-    }
-    add(new THREE.ConeGeometry(0.05, 0.12, 4), beak, 0, 0.0, -0.32).rotation.x = -Math.PI / 2
-    add(new THREE.TorusGeometry(0.2, 0.05, 6, 16), scarf, 0, -0.18, 0).rotation.x = Math.PI / 2
-  }
-
-  update(dt: number, target: THREE.Vector3, facing: number, reducedMotion: boolean): void {
-    this.time += dt
-    const side = new THREE.Vector3(Math.cos(facing), 0, -Math.sin(facing)).multiplyScalar(-1.1)
-    const want = target.clone().add(side).add(new THREE.Vector3(0, 1.1 + (reducedMotion ? 0 : Math.sin(this.time * 2) * 0.12), 0))
-    this.root.position.lerp(want, 1 - Math.exp(-4 * dt))
-    this.root.rotation.y = THREE.MathUtils.damp(this.root.rotation.y, facing, 6, dt)
-    const flap = reducedMotion ? 0 : Math.sin(this.time * 14) * 0.5
-    this.wings.forEach((w, i) => (w.rotation.z = (i ? -1 : 1) * flap))
-    this.eyes.emissiveIntensity = this.alert ? 2.4 + Math.sin(this.time * 6) * 0.8 : 1.4
-  }
-
-  snap(target: THREE.Vector3): void {
-    this.root.position.copy(target).add(new THREE.Vector3(-1, 1.1, 0))
-  }
-}
 
 type Letter = { mesh: THREE.Group; fake: boolean; popped: boolean; base: THREE.Vector3; phase: number; text: string }
 
@@ -79,7 +27,7 @@ export class Boss {
     const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.9, 1), smoke)
     this.root.add(core)
     this.face = new THREE.Group()
-    const eyeMat = new THREE.MeshStandardMaterial({ color: '#ffe066', emissive: '#ffcc33', emissiveIntensity: 3 })
+    const eyeMat = new THREE.MeshStandardMaterial({ color: '#ffe066', emissive: '#ffcc33', emissiveIntensity: 1.5 })
     const browMat = new THREE.MeshStandardMaterial({ color: '#2a1050' })
     for (const sx of [-1, 1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 8), eyeMat)

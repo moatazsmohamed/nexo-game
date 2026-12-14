@@ -2,6 +2,11 @@ import * as THREE from 'three'
 import { RAPIER, type Physics } from '../engine/physics'
 import { CONFIG } from './config'
 import { tuning } from './tuning'
+import type { Hero } from '../engine/heroes'
+import { populateNewHero, type HeroRig, type LimbRig } from './heroModel'
+import { addOutfitBadge, addOutfitHat, outfitFor, type Outfit } from './outfits'
+import { addGlasses, DEFAULT_ACCESSORIES, resolveHat, type Accessories } from './accessories'
+import { EMOTE_SECONDS, emotePose, type EmoteId, type EmotePose } from './emotes'
 /** Moving platforms the player can ride (none in this level, kept for the controller). */
 export type MovingPlatform = { body: RAPIER.RigidBody; delta: THREE.Vector3; half: THREE.Vector3 }
 
@@ -10,6 +15,7 @@ export type PlayerEvent = { type: 'jump' } | { type: 'land'; impact: number } | 
 
 const P = CONFIG.player
 const UP = new THREE.Vector3(0, 1, 0)
+const TAU = Math.PI * 2
 
 /**
  * Third-person character on Rapier's KinematicCharacterController: the controller resolves
@@ -25,7 +31,12 @@ export class Player {
   facing = 0
   private readonly controller: RAPIER.KinematicCharacterController
   private readonly model = new THREE.Group()
-  private limbs: THREE.Object3D[] = []
+  private rig: HeroRig | null = null
+  private heroId: Hero | null = null
+  private outfit: Outfit = outfitFor(null)
+  private accessories: Accessories = { ...DEFAULT_ACCESSORIES }
+  private emoteId: EmoteId | null = null
+  private emoteT = 0
   private readonly shadow: THREE.Mesh
   private coyote = 0
   private jumpBuffer = 0
@@ -33,7 +44,14 @@ export class Player {
   private dashTime = 0
   private dashCooldown = 0
   private squash = 0
-  private runCycle = 0
+  private landingPulse = 0
+  private cycle = 0
+  private motionSpeed = 0
+  private resolvedSpeed = 0
+  private resolvedSpeedAge = Number.POSITIVE_INFINITY
+  private groundBlend = 0
+  private moveBlend = 0
+  private dashBlend = 0
   private platform?: MovingPlatform
   /** Last position where the player stood on solid, static ground (respawn point after a fall). */
   readonly safe = new THREE.Vector3()
@@ -52,8 +70,8 @@ export class Player {
     this.safe.copy(spawn)
 
     this.root.position.copy(spawn)
-    this.setHero('boy')
     this.model.rotation.order = 'YXZ'
+    this.setHero('boy')
     this.root.add(this.model)
     physics.bind(this.body, this.root)
 
@@ -76,6 +94,13 @@ export class Player {
 
   get dashing(): boolean {
     return this.dashTime > 0
+  }
+
+  /** HUD-only view of the actual fixed-step cooldown; menus never advance this timer. */
+  get dashReadiness(): number {
+    if (this.dashCooldown <= 0) return 1
+    if (!Number.isFinite(this.dashCooldown) || !Number.isFinite(P.dashCooldown) || P.dashCooldown <= 0) return 0
+    return THREE.MathUtils.clamp(1 - this.dashCooldown / P.dashCooldown, 0, 1)
   }
 
   /** One fixed step. `cameraYaw` makes stick/WASD movement camera-relative. */
@@ -132,11 +157,6 @@ export class Player {
       this.velocity.y = Math.max(P.maxFall, this.velocity.y + gravity * dt)
     }
 
-    if (wishLen > 0.1 && this.dashTime <= 0) {
-      const targetYaw = Math.atan2(-wish.x, -wish.z)
-      this.facing = dampAngle(this.facing, targetYaw, P.turnSpeed, dt)
-    }
-
     const desired = this.velocity.clone().multiplyScalar(dt)
     if (this.platform) desired.add(this.platform.delta)
     this.controller.computeColliderMovement(this.collider, desired)
@@ -148,8 +168,10 @@ export class Player {
     if (this.velocity.y > 0 && moved.y < desired.y - 1e-3) this.velocity.y = 0
     if (this.grounded) {
       if (!wasGrounded && this.velocity.y < -6) {
-        events.push({ type: 'land', impact: Math.min(1, -this.velocity.y / 30) })
+        const impact = Math.min(1, -this.velocity.y / 30)
+        events.push({ type: 'land', impact })
         this.squash = Math.min(0.45, -this.velocity.y / 60)
+        this.landingPulse = Math.max(this.landingPulse, impact)
       }
       if (this.velocity.y < 0) this.velocity.y = -1
       this.jumping = false
@@ -159,6 +181,18 @@ export class Player {
     const next = { x: cur.x + moved.x, y: cur.y + moved.y, z: cur.z + moved.z }
     this.body.setNextKinematicTranslation(next)
     this.platform = this.grounded ? this.findPlatform(next) : undefined
+
+    // Animation and facing use resolved controller movement, not input or retained velocity. This
+    // keeps a player pressed against a wall from running in place or snapping through pi.
+    const moveDt = finitePositive(dt) ? dt : 1 / 60
+    const resolvedX = moved.x / moveDt
+    const resolvedZ = moved.z / moveDt
+    this.resolvedSpeed = finiteNumber(Math.hypot(resolvedX, resolvedZ)) ? Math.min(40, Math.hypot(resolvedX, resolvedZ)) : 0
+    this.resolvedSpeedAge = 0
+    if (this.resolvedSpeed > 0.025 && this.dashTime <= 0) {
+      const targetYaw = Math.atan2(-resolvedX, -resolvedZ)
+      this.facing = dampAngle(this.facing, targetYaw, P.turnSpeed, moveDt)
+    }
 
     if (this.grounded && !this.platform) {
       this.safeTimer += dt
@@ -200,21 +234,82 @@ export class Player {
   }
 
   /** Visual-only animation, once per rendered frame after `physics.sync()`. */
-  animate(frameSeconds: number, time: number, invulnerable: boolean, ground: number | null): void {
-    const speed = Math.hypot(this.velocity.x, this.velocity.z)
-    this.model.rotation.y = this.facing
-    this.squash = THREE.MathUtils.damp(this.squash, 0, 10, frameSeconds)
+  animate(frameSeconds: number, time: number, invulnerable: boolean, ground: number | null, reducedMotion = false): void {
+    const seconds = cosmeticSeconds(frameSeconds)
+    const clock = finiteNumber(time) ? time : 0
+    const rig = this.rig
+    if (!rig) return
+
+    // An emote plays over the normal pose for a second or two and never blocks movement. Leaving
+    // the ground ends it, so a jump always reads as a jump.
+    let emote: EmotePose | null = null
+    if (this.emoteId) {
+      this.emoteT += seconds
+      if (this.emoteT >= EMOTE_SECONDS[this.emoteId] || !this.grounded) this.emoteId = null
+      else emote = emotePose(this.emoteId, this.emoteT, reducedMotion)
+    }
+
+    this.model.position.x = 0
+    this.model.position.z = 0
+    this.model.rotation.y = (finiteNumber(this.facing) ? this.facing : 0) + (emote ? emote.spin : 0)
+
+    // Render can continue while the fixed loop is paused. Do not let the last fixed-step speed
+    // keep the gait running in place: a fresh resolved displacement is only trusted briefly.
+    const freshResolvedSpeed = this.resolvedSpeedAge <= 0.08 ? this.resolvedSpeed : 0
+    this.motionSpeed = dampNumber(this.motionSpeed, freshResolvedSpeed, 10, seconds)
+    this.resolvedSpeedAge += seconds
+    this.groundBlend = dampNumber(this.groundBlend, this.grounded ? 1 : 0, 12, seconds)
+    this.moveBlend = dampNumber(this.moveBlend, THREE.MathUtils.clamp(this.motionSpeed / P.sprintSpeed, 0, 1), 9, seconds)
+    this.dashBlend = dampNumber(this.dashBlend, this.dashing ? 1 : 0, 18, seconds)
+    this.landingPulse = dampNumber(this.landingPulse, 0, 11, seconds)
+
+    const motionAmount = reducedMotion ? this.moveBlend * 0.22 : this.moveBlend
+    if (!reducedMotion && this.groundBlend > 0.01 && this.motionSpeed > 0.025) {
+      this.cycle = wrapPhase(this.cycle + seconds * Math.min(40, this.motionSpeed) * 1.6)
+    }
+    const phase = Math.sin(this.cycle)
+    const opposite = Math.sin(this.cycle + Math.PI)
+    const runRatio = smoothstep(P.walkSpeed * 0.65, P.sprintSpeed, this.motionSpeed)
+    const stride = motionAmount * (0.45 + runRatio * 0.3)
+    const air = 1 - this.groundBlend
+    const dash = reducedMotion ? 0 : this.dashBlend
+    const airborneArm = air * 0.25
+    const airborneLeg = air * 0.18
+    const armTargets = [opposite * stride + airborneArm + dash * 0.12, phase * stride - airborneArm - dash * 0.12]
+    const legTargets = [phase * stride * 1.15 - airborneLeg - dash * 0.1, opposite * stride * 1.15 + airborneLeg + dash * 0.1]
+
+    rig.arms.forEach((limb, i) => {
+      const arm = emote ? emote.armX[i] : armTargets[i]
+      limb.upper.rotation.x = dampNumber(limb.upper.rotation.x, arm, 18, seconds)
+      limb.upper.rotation.z = dampNumber(limb.upper.rotation.z, emote ? emote.armZ[i] : 0, 18, seconds)
+      limb.lower.rotation.x = dampNumber(limb.lower.rotation.x, emote ? arm * 0.06 : arm * 0.34, 20, seconds)
+      limb.end.rotation.x = dampNumber(limb.end.rotation.x, emote ? arm * 0.06 : arm * 0.12, 22, seconds)
+    })
+    rig.legs.forEach((limb, i) => {
+      limb.upper.rotation.x = dampNumber(limb.upper.rotation.x, legTargets[i], 18, seconds)
+      limb.lower.rotation.x = dampNumber(limb.lower.rotation.x, -Math.max(0, legTargets[i]) * (0.48 + runRatio * 0.25), 20, seconds)
+      limb.end.rotation.x = dampNumber(limb.end.rotation.x, legTargets[i] * 0.12, 22, seconds)
+    })
+
+    this.squash = dampNumber(this.squash, 0, 10, seconds)
     const stretch = this.grounded ? 0 : THREE.MathUtils.clamp(this.velocity.y / 60, -0.12, 0.18)
     const s = 1 - this.squash + stretch
     this.model.scale.set(1 / Math.sqrt(Math.max(s, 0.5)), s, 1 / Math.sqrt(Math.max(s, 0.5)))
-    if (this.grounded && speed > 0.5) this.runCycle += frameSeconds * speed * 1.6
-    const bob = this.grounded ? Math.abs(Math.sin(this.runCycle)) * 0.08 * Math.min(1, speed / 6) : 0
-    this.model.position.y = bob
-    this.model.rotation.x = -Math.min(0.28, speed / 40) * (this.dashing ? 1.6 : 1)
-    this.model.visible = !invulnerable || Math.floor(time * 16) % 2 === 0
-    // Procedural walk cycle: arms and legs swing opposite each other.
-    const swing = this.grounded ? Math.sin(this.runCycle) * Math.min(1, speed / 6) * 0.8 : 0.35
-    this.limbs.forEach((l, i) => (l.rotation.x = (i % 2 === 0 ? -swing : swing) * (i < 2 ? 1 : -1)))
+
+    // Breath and root bob are deliberately bounded and vertical-only. Reduced motion removes all
+    // idle bob and secondary motion while retaining a readable, quiet walking pose.
+    const breath = reducedMotion ? 0 : Math.sin(clock * 2.1) * 0.014 * (1 - this.moveBlend)
+    const bob = reducedMotion ? 0 : Math.abs(Math.sin(this.cycle)) * 0.065 * this.moveBlend * this.groundBlend
+    this.model.position.y = THREE.MathUtils.clamp(breath + bob - this.landingPulse * 0.035, -0.08, 0.1)
+    this.model.rotation.x = dampNumber(this.model.rotation.x, -Math.min(0.24, this.motionSpeed / 42) * (1 + dash * 0.65), 12, seconds)
+    rig.body.rotation.z = dampNumber(rig.body.rotation.z, reducedMotion ? 0 : Math.sin(clock * 1.8) * 0.012 * (1 - this.moveBlend), 9, seconds)
+    rig.head.rotation.z = dampNumber(rig.head.rotation.z, reducedMotion ? 0 : Math.sin(clock * 1.7 + 0.6) * 0.018 * (1 - this.moveBlend), 10, seconds)
+    rig.body.rotation.x = dampNumber(rig.body.rotation.x, emote ? emote.lean : 0, 12, seconds)
+    rig.head.rotation.x = dampNumber(rig.head.rotation.x, emote ? emote.head : 0, 12, seconds)
+    rig.scarf.rotation.x = dampNumber(rig.scarf.rotation.x, reducedMotion ? 0 : 0.12 + phase * motionAmount * 0.16 + dash * 0.25, 13, seconds)
+    if (rig.ponytail) rig.ponytail.rotation.x = dampNumber(rig.ponytail.rotation.x, reducedMotion ? 0 : -0.12 - opposite * motionAmount * 0.18 - dash * 0.12, 12, seconds)
+
+    this.model.visible = !invulnerable || Math.floor(clock * 16) % 2 === 0
 
     // Blob shadow: always-on depth cue for platforming, even with real shadows disabled.
     if (ground === null) {
@@ -230,65 +325,168 @@ export class Player {
     }
   }
 
-  /** Rebuild the procedural hero (boy: curly hair + orange scarf; girl: ponytail + yellow scarf). */
-  setHero(hero: 'boy' | 'girl'): void {
+  /**
+   * Rebuild the avatar. The two original heroes are drawn here (boy: curly hair + orange scarf;
+   * girl: ponytail + yellow scarf); the three extra heroes get their costume from heroModel.ts.
+   */
+  setHero(hero: Hero): void {
+    if (this.heroId === hero) return
+    this.heroId = hero
+    this.rebuildAvatar()
+  }
+
+  /** The island's clothes on the same hero: movement, collider and joints stay untouched. */
+  setOutfit(outfit: Outfit): void {
+    if (this.outfit.id === outfit.id) return
+    this.outfit = outfit
+    if (this.heroId) this.rebuildAvatar()
+  }
+
+  /** Play one emote over the normal pose. Movement, jumping and input keep working. */
+  playEmote(id: EmoteId): void {
+    this.emoteId = id
+    this.emoteT = 0
+  }
+
+  /** Glasses and hat the player picked; they sit on top of whatever island outfit is on. */
+  setAccessories(accessories: Accessories): void {
+    if (this.accessories.glasses === accessories.glasses && this.accessories.hat === accessories.hat) return
+    this.accessories = { ...accessories }
+    if (this.heroId) this.rebuildAvatar()
+  }
+
+  private rebuildAvatar(): void {
+    const hero = this.heroId
+    if (!hero) return
+    const outfit = this.outfit
+    const geometries = new Set<THREE.BufferGeometry>()
+    const materials = new Set<THREE.Material>()
+    this.model.traverse(object => {
+      if (!(object instanceof THREE.Mesh)) return
+      geometries.add(object.geometry)
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material)
+    })
+    geometries.forEach(geometry => geometry.dispose())
+    materials.forEach(material => material.dispose())
     this.model.clear()
+    this.model.position.set(0, 0, 0)
+    this.model.rotation.set(0, 0, 0)
+    this.model.scale.set(1, 1, 1)
+    if (hero !== 'boy' && hero !== 'girl') {
+      this.rig = populateNewHero(this.model, hero, outfit, this.accessories)
+      return
+    }
     const m = (color: string, rough = 0.7) => new THREE.MeshStandardMaterial({ color, roughness: rough })
     const skin = m('#c98a5e', 0.6)
     const hair = m('#2a1a12', 0.8)
-    const hoodie = m(hero === 'boy' ? '#1f6f86' : '#6a3fb5')
-    const scarf = m(hero === 'boy' ? '#e0622d' : '#f2c94c')
-    const pants = m(hero === 'boy' ? '#c9a46a' : '#2d2c45')
+    const hoodie = m(outfit.cloth)
+    const scarf = m(outfit.accent)
+    const pants = m(outfit.trousers)
     const shoe = m('#f4f1ea', 0.5)
     const eye = m('#1b1838', 0.3)
-    const glow = new THREE.MeshStandardMaterial({ color: '#7ef9ff', emissive: '#7ef9ff', emissiveIntensity: 2 })
-    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = this.model) => {
+    const glow = new THREE.MeshStandardMaterial({ color: '#7ef9ff', emissive: '#7ef9ff', emissiveIntensity: 1.2 })
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D, name?: string): THREE.Mesh => {
       const mesh = new THREE.Mesh(geo, mat)
       mesh.position.set(x, y, z)
+      if (name) mesh.name = name
       mesh.castShadow = true
       parent.add(mesh)
       return mesh
     }
-    add(new THREE.CapsuleGeometry(0.34, 0.34, 6, 14), hoodie, 0, -0.28, 0)
-    add(new THREE.TorusGeometry(0.27, 0.09, 8, 18), scarf, 0, 0.06, 0).rotation.x = Math.PI / 2
-    add(new THREE.BoxGeometry(0.16, 0.06, 0.02), glow, 0, -0.18, -0.35)
-    add(new THREE.SphereGeometry(0.36, 22, 16), skin, 0, 0.42, 0)
-    add(new THREE.SphereGeometry(0.06, 10, 8), eye, -0.13, 0.46, -0.32)
-    add(new THREE.SphereGeometry(0.06, 10, 8), eye, 0.13, 0.46, -0.32)
-    add(new THREE.SphereGeometry(0.07, 8, 6), skin, -0.36, 0.4, 0)
-    add(new THREE.SphereGeometry(0.07, 8, 6), skin, 0.36, 0.4, 0)
+    const joint = (name: string, x: number, y: number, z: number, parent: THREE.Object3D): THREE.Object3D => {
+      const object = new THREE.Group()
+      object.name = name
+      object.userData.joint = name.split('-')[0]
+      object.userData.role = name
+      object.position.set(x, y, z)
+      parent.add(object)
+      return object
+    }
+    const limb = (side: string, x: number, y: number, upperMaterial: THREE.Material, lowerMaterial: THREE.Material, endMaterial: THREE.Material, parent: THREE.Object3D, kind: 'arm' | 'thigh'): LimbRig => {
+      const upper = joint(`${kind === 'arm' ? 'arm' : 'thigh'}-${side}`, x, y, 0, parent)
+      add(kind === 'arm' ? new THREE.CapsuleGeometry(0.09, 0.3, 4, 8) : new THREE.CapsuleGeometry(0.1, 0.16, 4, 8), upperMaterial, 0, kind === 'arm' ? -0.14 : -0.07, 0, upper)
+      // The child pivots overlap slightly, making a readable knee/elbow bend without stretching
+      // the neutral silhouette below the capsule. Facing -Z, a negative local X rotation
+      // folds the shin backward (positive would hyperextend the knee toward the toes).
+      const lower = joint(`${kind === 'arm' ? 'forearm' : 'shin'}-${side}`, 0, kind === 'arm' ? -0.22 : -0.12, 0, upper)
+      add(kind === 'arm' ? new THREE.CapsuleGeometry(0.082, 0.24, 4, 8) : new THREE.CapsuleGeometry(0.09, 0.18, 4, 8), lowerMaterial, 0, kind === 'arm' ? -0.1 : -0.07, 0, lower)
+      const end = joint(`${kind === 'arm' ? 'hand' : 'feet'}-${side}`, 0, kind === 'arm' ? -0.2 : -0.14, 0, lower)
+      add(kind === 'arm' ? new THREE.SphereGeometry(0.09, 8, 6) : new THREE.BoxGeometry(0.18, 0.12, 0.3), endMaterial, 0, 0, kind === 'arm' ? 0 : -0.07, end)
+      return { upper, lower, end }
+    }
+
+    const body = joint('body', 0, -0.28, 0, this.model)
+    add(new THREE.CapsuleGeometry(0.34, 0.34, 6, 14), hoodie, 0, 0, 0, body, 'torso')
+    const scarfNode = joint('scarf', 0, 0.34, 0, body)
+    add(new THREE.TorusGeometry(0.27, 0.09, 8, 18), scarf, 0, 0, 0, scarfNode, 'scarf-ring').rotation.x = Math.PI / 2
+    add(new THREE.BoxGeometry(0.16, 0.06, 0.02), glow, 0, 0.1, -0.35, body, 'chest-glow')
+    const head = joint('head', 0, 0.42, 0, this.model)
+    add(new THREE.SphereGeometry(0.36, 22, 16), skin, 0, 0, 0, head, 'face')
+    add(new THREE.SphereGeometry(0.06, 10, 8), eye, -0.13, 0.04, -0.32, head, 'eye-left')
+    add(new THREE.SphereGeometry(0.06, 10, 8), eye, 0.13, 0.04, -0.32, head, 'eye-right')
+    add(new THREE.SphereGeometry(0.07, 8, 6), skin, -0.36, -0.02, 0, head, 'ear-left')
+    add(new THREE.SphereGeometry(0.07, 8, 6), skin, 0.36, -0.02, 0, head, 'ear-right')
     if (hero === 'boy') {
       for (let i = 0; i < 9; i += 1) {
         const a = (i / 9) * Math.PI * 2
-        add(new THREE.IcosahedronGeometry(0.15, 0), hair, Math.cos(a) * 0.24, 0.7 + (i % 2) * 0.05, Math.sin(a) * 0.24 + 0.04)
+        add(new THREE.IcosahedronGeometry(0.15, 0), hair, Math.cos(a) * 0.24, 0.28 + (i % 2) * 0.05, Math.sin(a) * 0.24 + 0.04, head, `curl-${i}`)
       }
-      add(new THREE.SphereGeometry(0.33, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), hair, 0, 0.5, 0.04)
+      add(new THREE.SphereGeometry(0.33, 16, 10, 0, TAU, 0, Math.PI / 2), hair, 0, 0.08, 0.04, head, 'hair-cap')
     } else {
-      add(new THREE.SphereGeometry(0.37, 16, 10, 0, Math.PI * 2, 0, Math.PI / 1.9), hair, 0, 0.47, 0.03)
-      add(new THREE.SphereGeometry(0.13, 10, 8), m('#6a3fb5'), 0, 0.78, 0.22)
-      const tail = add(new THREE.ConeGeometry(0.16, 0.6, 10), hair, 0, 0.55, 0.4)
-      tail.rotation.x = -2.4
+      add(new THREE.SphereGeometry(0.37, 16, 10, 0, TAU, 0, Math.PI / 1.9), hair, 0, 0.05, 0.03, head, 'hair-cap')
+      add(new THREE.SphereGeometry(0.13, 10, 8), hoodie, 0, 0.36, 0.22, head, 'hair-tie')
     }
-    this.limbs = []
-    for (const sx of [-1, 1]) {
-      const arm = new THREE.Group()
-      arm.position.set(sx * 0.38, -0.08, 0)
-      add(new THREE.CapsuleGeometry(0.09, 0.3, 4, 8), hoodie, 0, -0.2, 0, arm)
-      add(new THREE.SphereGeometry(0.09, 8, 6), skin, 0, -0.42, 0, arm)
-      this.model.add(arm)
-      const leg = new THREE.Group()
-      leg.position.set(sx * 0.15, -0.6, 0)
-      add(new THREE.CapsuleGeometry(0.1, 0.16, 4, 8), pants, 0, -0.1, 0, leg)
-      add(new THREE.BoxGeometry(0.18, 0.12, 0.3), shoe, 0, -0.26, -0.04, leg)
-      this.model.add(leg)
-      this.limbs.push(arm, leg)
+    const ponytail = hero === 'girl' ? joint('ponytail', 0, 0.17, 0.4, head) : undefined
+    if (ponytail) {
+      add(new THREE.ConeGeometry(0.16, 0.6, 10), hair, 0, -0.16, 0, ponytail, 'ponytail-tip').rotation.x = -2.4
     }
+
+    const leftArm = limb('left', -0.38, -0.08, hoodie, hoodie, skin, this.model, 'arm')
+    const rightArm = limb('right', 0.38, -0.08, hoodie, hoodie, skin, this.model, 'arm')
+    const leftLeg = limb('left', -0.15, -0.6, pants, pants, shoe, this.model, 'thigh')
+    const rightLeg = limb('right', 0.15, -0.6, pants, pants, shoe, this.model, 'thigh')
+    addOutfitHat(head, outfit, false, resolveHat(outfit.hat, this.accessories.hat))
+    addGlasses(head, this.accessories.glasses)
+    addOutfitBadge(body, outfit)
+    this.rig = { body, head, arms: [leftArm, rightArm], legs: [leftLeg, rightLeg], scarf: scarfNode, ponytail }
   }
 }
 
+function finiteNumber(value: number): boolean {
+  return Number.isFinite(value)
+}
+
+function finitePositive(value: number): boolean {
+  return Number.isFinite(value) && value > 0
+}
+
+function cosmeticSeconds(value: number): number {
+  return finitePositive(value) ? Math.min(value, 0.1) : 0
+}
+
+function dampNumber(from: number, to: number, lambda: number, dt: number): number {
+  if (!finiteNumber(from)) from = 0
+  if (!finiteNumber(to)) to = 0
+  if (!finitePositive(dt)) return from
+  return from + (to - from) * (1 - Math.exp(-lambda * Math.min(dt, 0.1)))
+}
+
+function wrapPhase(value: number): number {
+  if (!finiteNumber(value)) return 0
+  return ((value % TAU) + TAU) % TAU
+}
+
+function smoothstep(edge0: number, edge1: number, value: number): number {
+  const t = THREE.MathUtils.clamp((value - edge0) / Math.max(1e-5, edge1 - edge0), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
 function dampAngle(from: number, to: number, lambda: number, dt: number): number {
-  let delta = (to - from) % (Math.PI * 2)
-  if (delta > Math.PI) delta -= Math.PI * 2
-  if (delta < -Math.PI) delta += Math.PI * 2
-  return from + delta * (1 - Math.exp(-lambda * dt))
+  if (!finiteNumber(from)) from = 0
+  if (!finiteNumber(to)) to = from
+  if (!finitePositive(dt)) return from
+  let delta = (to - from) % TAU
+  if (delta > Math.PI) delta -= TAU
+  if (delta < -Math.PI) delta += TAU
+  return from + delta * (1 - Math.exp(-lambda * Math.min(dt, 0.1)))
 }

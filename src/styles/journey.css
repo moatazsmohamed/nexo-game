@@ -1,0 +1,173 @@
+/* Compact journey guidance layered over the existing comic/cloud HUD. */
+.journey-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 10px;
+  width: min(330px, 46vw);
+  min-width: 0;
+  padding: 6px 12px;
+  background: var(--hud-bg);
+  color: var(--panel-text);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  text-align: start;
+}
+.journey-card small {
+  grid-column: 1 / -1;
+  color: var(--accent-2);
+  font: 800 0.66rem/1.2 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.journey-card > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 800 0.95rem/1.25 var(--display);
+}
+.journey-progress {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+  font: 700 0.72rem/1.35 var(--body);
+  color: var(--ink-soft);
+}
+.journey-progress span { white-space: nowrap; }
+.journey-progress span + span::before { content: '·'; margin-inline-end: 8px; }
+
+.hud-dash-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 5px 9px;
+  background: var(--hud-bg);
+  color: var(--panel-text);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  font: 800 0.72rem/1 var(--display);
+}
+.hud-dash-meter > span { white-space: nowrap; }
+.hud-dash-meter > i {
+  display: block;
+  width: 48px;
+  height: 10px;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: rgba(127, 127, 160, 0.28);
+  direction: ltr;
+}
+.hud-dash-meter-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-2), var(--accent));
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.hud-dash-meter[data-state='ready'] .hud-dash-meter-fill { background: var(--good); }
+
+/* Touch already has its own readiness ring: a duplicate meter crowds landscape controls. */
+body.has-touch .hud-dash-meter { display: none; }
+
+.touch-dash::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  z-index: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--good) calc(var(--dash-ready, 0) * 1turn), rgba(127, 127, 160, 0.42) 0);
+}
+.touch-dash::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  z-index: 0;
+  border-radius: 50%;
+  background: var(--panel);
+}
+.touch-dash > span { position: relative; z-index: 1; }
+.touch-dash > span:first-child { margin-top: 0; font-size: 0.6rem; line-height: 1.1; align-self: end; }
+.touch-dash-state { display: block; padding-top: 2px; font-size: 0.47rem; line-height: 1.1; align-self: start; }
+.touch-dash.is-ready { filter: saturate(1.15); }
+.touch-dash.is-recharging { opacity: 0.72; }
+
+.map-guidance { display: flex; justify-content: center; }
+.map-guidance .btn { min-width: 0; }
+.map-node { grid-template-columns: 56px minmax(0, 1fr) auto auto; }
+.map-track {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 86px;
+  min-height: 44px;
+  padding: 5px 9px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--panel-text);
+  box-shadow: 0 3px 0 var(--line);
+  cursor: pointer;
+  font: 800 0.75rem/1.1 var(--display);
+  outline: none;
+}
+.map-track:is(:hover, :focus-visible),
+.map-track[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
+.map-track:focus-visible { outline: 3px dashed var(--accent-2); outline-offset: 2px; }
+.map-track:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+
+html[dir='ltr'] .journey-card { text-align: start; }
+html[dir='ltr'] .journey-progress { justify-content: flex-start; }
+html[dir='ltr'] .journey-progress span + span::before { content: '·'; }
+
+/* A portrait tablet has room vertically, but not for the wider English card beside stats. */
+@media (min-width: 601px) and (max-width: 1000px) and (min-height: 541px) {
+  .hud-top-center { top: calc(190px * var(--fs) + var(--safe-t)); }
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+  .journey-card { width: min(320px, 42vw); padding: 5px 9px; gap: 1px 7px; }
+  .journey-card > b { font-size: 0.84rem; }
+  .journey-progress { font-size: 0.66rem; gap-inline: 5px; }
+  .hud-dash-meter { min-height: 32px; padding: 4px 7px; font-size: 0.65rem; }
+  .hud-dash-meter > i { width: 40px; height: 9px; }
+  .map-track { min-width: 72px; min-height: 44px; padding-inline: 6px; }
+}
+
+@media (max-width: 600px) {
+  .journey-card {
+    width: min(90vw, 330px);
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 4px 8px;
+  }
+  .journey-card small { font-size: 0.6rem; }
+  .journey-card > b { font-size: 0.78rem; }
+  .journey-progress { font-size: 0.62rem; }
+  .hud-dash-meter { display: none; }
+  .map-node {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas: 'emoji title stars' 'emoji topic stars' 'emoji stats stats' 'emoji track track';
+  }
+  .map-track { grid-area: track; justify-self: start; min-height: 44px; }
+}
+
+@media (max-height: 400px) and (min-width: 480px) {
+  .journey-card { width: min(34vw, 300px); }
+  .journey-card small { font-size: 0.56rem; }
+  .journey-card > b { font-size: 0.72rem; }
+  .journey-progress { font-size: 0.58rem; }
+  .map-track { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-track, .touch-dash { transition: none; }
+}
+body.reduce-motion .map-track,
+body.reduce-motion .touch-dash { transition: none; }

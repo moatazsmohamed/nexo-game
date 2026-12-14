@@ -79,4 +79,42 @@ describe('jump and dash priority', () => {
     player.grounded = true; step({ jumpPressed: true, jumpHeld: false })
     expect(player.velocity.y).toBeCloseTo(CONFIG.player.jumpSpeed + CONFIG.player.lowJumpGravity / 60)
   })
+  it('exposes readiness from the real cooldown and consumes it only for an accepted dash', () => {
+    expect(player.dashReadiness).toBe(1)
+    player.grounded = true
+    step({ jumpPressed: true, jumpHeld: true, dashPressed: true })
+    expect(player.dashReadiness).toBe(1)
+    step({ dashPressed: true })
+    expect(player.dashReadiness).toBe(0)
+    for (let i = 0; i < 15; i++) step()
+    expect(player.dashReadiness).toBeCloseTo(0.25 / CONFIG.player.dashCooldown)
+    const waiting = player.dashReadiness
+    player.teleport(new THREE.Vector3(0, 5, 0))
+    expect(player.dashReadiness).toBe(waiting)
+    for (let i = 0; i < 60; i++) step()
+    expect(player.dashReadiness).toBe(1)
+    step({ dashPressed: true })
+    expect(player.dashReadiness).toBe(0)
+  })
+})
+
+describe('hero resources on mobile', () => {
+  it('does not rebuild the same hero on every settings change', () => {
+    const meshes: THREE.Mesh[] = []
+    player.root.traverse(object => { if (object instanceof THREE.Mesh) meshes.push(object) })
+    player.setHero('boy')
+    const after: THREE.Mesh[] = []
+    player.root.traverse(object => { if (object instanceof THREE.Mesh) after.push(object) })
+    expect(after).toEqual(meshes)
+  })
+  it('disposes replaced geometry exactly once when a different hero is chosen', () => {
+    const geometry = new Set<THREE.BufferGeometry>()
+    player.root.traverse(object => { if (object instanceof THREE.Mesh) geometry.add(object.geometry) })
+    let disposals = 0
+    geometry.forEach(item => item.addEventListener('dispose', () => { disposals++ }))
+    player.setHero('girl')
+    expect(disposals).toBe(geometry.size)
+    player.setHero('girl')
+    expect(disposals).toBe(geometry.size)
+  })
 })

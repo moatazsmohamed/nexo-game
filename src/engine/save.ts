@@ -2,10 +2,14 @@
  * Versioned local save. Everything the player keeps between sessions lives in one JSON record so
  * it is easy to migrate. Corrupt or foreign data falls back to defaults instead of crashing.
  */
+import { isCompanionId, type CompanionId } from '../game/companions'
+import { DEFAULT_ACCESSORIES, parseAccessories, type Accessories } from '../game/accessories'
+
 export type Locale = 'ar' | 'en'
 export type Quality = 'low' | 'medium' | 'high'
-export type Hero = 'boy' | 'girl'
-export type ThemeId = 'story' | 'neon' | 'paper' | 'robots'
+export type { Hero } from './heroes'
+import { isHero, type Hero } from './heroes'
+export type ThemeId = 'story' | 'neon' | 'paper' | 'robots' | 'ocean'
 
 export type ScoreEntry = { name: string; score: number; seconds: number; at: number }
 
@@ -37,12 +41,17 @@ export type SaveData = {
   narration: boolean
   playerName: string
   hero: Hero
+  /** Glasses and hat the player picked; they sit on top of the island outfit. */
+  accessories: Accessories
+  companion: CompanionId
   theme: ThemeId
   started: boolean
   xp: number
   badges: string[]
   islands: Record<string, IslandProgress>
   bossDone: boolean
+  /** Grandfathered boss access for saves that completed the original eight-island campaign. */
+  legacyBossUnlocked: boolean
   /** Haku's challenge: best number of messages judged right (-1 = not played yet). */
   challengeBest: number
   /** Islands whose bonus question was answered right (the XP is paid once each). */
@@ -81,12 +90,15 @@ export function defaultSave(): SaveData {
     narration: false,
     playerName: '',
     hero: 'boy',
+    accessories: { ...DEFAULT_ACCESSORIES },
+    companion: 'rafeeq',
     theme: 'story',
     started: false,
     xp: 0,
     badges: [],
     islands: {},
     bossDone: false,
+    legacyBossUnlocked: false,
     challengeBest: -1,
     bonus: [],
     activities: [],
@@ -148,13 +160,20 @@ export function parseSave(raw: string | null): SaveData {
     hints: data.hints !== false,
     narration: data.narration === true,
     playerName: typeof data.playerName === 'string' ? data.playerName.trim().slice(0, 16) : '',
-    hero: data.hero === 'girl' ? 'girl' : 'boy',
-    theme: data.theme === 'neon' || data.theme === 'paper' || data.theme === 'robots' ? data.theme : 'story',
+    hero: isHero(data.hero) ? data.hero : base.hero,
+    accessories: parseAccessories(data.accessories),
+    companion: isCompanionId(data.companion) ? data.companion : base.companion,
+    theme: data.theme === 'neon' || data.theme === 'paper' || data.theme === 'robots' || data.theme === 'ocean' ? data.theme : 'story',
     started: data.started === true,
     xp: nat(data.xp),
     badges: strs(data.badges),
     islands,
     bossDone: data.bossDone === true,
+    // Explicit false on new saves prevents eight completions from masquerading as a legacy save.
+    legacyBossUnlocked: data.legacyBossUnlocked === true || (
+      data.legacyBossUnlocked === undefined && !Object.hasOwn(islands, 'permissions') &&
+      ['mail', 'locks', 'privacy', 'friends', 'lab', 'strangers', 'images', 'screentime'].every(id => islands[id]?.done)
+    ),
     challengeBest: typeof data.challengeBest === 'number' && Number.isInteger(data.challengeBest) && data.challengeBest >= -1 && data.challengeBest <= 20 ? data.challengeBest : -1,
     bonus: strs(data.bonus),
     activities: strs(data.activities),
@@ -225,7 +244,8 @@ export class SaveStore {
 
   /** Replace the whole save, for a cloud save pulled from an account. */
   replace(data: SaveData): void {
-    this.data = data
+    // Companion is this device's cosmetic preference, not a progress reward to overwrite on sync.
+    this.data = { ...data, companion: this.data.companion }
     this.write()
     this.onChange?.()
   }
@@ -246,6 +266,6 @@ export class SaveStore {
   resetProgress(): void {
     const d = defaultSave()
     const s = this.data
-    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, quality: s.quality, autoQuality: s.autoQuality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, theme: s.theme, leaderboard: s.leaderboard })
+    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, quality: s.quality, autoQuality: s.autoQuality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, accessories: s.accessories, companion: s.companion, theme: s.theme, leaderboard: s.leaderboard })
   }
 }

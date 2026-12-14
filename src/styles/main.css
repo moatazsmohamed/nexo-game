@@ -1,12 +1,12 @@
 /* Arabic display + body fonts (OFL), Arabic and Latin subsets. */
-@font-face { font-family: 'Baloo Bhaijaan 2'; src: url('/fonts/BalooBhaijaan2-arabic.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
-@font-face { font-family: 'Baloo Bhaijaan 2'; src: url('/fonts/BalooBhaijaan2-latin.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
-@font-face { font-family: 'Noto Kufi Arabic'; src: url('/fonts/NotoKufiArabic-arabic.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
-@font-face { font-family: 'Noto Kufi Arabic'; src: url('/fonts/NotoKufiArabic-latin.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+@font-face { font-family: 'Baloo Bhaijaan 2'; src: url('../../public/fonts/BalooBhaijaan2-arabic.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: 'Baloo Bhaijaan 2'; src: url('../../public/fonts/BalooBhaijaan2-latin.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+@font-face { font-family: 'Noto Kufi Arabic'; src: url('../../public/fonts/NotoKufiArabic-arabic.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: 'Noto Kufi Arabic'; src: url('../../public/fonts/NotoKufiArabic-latin.woff2') format('woff2'); font-weight: 400 800; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
 
 /* ─── Theme tokens ─────────────────────────────────────────────────────── */
+:root { --fs: 1; }
 :root, body[data-theme='story'] {
-  --fs: 1;
   --ink: #1f1b45;
   --ink-soft: #4a4478;
   --panel: #fff8ec;
@@ -73,6 +73,26 @@ body[data-theme='robots'] {
   --hud-bg: #eef4f6;
   --title-shade: linear-gradient(270deg, rgba(238, 244, 246, 0.88) 0%, rgba(238, 244, 246, 0.3) 45%, transparent 70%);
 }
+body[data-theme='ocean'] {
+  --ink: #1c3b4a;
+  --ink-soft: #4d7482;
+  --panel: #f1f8f6;
+  --panel-2: #d6ebe8;
+  --panel-text: #1c3b4a;
+  --line: #2c5a6b;
+  --accent: #e88a7a;
+  --accent-2: #2fa58a;
+  --accent-ink: #1c3b4a;
+  --good: #1f9d6b;
+  --bad: #d9503a;
+  --glow: none;
+  --radius: 12px;
+  --border: 3px;
+  --shadow: 0 4px 0 rgba(44, 90, 107, 0.35);
+  --veil: rgba(28, 59, 74, 0.4);
+  --hud-bg: #f1f8f6;
+  --title-shade: linear-gradient(270deg, rgba(241, 248, 246, 0.88) 0%, rgba(241, 248, 246, 0.3) 45%, transparent 70%);
+}
 body[data-theme='paper'] {
   --ink: #3b2516;
   --ink-soft: #7a5233;
@@ -136,6 +156,7 @@ body[data-theme='neon'] :is(.modal, .hud-player, .hud-place) { backdrop-filter: 
 /* ─── Boot ─────────────────────────────────────────────────────────────── */
 .screen-boot { background: radial-gradient(120% 90% at 50% 10%, #a9d6ff 0%, #7fb8f2 42%, #ffd9b8 100%); display: grid; place-items: center; overflow: hidden; color: var(--ink); }
 body[data-theme='neon'] .screen-boot { background: radial-gradient(120% 90% at 50% 15%, #241a6b 0%, #0d0a34 55%, #05031a 100%); }
+body[data-theme='ocean'] .screen-boot { background: radial-gradient(120% 90% at 50% 10%, #f4fcfb 0%, #bfe6e4 55%, #86c0cc 100%); }
 body[data-theme='robots'] .screen-boot { background: radial-gradient(120% 90% at 50% 10%, #f4fbfd 0%, #cfe3ea 55%, #9cc0cf 100%); }
 body[data-theme='paper'] .screen-boot { background: radial-gradient(120% 90% at 50% 10%, #fdf3dc 0%, #f3dfb6 55%, #e8cfa0 100%); }
 .boot-sky { position: absolute; inset: 0; pointer-events: none; }
@@ -222,9 +243,9 @@ body[data-theme='paper'] .logo-text { color: #f2b134; filter: drop-shadow(4px 5p
 .title-summary { display: flex; gap: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; font: 800 0.95rem var(--display); }
 .chip svg { width: 18px; color: var(--accent); }
-.title-worlds { position: absolute; left: calc(clamp(16px, 3vw, 40px) + var(--safe-l)); bottom: calc(56px + var(--safe-b)); width: min(700px, 56vw); }
+.title-worlds { position: absolute; left: calc(clamp(16px, 3vw, 40px) + var(--safe-l)); bottom: calc(56px + var(--safe-b)); width: min(840px, 62vw); }
 .title-worlds h3 { margin: 0 0 8px; font: 800 1.3rem var(--display); color: #fff; -webkit-text-stroke: 0.12em var(--line); paint-order: stroke fill; }
-.theme-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.theme-picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
 @media (max-width: 720px) { .theme-picker { grid-template-columns: repeat(2, 1fr); } }
 .card-pick { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 6px 6px 10px; background: var(--panel); background-image: var(--paper); color: var(--panel-text); border: var(--border) solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); cursor: pointer; text-align: right; outline: none; transition: transform 0.14s; }
 .card-pick img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: calc(var(--radius) * 0.6); border: 2px solid var(--line); }
@@ -293,12 +314,25 @@ input[type='range']:focus-visible { box-shadow: 0 0 0 4px var(--accent-2); }
 .board .board-empty { display: block; text-align: center; padding: 20px; opacity: 0.8; background: none; }
 
 /* Map */
+.map-count { margin: 0 0 10px; font-size: 0.92em; opacity: 0.8; }
 .map-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+/* When more islands sit below the fold, the cut edge fades instead of ending mid-card.
+   The list scrolls on a phone and the modal scrolls on a wide screen; both get the same hint. */
+.map-list.is-more,
+.screen-map .modal.is-more { mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent 100%); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent 100%); }
 .map-node { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; border: 3px solid var(--line); background: var(--panel-2); border-right: 10px solid var(--c, var(--accent)); }
 .map-node.is-locked { opacity: 0.6; filter: grayscale(0.6); }
 .map-emoji { width: 52px; height: 52px; display: grid; place-items: center; font-size: 1.8rem; border-radius: 50%; background: var(--panel); border: 3px solid var(--line); }
 .map-emoji svg { width: 26px; }
 .map-info b { font: 800 1.1rem var(--display); }
+/* Island guardians: a small drawn face beside the island name, and a spoken strip in the dialogs. */
+.guardian-face { display: inline-flex; align-items: center; justify-content: center; width: 1.9em; height: 1.9em; margin-inline-end: 0.45em; border-radius: 50%; background: var(--panel); border: 2px solid var(--line); font: 800 0.9em var(--display); color: var(--ink); vertical-align: -0.4em; overflow: hidden; }
+.guardian-face img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.guardian-strip { display: flex; gap: 0.6rem; align-items: flex-start; margin: 0.2rem 0 0.8rem; padding: 0.6rem 0.8rem; border: 2px solid var(--line); border-radius: var(--radius); background: var(--panel-2); color: var(--panel-text); text-align: start; }
+.guardian-strip .guardian-face { width: 3rem; height: 3rem; margin: 0; flex: 0 0 auto; }
+.guardian-strip b { display: block; font: 800 1rem var(--display); }
+.guardian-strip span { display: block; font: 400 0.9rem/1.45 var(--body); color: var(--ink-soft); }
+
 .map-info small { display: block; opacity: 0.85; }
 .map-stats { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 0.8rem; font-weight: 700; }
 .map-stats span { display: inline-flex; align-items: center; gap: 4px; }
@@ -502,13 +536,39 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   body *, body *::before, body *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
-/* Print: only the teacher report. */
+/* The report sheet: a date line on screen, and a signature line once it is on paper. */
+.report-meta { margin: 0 0 10px; font-size: 0.92em; opacity: 0.75; }
+.report-foot { display: none; }
+
+/* Print: the guide, or just the progress report on its own sheet. */
 @media print {
+  @page { size: A4; margin: 14mm 12mm; }
+  html, body, #ui { overflow: visible; height: auto; position: static; background: #fff !important; }
   #game, .screen:not(.screen-guide) { display: none !important; }
-  .screen-guide { position: static; opacity: 1; visibility: visible; background: #fff; }
-  .screen-guide .modal { width: 100%; max-height: none; box-shadow: none; clip-path: none; border: 0; background: #fff; color: #000; }
-  .screen-guide .menu { display: none; }
-  html, body, #ui { overflow: visible; height: auto; position: static; }
+  .screen-guide { position: static; opacity: 1; visibility: visible; background: #fff !important; }
+  .screen-guide .modal { width: 100%; max-height: none; box-shadow: none; clip-path: none; border: 0; background: #fff; color: #000; padding: 0; }
+  .screen-guide .menu { display: none !important; }
+  /* Report only: the lessons, the tips and the guide's own title stay off the sheet. */
+  body.print-report-only .screen-guide .modal-title,
+  body.print-report-only .screen-guide .guide-intro,
+  body.print-report-only .screen-guide .rule,
+  body.print-report-only .screen-guide .guide-lessons,
+  body.print-report-only .screen-guide .guide-tips,
+  /* the headings that belong to those two lists (the report keeps its own one) */
+  body.print-report-only .screen-guide .modal > .sub-title { display: none !important; }
+  .report-sheet { break-inside: avoid; }
+  .report-foot {
+    display: flex; justify-content: space-between; gap: 16px; align-items: baseline;
+    margin-top: 20px; padding-top: 10px; border-top: 1px dashed #777;
+    font-size: 10.5pt; color: #333;
+  }
+  .report-foot .report-sign { white-space: nowrap; }
+  .report-grid div { background: #f2f2f2 !important; border-color: #888 !important; break-inside: avoid; }
+  .report-grid dt, .report-grid dd { color: #000 !important; }
+  .report-table { break-inside: avoid; }
+  .report-table th, .report-table td { border-color: #777 !important; color: #000 !important; }
+  .report-table thead th { background: #e6e6e6 !important; }
+  .guide-privacy { color: #444 !important; }
 }
 
 /* In-game character portraits (follow the chosen world) */

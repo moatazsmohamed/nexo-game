@@ -1,6 +1,6 @@
 // End-to-end smoke test: builds must already exist in dist/ (`npm run build`).
 // Serves dist/, boots the game in headless Chromium, picks a hero, walks, answers a decision
-// and quiz through the real UI, switches all three worlds, and fails on any console error.
+// and quiz through the real UI, switches all current world maps, and fails on any console error.
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -41,6 +41,8 @@ async function openGame(context, errors) {
   page.on('pageerror', e => errors.push(String(e)))
   page.on('response', r => r.status() >= 400 && errors.push(`HTTP ${r.status()} ${r.url()}`))
   await page.goto(url)
+  // The 3D bundle streams in behind the title, so wait for it before touching __game.
+  await page.waitForFunction(() => window.__game?.game, null, { timeout: 60_000 })
   await page.waitForSelector('[data-screen="title"].is-active', { timeout: 40_000 })
   await page.evaluate(async () => {
     await document.fonts.ready
@@ -70,10 +72,12 @@ try {
   const page = await openGame(ctx, errors)
   await page.screenshot({ path: `${out}/01-title-story.png` })
 
-  // All three worlds repaint from the title screen.
-  for (const [i, id] of ['neon', 'paper', 'story'].entries()) {
+  // Exercise every current world; finish on story for the gameplay checks below.
+  const worlds = await page.locator('.title-worlds [data-theme-pick]').evaluateAll(nodes => nodes.map(node => node.dataset.themePick).filter(id => id !== 'story'))
+  for (const [i, id] of [...worlds, 'story'].entries()) {
+    const boot = await page.evaluate(() => performance.timeOrigin)
     await page.click(`.title-worlds [data-theme-pick="${id}"]`)
-    await page.waitForTimeout(500)
+    await page.waitForFunction(({ id, boot }) => performance.timeOrigin !== boot && document.querySelector('[data-screen="title"].is-active') && document.body.dataset.theme === id && window.__game?.save.data.theme === id, { id, boot }, { timeout: 60_000 })
     if ((await page.evaluate(() => document.body.dataset.theme)) !== id) throw new Error(`theme ${id} not applied`)
     if (id !== 'story') await page.screenshot({ path: `${out}/0${2 + i}-title-${id}.png` })
   }
@@ -117,7 +121,8 @@ try {
   await page.screenshot({ path: `${out}/06-decision.png` })
 
   // Answer each decision: wrong first (feedback + retry), then the right one.
-  for (let d = 0; d < 3; d += 1) {
+  const decisionCount = await page.evaluate(() => window.__game.ui['flow'].order.length)
+  for (let d = 0; d < decisionCount; d += 1) {
     const correctIndex = await page.evaluate(() => {
       const ui = window.__game.ui
       return ui['currentOptions']().findIndex(o => o.correct)
@@ -138,7 +143,7 @@ try {
   await page.click('[data-action="flow-close"]')
   await page.waitForSelector('[data-screen="hud"].is-active')
   const mid = await state(page)
-  if (mid.island?.decisions.length !== 3) throw new Error(`decisions not saved: ${JSON.stringify(mid.island)}`)
+  if (mid.island?.decisions.length !== decisionCount) throw new Error(`decisions not saved: ${JSON.stringify(mid.island)}`)
 
   // Quiz gate: answer all 5 correctly.
   await page.evaluate(() => {
@@ -150,7 +155,8 @@ try {
   await page.waitForSelector('.quiz-timer')
   await page.waitForTimeout(1200)
   await page.screenshot({ path: `${out}/08-quiz.png` })
-  for (let qi = 0; qi < 5; qi += 1) {
+  const quizCount = await page.evaluate(() => window.__game.ui['flow'].qs.length)
+  for (let qi = 0; qi < quizCount; qi += 1) {
     const k = await page.evaluate(() => window.__game.ui['currentOptions']().findIndex(o => o.correct))
     await page.click(`.opt[data-opt="${k}"]`, { timeout: 4000 })
     await page.click('[data-action="flow-next"]')
@@ -179,10 +185,11 @@ try {
   await page.click('[data-screen="pause"] [data-action="settings"]')
   await page.waitForSelector('[data-screen="settings"].is-active')
   await page.click('.fs-world [data-theme-pick="neon"]')
-  await page.waitForTimeout(400)
-  await page.screenshot({ path: `${out}/12-settings-neon.png` })
-  await page.keyboard.press('Escape')
-  await page.click('[data-screen="pause"] [data-action="resume"]')
+  // A different world now owns a different physical map: the owner's layout feature reloads.
+  await page.waitForFunction(() => document.querySelector('[data-screen="title"].is-active') && window.__game?.save.data.theme === 'neon', null, { timeout: 60_000 })
+  await page.screenshot({ path: `${out}/12-neon-reloaded.png` })
+  await page.click('[data-screen="title"] [data-action="play"]')
+  await page.waitForSelector('[data-screen="hud"].is-active')
   await page.waitForTimeout(600)
   await page.screenshot({ path: `${out}/13-hud-neon.png` })
   await page.evaluate(() => window.__game.ui.push('guide'))

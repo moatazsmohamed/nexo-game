@@ -9,18 +9,25 @@ import type { Hero, Quality, ThemeId } from '../engine/save'
 import { FollowCamera } from './camera'
 import { Boss, Owl } from './characters'
 import { Collectibles } from './collectibles'
+import type { CompanionId } from './companions'
+import type { Accessories } from './accessories'
+import type { EmoteId } from './emotes'
 import { CONFIG } from './config'
 import { ISLANDS } from './content'
+import { outfitFor } from './outfits'
+import type { LayoutId } from './layouts'
 import { Effects } from './fx'
+import { routeObjective, type JourneyHud, type NavigationTarget } from './navigation'
+import { ObjectiveBeacon } from './objective-beacon'
 import { Player, type PlayerEvent } from './player'
-import type { Progress } from './progress'
+import type { Progress, ProgressEvent } from './progress'
 import { THEMES } from './themes'
 import { tuning } from './tuning'
 import { World, type Station } from './world'
 
 export type Mode = 'attract' | 'playing' | 'paused' | 'dialog'
 export type Hint = 'move' | 'look' | 'jump' | 'explore'
-export type TargetKind = 'bridge' | 'decision' | 'quiz' | 'boss' | 'shield' | 'letter' | 'letters-boss'
+export type TargetKind = NavigationTarget['kind']
 export type Compass = { angle: number; distance: number; rise: number; kind: TargetKind; island: number }
 
 export type GameHooks = {
@@ -49,11 +56,13 @@ export class Game {
   private readonly shields: Collectibles
   private readonly goldLetters: Collectibles
   private readonly owl = new Owl()
-  private readonly owlPerch = new THREE.Vector3()
   private readonly shoulder = new THREE.Vector3()
   private readonly feet = new THREE.Vector3()
   private readonly boss = new Boss()
   private readonly fx = new Effects()
+  private readonly beacon = new ObjectiveBeacon()
+  /** Optional per-run guidance, deliberately not part of persistent/cloud progress. */
+  private trackedIsland: number | null = null
   private simTime = 0
   private time = 0
   private tutorial: Hint | null = null
@@ -72,19 +81,21 @@ export class Game {
     private readonly audio: Audio,
     private readonly progress: Progress,
     private readonly hooks: GameHooks,
+    layoutId: LayoutId = 'ring',
   ) {
     this.physics = new Physics(CONFIG.player.gravity)
-    this.world = new World(this.physics, renderer.shadowMapSize)
+    this.world = new World(this.physics, renderer.shadowMapSize, layoutId)
     this.player = new Player(this.physics, this.world.spawn, [])
     this.cam = new FollowCamera(this.physics, this.player.collider)
     this.shields = new Collectibles('shield', this.world.shields, this.world.mats)
     this.goldLetters = new Collectibles('letter', this.world.letters, this.world.mats)
-    this.world.scene.add(this.player.root, this.player.shadowMesh, this.shields.group, this.goldLetters.group, this.owl.root, this.boss.root, this.fx.mesh)
+    this.world.scene.add(this.player.root, this.player.shadowMesh, this.shields.group, this.goldLetters.group, this.owl.root, this.boss.root, this.fx.mesh, this.beacon.root)
     for (const l of this.boss.letters) this.world.scene.add(l.mesh)
     this.cam.reset(this.world.spawn, 0)
-    this.owlPerch.copy(this.world.spawn).add(new THREE.Vector3(2.2, 0.6, -1.5))
-    this.owl.snap(this.world.spawn)
+    this.snapOwl(this.world.spawn)
     this.restore()
+    // Game and Progress share the page lifetime. Subscribe once, never on start/restart.
+    this.progress.on(e => this.onProgress(e))
   }
 
   get playerPosition(): THREE.Vector3 {
@@ -100,28 +111,45 @@ export class Game {
     ISLANDS.forEach((_, i) => this.world.setLocked(i, !this.progress.unlocked(i)))
     this.shields.restore(i => this.progress.island(i).shields)
     this.goldLetters.restore(i => this.progress.island(i).letters)
+    if (this.trackedIsland != null && !this.progress.unlocked(this.trackedIsland)) this.trackedIsland = null
   }
 
   setTheme(id: ThemeId): void {
     this.themeId = id
     this.world.applyTheme(THEMES[id])
     this.renderer.gl.toneMappingExposure = THEMES[id].exposure
-    this.renderer.setBloom(id === 'neon' ? 0.9 : 0.35)
+    this.renderer.setBloom(id === 'neon' ? 0.1 : 0.35)
   }
 
   setHero(hero: Hero): void {
     this.player.setHero(hero)
   }
 
+  setAccessories(accessories: Accessories): void {
+    this.player.setAccessories(accessories)
+  }
+
+  playEmote(id: EmoteId): void {
+    this.player.playEmote(id)
+  }
+
+  setCompanion(id: CompanionId): void {
+    this.owl.setCompanion(id)
+  }
+
   start(tutorial: boolean): void {
     tuning.activate('run')
+    this.trackedIsland = null
     this.restore()
     this.fx.clear()
     this.player.teleport(this.world.spawn)
     this.player.facing = 0
     this.cam.pitch = 0.35
     this.cam.reset(this.world.spawn, 0)
-    this.owl.snap(this.world.spawn)
+    this.snapOwl(this.world.spawn)
+    this.near = null
+    this.owl.alert = false
+    this.hooks.prompt(null)
     this.mode = 'playing'
     this.lastIsland = -2
     this.input.endFrame()
@@ -134,11 +162,13 @@ export class Game {
 
   pause(): void {
     if (this.mode === 'playing') this.mode = 'paused'
+    this.owl.setAttention(null)
   }
 
   resume(): void {
     if (this.mode !== 'paused' && this.mode !== 'dialog') return
     this.mode = 'playing'
+    this.owl.setAttention(this.near?.pos ?? null)
     this.input.endFrame()
     this.input.takeLook()
   }
@@ -146,6 +176,8 @@ export class Game {
   toTitle(): void {
     this.mode = 'attract'
     this.endBoss()
+    this.owl.setAttention(null)
+    this.owl.alert = false
     this.hooks.hint(null)
     this.hooks.prompt(null)
   }
@@ -183,9 +215,13 @@ export class Game {
 
   /** Low spot on the hero's shoulder, used while رفيق still hasn't learned to fly. */
   private shoulderSpot(target: THREE.Vector3): THREE.Vector3 {
-    return this.shoulder.set(Math.cos(this.player.facing) * -0.55, 0.55, Math.sin(this.player.facing) * 0.55).add(target)
+    return this.shoulder.set(Math.cos(this.player.facing) * -0.52, 0.32, Math.sin(this.player.facing) * 0.52).add(target)
   }
 
+  private snapOwl(target: THREE.Vector3): void {
+    const flying = levelInfo(this.progress.xp).level >= OWL_JOIN_LEVEL
+    this.owl.snap(flying ? target : this.shoulderSpot(target), this.player.facing, flying)
+  }
   step(dt: number): void {
     this.simTime += dt
     const jumpPressed = this.input.consume('jump')
@@ -228,6 +264,7 @@ export class Game {
         const at = l.mesh.position.clone().setY(l.mesh.position.y + 0.6)
         if (l.fake) {
           this.audio.play('pop')
+          this.owl.react('success')
           this.fx.burst(at, '#b58cff', 40, 9)
         } else {
           this.audio.play('oops')
@@ -257,6 +294,7 @@ export class Game {
     if (near !== this.near) {
       this.near = near
       this.owl.alert = !!near
+      this.owl.setAttention(near?.pos ?? null)
       this.hooks.prompt(near)
       if (near) this.audio.play('ui')
     }
@@ -264,10 +302,13 @@ export class Game {
       this.mode = 'dialog'
       this.hooks.prompt(null)
       this.near = null
+      this.owl.alert = false
+      this.owl.setAttention(null)
       this.hooks.open(near)
     }
 
     const isl = this.world.islandAt(pos)
+    this.player.setOutfit(outfitFor(isl >= 0 ? isl : null))
     if (isl !== this.lastIsland) {
       if (this.lastIsland !== -2 && isl >= 0) this.hooks.location(isl)
       this.lastIsland = isl
@@ -275,8 +316,18 @@ export class Game {
 
     if (pos.y < CONFIG.run.killY) {
       this.audio.play('whoosh')
+      // Decorative lower geometry can be reported as grounded. Never respawn below the rescue
+      // plane or at a corrupt coordinate, otherwise every fixed step would rescue again.
+      const safe = this.player.safe
+      if (![safe.x, safe.y, safe.z].every(Number.isFinite) || safe.y <= CONFIG.run.killY + 2) safe.copy(this.world.spawn)
       this.player.teleport(this.player.safe)
       this.cam.reset(this.player.safe)
+      this.snapOwl(this.player.safe)
+      this.near = null
+      this.owl.alert = false
+      this.owl.setAttention(null)
+      this.hooks.prompt(null)
+      this.owl.react('fall')
       this.hooks.popup('الدرع الطاير لقطك! رجّعناك 😄', this.project(this.player.safe.clone().setY(this.player.safe.y + 1)), 'info')
     }
 
@@ -300,18 +351,43 @@ export class Game {
       }
       this.cam.update(target, look, frameSeconds, false, this.reducedMotion)
     }
-    this.player.animate(frameSeconds, this.time, false, this.groundBelow(target))
+    this.player.animate(frameSeconds, this.time, false, this.groundBelow(target), this.reducedMotion)
     // رفيق rides on the hero's shoulder until OWL_JOIN_LEVEL, then opens his wings and flies.
     const flying = levelInfo(this.progress.xp).level >= OWL_JOIN_LEVEL
-    if (flying) this.owl.update(frameSeconds, target, this.player.facing, this.reducedMotion)
-    else this.owl.update(frameSeconds, this.shoulderSpot(target), this.player.facing, this.reducedMotion)
+    this.owl.update(frameSeconds, flying ? target : this.shoulderSpot(target), this.player.facing, this.reducedMotion, flying)
     this.shields.animate(frameSeconds, this.reducedMotion)
     this.goldLetters.animate(frameSeconds, this.reducedMotion)
     this.boss.animate(frameSeconds, this.cam.camera, this.reducedMotion)
     for (const s of this.world.stations) s.mesh.visible = (s.kind !== 'boss' || this.progress.bossOpen) && (!s.theme || s.theme === this.themeId)
     this.fx.update(frameSeconds)
     this.world.update(frameSeconds, target, this.reducedMotion)
+    this.beacon.update(this.mode === 'playing' ? this.target(target) : null, this.cam.camera, frameSeconds, this.reducedMotion)
     this.renderer.render(this.world.scene, this.cam.camera)
+  }
+
+  /** Tracking changes guidance only: no teleport, unlock, XP, or saved-state writes. */
+  trackIsland(index: number | null): boolean {
+    if (index !== null && (!Number.isInteger(index) || index < 0 || index >= ISLANDS.length || !this.progress.unlocked(index))) return false
+    this.trackedIsland = index
+    return true
+  }
+
+  journeyHud(): JourneyHud {
+    const tracked = this.trackedIsland ?? null
+    const here = this.world.islandAt(this.player.root.position)
+    const current = tracked ?? this.progress.current
+    const island = this.bossPhase ? -1 : current >= 0 ? current : here
+    const spec = ISLANDS[island]
+    const p = spec ? this.progress.island(island) : null
+    return {
+      island: spec ? island : -1,
+      decisions: p?.decisions.length ?? 0,
+      decisionTotal: spec?.decisions.length ?? 0,
+      quizBest: p?.quizBest ?? -1,
+      quizTotal: spec?.quiz.length ?? 0,
+      dashReady: this.player.dashReadiness,
+      trackedIsland: tracked,
+    }
   }
 
   /** Where the player should head next, relative to the camera (HUD arrow). */
@@ -324,24 +400,34 @@ export class Game {
     return { angle, distance: Math.hypot(t.pos.x - pos.x, t.pos.z - pos.z), rise: t.pos.y - pos.y, kind: t.kind, island: t.island }
   }
 
-  private target(pos: THREE.Vector3): { pos: THREE.Vector3; kind: TargetKind; island: number } | null {
+  private target(pos: THREE.Vector3): NavigationTarget | null {
     if (this.bossPhase) {
       const l = this.boss.letters.filter(x => x.fake && !x.popped).sort((a, b) => a.mesh.position.distanceTo(pos) - b.mesh.position.distanceTo(pos))[0]
       return l ? { pos: l.mesh.position, kind: 'letters-boss', island: -1 } : null
     }
-    const cur = this.progress.current
+    const here = this.world.islandAt(pos)
+    const tracked = this.trackedIsland ?? null
+    const cur = tracked ?? this.progress.current
     if (cur >= 0) {
-      const here = this.world.islandAt(pos)
-      if (here !== cur) return { pos: this.world.gates[cur], kind: 'bridge', island: cur }
       const p = this.progress.island(cur)
+      // Revisiting a completed island prioritises its unfound rewards before quiz practice.
+      if (tracked !== null && p.done) {
+        const reward = this.nearestReward(pos, cur)
+        if (reward) return routeObjective(pos, reward, here, this.world.islandPlaces)
+      }
       const kind = p.decisions.length < ISLANDS[cur].decisions.length ? 'decision' : 'quiz'
-      const st = this.world.stations.find(s => s.island === cur && s.kind === kind)!
-      return { pos: st.pos, kind, island: cur }
+      const st = this.world.stations.find(s => s.island === cur && s.kind === kind)
+      return st ? routeObjective(pos, { pos: st.pos, kind, island: cur }, here, this.world.islandPlaces) : null
     }
     if (this.progress.bossOpen && !this.progress.save.data.bossDone) {
-      const st = this.world.stations.find(s => s.kind === 'boss')!
-      return { pos: st.pos, kind: 'boss', island: -1 }
+      const st = this.world.stations.find(s => s.kind === 'boss')
+      return st ? routeObjective(pos, { pos: st.pos, kind: 'boss', island: -1 }, here, this.world.islandPlaces) : null
     }
+    const reward = this.nearestReward(pos)
+    return reward ? routeObjective(pos, reward, here, this.world.islandPlaces) : null
+  }
+
+  private nearestReward(pos: THREE.Vector3, island?: number): NavigationTarget | null {
     let best: { pos: THREE.Vector3; kind: TargetKind } | null = null
     let bestDist = Infinity
     const consider = (p: THREE.Vector3, kind: TargetKind) => {
@@ -351,8 +437,8 @@ export class Game {
         best = { pos: p, kind }
       }
     }
-    for (const p of this.shields.remaining()) consider(p, 'shield')
-    for (const p of this.goldLetters.remaining()) consider(p, 'letter')
+    for (const p of this.shields.remaining(island)) consider(p, 'shield')
+    for (const p of this.goldLetters.remaining(island)) consider(p, 'letter')
     const nearest = best as { pos: THREE.Vector3; kind: TargetKind } | null
     return nearest ? { pos: nearest.pos, kind: nearest.kind, island: this.world.islandAt(nearest.pos) } : null
   }
@@ -374,10 +460,12 @@ export class Game {
   private onPlayerEvent(e: PlayerEvent, pos: THREE.Vector3): void {
     const feet = this.feet.copy(pos).setY(pos.y - CONFIG.player.halfHeight - CONFIG.player.radius)
     if (e.type === 'jump') {
+      this.owl.react('jump')
       this.audio.play('jump')
       this.fx.puff(feet, 0.3)
       if (this.tutorial === 'jump') this.advanceTutorial('explore')
     } else if (e.type === 'land') {
+      if (e.impact > 0.25) this.owl.react('land')
       this.audio.play('land')
       this.fx.puff(feet, e.impact)
       if (e.impact > 0.5) this.cam.addShake(e.impact * 0.4)
@@ -385,6 +473,12 @@ export class Game {
       this.audio.play('dash')
       this.fx.burst(pos, '#7ef9ff', 10, 3)
     }
+  }
+
+  private onProgress(e: ProgressEvent): void {
+    // Ignore routine shield pickups; Owl owns cooldown and priority for clustered achievements.
+    if (e.type === 'level' || e.type === 'island' || e.type === 'boss-unlock'
+      || (e.type === 'xp' && e.reason !== 'shield')) this.owl.react('success')
   }
 
   private updateTutorial(pos: THREE.Vector3): void {
