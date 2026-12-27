@@ -1,3 +1,36 @@
+<!-- Project profile: repository-derived identity and capability summary. Existing documentation follows unchanged. -->
+
+<div align="center">
+  <img src="public/ui/logo.png" alt="NEXO · نِكسو existing project mark" width="100" />
+  <h1>NEXO · نِكسو</h1>
+  <p><strong>Play the adventure. Learn digital safety.</strong></p>
+  <p>Arabic-first browser game · educational 3D adventure · PWA</p>
+</div>
+
+<p align="center"><img src="design/brand/brand-sheet.jpg" alt="Existing NEXO identity board (not a gameplay screenshot)" width="740" /><br/><em>Existing NEXO identity board (not a gameplay screenshot)</em></p>
+
+## Project at a glance
+
+A child-friendly 3D journey in Egyptian Arabic, with bilingual support and short digital-safety challenges.
+
+- Explore the original worlds, island activities, companions and progression.
+- Three.js rendering, Rapier physics, player input, save state, and installable/offline web experience.
+- Existing browser smoke, mobile, PWA, motion, playthrough and navigation checks cover key experiences.
+
+| Identity & build | Details |
+|---|---|
+| Visual identity | Cream #FDF6E8, deep indigo #2A2360 and sunny yellow #FFC43D; Baloo Bhaijaan 2 and illustrated character art. |
+| Technology | TypeScript · Three.js · Rapier · Vite · Vitest · Playwright |
+| Scope | Browser/PWA game, not a native APK or app-store release. |
+
+**Explore:** [Play / configured project homepage](https://nexo.moataz.is-a.dev) · [Game engine](src/engine) · [Identity board](design/brand-sheet.html) · [Test commands](package.json)
+
+_This profile is based on the repository's existing source, assets and documentation; configured links are not a fresh live deployment or test claim._
+
+---
+
+## Original project documentation
+
 # NEXO – نِكسو
 
 مغامرة ثلاثية الأبعاد بالعامية المصرية تعلّم الأطفال من 7 لـ 15 سنة الأمان الرقمي، مبنية بـ Three.js وTypeScript وVite. الطفل بيختار واحد من 5 عوالم، وبيلعب 9 جزر في عالم «جُزُر نِكسو» ومعاه البومة «رفيق» أو واحد من 11 صاحب جديد لغاية ما يهزم الزعيم «هاكو». تدعم اللعبة العربية والإنجليزية، والتثبيت كتطبيق ويب على الموبايل، واللعب دون اتصال بعد التنزيل الأول.
