@@ -103,3 +103,7 @@ pnpm test:world-navigation # التوجيه والعلامة على الخرائ
 - `src/game/companions.ts` كتالوج الرفقاء، و`src/engine/pwa.ts` التثبيت وحالة العمل دون نت، و`scripts/build-pwa.mjs` بناء التخزين الكامل.
 - `src/styles/mobile.css` تحسينات الشاشات واللمس، و`scripts/mobile-check.mjs` و`scripts/pwa-check.mjs` اختبارات المتصفح القابلة لإعادة التشغيل.
 - `docs/permissions-world.md` خطة جزيرة «ميناء الأذونات» ومواقفها.
+
+## Review checklist
+
+For changes to the game, run `npm run typecheck`, `npm test` and `npm run build`. Use the mobile, PWA and motion checks documented above for changes affecting those experiences. Check the [public showcase](https://github.com/moatazsmohamed/nexo-showcase) and [workflow runs](https://github.com/moatazsmohamed/nexo-game/actions) for evidence; no permission to reuse game assets is implied by public visibility.
