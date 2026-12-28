@@ -11,7 +11,7 @@ mkdirSync(out, { recursive: true })
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' })
 const assert = (ok, message) => { if (!ok) throw Error(message) }
 let browser
-const cases = ['ar','en'].flatMap(locale => [[locale,1280,720],[locale,390,844]])
+const cases = process.env.SAFETY_LAB_TIMED_ONLY === '1' ? [] : ['ar','en'].flatMap(locale => [[locale,1280,720],[locale,390,844]])
 const source = async locale => {
   // The challenge block contains only checked-in object literals; read the independent fixture
   // without relying on TS's discontinued transpileModule interface in native TypeScript 7.
@@ -113,9 +113,10 @@ try {
   await active(page,'map')
   await click(page,'[data-action="challenge"]')
   await active(page,'dialog')
-  const text=await page.locator('.challenge-msg .d-question').innerText()
+  await page.locator('.challenge-msg .d-question').waitFor({state:'visible'})
+  const text=await page.locator('.challenge-msg .d-question').textContent()
   const item=cards.find(c=>c.text===text)
-  assert(item,'unexpected timed message')
+  assert(item,'unexpected timed message: '+JSON.stringify(text))
   await page.locator('.d-feedback .fb-wrong p').waitFor({timeout:15000})
   assert(await page.locator('.d-feedback .fb-wrong p').innerText()===item.lesson,'timed timeout lacks scenario lesson')
   await click(page,'[data-action="flow-next"]')
