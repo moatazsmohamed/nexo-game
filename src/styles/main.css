@@ -677,3 +677,9 @@ html[dir='ltr'] .learn-list li { text-align: left; }
 .quiz-review-list { list-style: none; padding: 0; margin: .6em 0 0; display: grid; gap: .6em; }
 .quiz-review-item { border-block-start: 1px solid currentColor; padding-block-start: .6em; min-width: 0; overflow-wrap: anywhere; }
 .quiz-review-correct { font-weight: 800; }
+
+
+/* Untimed practice has a semantic completion meter rather than a countdown. */
+.practice-progress { width: 100%; height: 13px; accent-color: var(--accent-2); display: block; margin-block: 14px 8px; }
+.practice-keys { font-size: .78rem; color: var(--panel-text); text-align: center; margin-block: 6px; }
+.practice-classification { font-weight: 800; }

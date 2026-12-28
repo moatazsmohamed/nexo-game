@@ -5,6 +5,7 @@ import type { I18n } from '../engine/i18n'
 import type { Input } from '../engine/input'
 import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
 import { HERO_IDS, isHero } from '../engine/heroes'
+import { practiceSelection, recordPracticeMiss, type PracticeMiss } from '../game/practice-review'
 import { quizReview, type QuizReview } from '../game/quiz-review'
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
 import { ACTIVITIES, cardAnswer, cardView, CARD_ACTIVITIES, isCardActivity, isEnding, LANTERN, otherEnding } from '../game/activities'
@@ -75,8 +76,8 @@ type Flow =
   | { kind: 'quiz'; island: number; qs: { q: Question; opts: Option[] }[]; at: number; correct: number; shownAt: number; answered: boolean; speed: number; missed: QuizReview[] }
   | { kind: 'boss-intro' }
   | { kind: 'boss-quiz'; at: number; opts: Option[]; answered: boolean; ok: boolean }
-  | { kind: 'challenge'; at: number; order: number[]; correct: number; answered: boolean; deadline: number; saidFake: boolean; practice: boolean }
-  | { kind: 'challenge-result'; correct: number; total: number; best: number; practice: boolean }
+  | { kind: 'challenge'; at: number; order: number[]; correct: number; answered: boolean; deadline: number; saidFake: boolean; practice: boolean; missed: PracticeMiss[] }
+  | { kind: 'challenge-result'; correct: number; total: number; best: number; practice: boolean; missed: PracticeMiss[] }
   | { kind: 'bonus'; island: number; opts: Option[]; answered: boolean; ok: boolean }
   | { kind: 'victory'; rank: number }
   | { kind: 'island-done'; island: number }
@@ -627,15 +628,30 @@ export class Ui {
   }
 
   /** Timed Haku challenge unlocks after an island; the learning lab is available from the map. */
-  startChallenge(practice = false): void {
+  startChallenge(practice = false, requested?: readonly number[]): void {
     if (!practice && !challengeUnlocked(this.save.data)) {
       this.startFlow({ kind: 'info', title: this.t('challenge.title'), body: this.t('challenge.locked') })
       return
     }
     const seed = Date.now() & 0xffff
     // Practice can start from the map before any island is completed and returns there.
-    if (practice && this.screen === 'map') this.push('dialog')
-    this.startFlow({ kind: 'challenge', practice, at: 0, order: shuffled(CHALLENGE.map((_, k) => k), seed), correct: 0, answered: false, deadline: performance.now() + CHALLENGE_SECONDS * 1000, saidFake: false })
+    if (practice && (this.screen === 'map' || this.screen === 'title')) this.push('dialog')
+    this.startFlow({ kind: 'challenge', practice, at: 0, order: shuffled(practiceSelection(CHALLENGE.length, practice ? requested : undefined), seed), correct: 0, answered: false, deadline: performance.now() + CHALLENGE_SECONDS * 1000, saidFake: false, missed: [] })
+  }
+
+  private practiceExit(): void {
+    if ((this.flow?.kind === 'challenge' || this.flow?.kind === 'challenge-result') && this.flow.practice) {
+      this.flow = null
+      this.back()
+    }
+  }
+
+  private practiceExitLabel(): string {
+    return this.t(this.stack.at(-1) === 'title' ? 'challenge.practice.exitTitle' : 'challenge.practice.exit')
+  }
+
+  private practiceChoice(fake: boolean): string {
+    return this.t(fake ? 'challenge.practice.suspicious' : 'challenge.practice.ordinary')
   }
 
   private startFlow(flow: Flow): void {
@@ -730,17 +746,17 @@ export class Ui {
         + (f.practice ? '' : `<div class="quiz-timer challenge-timer"><i></i></div>`) + `<p class="d-note challenge-hint"></p>`
         + `<div class="challenge-msg"><p class="d-question"></p></div>`
         + `<div class="d-opts-slot"></div><div class="d-feedback"></div>`
-        + dots(f.order.length, f.at)
-        + (f.practice ? `<div class="d-actions"><button data-nav class="btn" data-action="practice-exit"><span>${this.t('challenge.practice.exit')}</span></button></div>` : '')
+        + (f.practice ? `<progress class="practice-progress" max="${f.order.length}" value="${f.at}" aria-label="${this.t('challenge.practice.progress', {done: this.i18n.n(f.at), total: this.i18n.n(f.order.length)})}"></progress><p class="practice-keys controls-help">${this.t('challenge.practice.keys')}</p>` : dots(f.order.length, f.at))
+        + (f.practice ? `<div class="d-actions"><button data-nav class="btn" data-action="practice-exit"><span>${this.practiceExitLabel()}</span></button></div>` : '')
       texts.push(item.text)
       f.deadline = performance.now() + CHALLENGE_SECONDS * 1000
       this.lastTickSecond = 0
     } else if (f.kind === 'challenge-result') {
       const perfect = f.correct === f.total
-      html = head(this.t(f.practice ? 'challenge.practice.title' : 'challenge.title'), perfect ? this.t('challenge.perfect') : this.t('challenge.done', { n: this.i18n.n(f.correct), m: this.i18n.n(f.total) }), perfect ? '🏆' : '🕵️')
-        + (f.practice ? `<p class="d-note">${this.t('challenge.practice.done')}</p><p class="d-setup">${this.t('challenge.practice.rule')}</p>`
+      html = head(this.t(f.practice ? 'challenge.practice.title' : 'challenge.title'), perfect && !f.practice ? this.t('challenge.perfect') : this.t('challenge.done', { n: this.i18n.n(f.correct), m: this.i18n.n(f.total) }), perfect ? '🏆' : '🕵️')
+        + (f.practice ? `<p class="d-note">${this.t(perfect ? 'challenge.practice.perfect' : 'challenge.practice.done')}</p><p class="d-setup">${this.t('challenge.practice.rule')}</p>${f.missed.length ? `<section class="quiz-review practice-review" aria-labelledby="practice-review-title"><h3 id="practice-review-title">${this.t('challenge.practice.review')}</h3><ol class="quiz-review-list practice-review-list"></ol></section>` : ''}`
           : `<p class="d-note">${this.t('challenge.best', { n: this.i18n.n(f.best), m: this.i18n.n(f.total) })}</p><p class="d-note">${this.t('xp.gain', { n: this.i18n.n(challengeXp(f.correct)) })}</p>`)
-        + `<div class="d-actions"><button data-nav class="btn btn-primary" data-action="${f.practice ? 'practice-again' : 'challenge-again'}"><span>${this.t('challenge.again')}</span></button><button data-nav class="btn" data-action="${f.practice ? 'practice-exit' : 'flow-close'}"><span>${this.t(f.practice ? 'challenge.practice.exit' : 'challenge.exit')}</span></button></div>`
+        + `<div class="d-actions">${f.practice && f.missed.length ? `<button data-nav class="btn btn-primary" data-action="practice-missed"><span>${this.t('challenge.practice.retryMissed', {n: this.i18n.n(f.missed.length)})}</span></button>` : ''}<button data-nav class="btn ${!f.practice || !f.missed.length ? 'btn-primary' : ''}" data-action="${f.practice ? 'practice-again' : 'challenge-again'}"><span>${this.t(f.practice ? 'challenge.practice.retryAll' : 'challenge.again')}</span></button><button data-nav class="btn" data-action="${f.practice ? 'practice-exit' : 'flow-close'}"><span>${f.practice ? this.practiceExitLabel() : this.t('challenge.exit')}</span></button></div>`
     } else if (f.kind === 'bonus') {
       const spec = ISLANDS[f.island]
       html = head(`${this.t('bonus.title')} · ${spec.name}`, spec.topic, '❓')
@@ -806,7 +822,26 @@ export class Ui {
     } else if (question) question.textContent = texts[0]
     if (f.kind === 'challenge') {
       const hint = body.querySelector('.challenge-hint')
-      if (hint) hint.textContent = this.t(f.practice ? 'challenge.practice.hint' : 'challenge.hint')
+      if (hint) hint.textContent = this.t(f.practice ? 'challenge.practice.hint' : 'challenge.hint', { n: this.i18n.n(f.order.length) })
+    }
+    if (f.kind === 'challenge-result' && f.practice && f.missed.length) {
+      const list = body.querySelector('.practice-review-list')
+      for (const miss of f.missed) {
+        const item = CHALLENGE[miss.index]
+        const row = document.createElement('li')
+        row.className = 'quiz-review-item practice-review-item'
+        const heading = document.createElement('h4')
+        heading.textContent = item.text
+        const selected = document.createElement('p')
+        selected.textContent = this.t('quiz.review.chosen', {answer: this.practiceChoice(miss.selectedFake)})
+        const correct = document.createElement('p')
+        correct.className = 'quiz-review-correct'
+        correct.textContent = this.t('quiz.review.correct', {answer: this.practiceChoice(item.fake)})
+        const lesson = document.createElement('p')
+        lesson.textContent = item.lesson
+        row.append(heading, selected, correct, lesson)
+        list?.append(row)
+      }
     }
     this.refreshPortraits()
     this.ensureGuardianFaces()
@@ -814,8 +849,24 @@ export class Ui {
     if (f.kind === 'challenge') this.renderChallengeButtons()
     this.speak(texts.join('. '))
     requestAnimationFrame(() => {
-      const first = this.navItems()[0]
-      if (first && this.input.method !== 'touch') first.focus({ preventScroll: true })
+      if ((f.kind === 'challenge' || f.kind === 'challenge-result') && f.practice) {
+        const heading = body.querySelector<HTMLElement>('#dialog-title')
+        if (heading) {
+          heading.tabIndex = -1
+          heading.focus({ preventScroll: true })
+          card.scrollTop = 0
+          // Entering a newly visible modal can defer focus until the screen transition settles.
+          // Retry only if the same unanswered flow is still active and the player has not moved focus.
+          if (document.activeElement !== heading) window.setTimeout(() => {
+            if (this.flow === f && this.screen === 'dialog' &&
+                (f.kind !== 'challenge' || !f.answered) &&
+                !card.contains(document.activeElement)) heading.focus({ preventScroll: true })
+          }, 300)
+        }
+      } else {
+        const first = this.navItems()[0]
+        if (first && this.input.method !== 'touch') first.focus({ preventScroll: true })
+      }
     })
   }
 
@@ -856,11 +907,23 @@ export class Ui {
     f.answered = true
     f.saidFake = saidFake
     if (right) f.correct += 1
+    if (f.practice) f.missed = recordPracticeMiss(f.missed, f.order[f.at], saidFake, item.fake)
+    const meter = this.q<HTMLProgressElement>('.practice-progress')
+    if (meter) {
+      meter.value = f.at + 1
+      meter.setAttribute('aria-label', this.t('challenge.practice.progress', {done: this.i18n.n(f.at + 1), total: this.i18n.n(f.order.length)}))
+    }
     this.audio.play(right ? 'correct' : 'wrong')
     const last = f.at >= f.order.length - 1
     const fb = this.q('.d-feedback')
     fb.innerHTML = `<div class="fb ${right ? 'fb-right' : 'fb-wrong'}"><b>${right ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t('quiz.result') : this.t('quiz.next')}</span></button></div>`
     fb.querySelector('p')!.textContent = item.lesson
+    if (f.practice) {
+      const choice = document.createElement('p')
+      choice.className = 'practice-classification'
+      choice.textContent = this.t('quiz.review.correct', {answer: this.practiceChoice(item.fake)})
+      fb.querySelector('.fb')?.append(choice)
+    }
     this.speak(item.lesson)
     this.renderChallengeButtons()
     requestAnimationFrame(() => this.q<HTMLElement>('.d-feedback .btn')?.focus({ preventScroll: true }))
@@ -973,13 +1036,13 @@ export class Ui {
         const total = f.order.length
         if (f.practice) {
           this.audio.play('correct')
-          this.startFlow({ kind: 'challenge-result', practice: true, correct: f.correct, total, best: -1 })
+          this.startFlow({ kind: 'challenge-result', practice: true, correct: f.correct, total, best: -1, missed: f.missed })
         } else {
           const challengeBestBefore = this.save.data.challengeBest
           this.progress.challengeFinished(f.correct)
           // Beating your own best is worth its own sound, even when the round was not perfect.
           this.audio.play(challengeBestBefore >= 0 && this.save.data.challengeBest > challengeBestBefore ? 'record' : 'correct')
-          this.queue.unshift({ kind: 'challenge-result', practice: false, correct: f.correct, total, best: this.save.data.challengeBest })
+          this.queue.unshift({ kind: 'challenge-result', practice: false, correct: f.correct, total, best: this.save.data.challengeBest, missed: [] })
           this.endFlow()
         }
       }
@@ -1492,15 +1555,15 @@ export class Ui {
       case 'bonus': this.startBonus(); break
       case 'challenge': this.startChallenge(); break
       case 'challenge-again': this.startChallenge(); break
+      case 'practice-title':
       case 'practice-challenge':
       case 'practice-again': this.startChallenge(true); break
-      case 'practice-exit': {
-        if ((this.flow?.kind === 'challenge' || this.flow?.kind === 'challenge-result') && this.flow.practice) {
-          this.flow = null
-          this.back()
-        }
+      case 'practice-missed': {
+        if (this.flow?.kind === 'challenge-result' && this.flow.practice && this.flow.missed.length)
+          this.startChallenge(true, this.flow.missed.map(miss => miss.index))
         break
       }
+      case 'practice-exit': this.practiceExit(); break
       case 'flow-next': this.flowNext(); break
       case 'flow-retry': {
         const f = this.flow
@@ -1570,6 +1633,19 @@ export class Ui {
         }
       }
       return
+    }
+    if (this.screen === 'dialog' && !typing && (this.flow?.kind === 'challenge' || this.flow?.kind === 'challenge-result') && this.flow.practice) {
+      if (e.code === 'Escape') {
+        e.preventDefault()
+        this.input.consume('pause')
+        this.practiceExit()
+        return
+      }
+      if (this.flow.kind === 'challenge' && /^Digit[12]$/.test(e.code)) {
+        e.preventDefault()
+        this.judgeChallenge(e.code === 'Digit1')
+        return
+      }
     }
     if (this.screen === 'dialog' && !typing && /^Digit[1-4]$/.test(e.code)) {
       this.pick(Number(e.code.slice(5)) - 1)
@@ -1711,6 +1787,7 @@ export class Ui {
     <div class="title-summary is-hidden"></div>
     <nav class="menu">
       <button data-nav class="btn btn-primary" data-action="play"><span></span></button>
+      <button data-nav class="btn" data-action="practice-title"><span data-i18n="challenge.practice.open"></span></button>
       <button data-nav class="btn" data-action="companions"><span data-i18n="companions.menu"></span></button>
       <button data-nav class="btn" data-action="map"><span data-i18n="menu.map"></span></button>
       <button data-nav class="btn" data-action="heroes"><span data-i18n="menu.heroes"></span></button>
