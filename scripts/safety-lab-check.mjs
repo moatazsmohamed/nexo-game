@@ -45,7 +45,7 @@ async function choose(page,cards,wrong=false) {
   assert(item, 'unexpected message')
   const picked = wrong ? !item.fake : item.fake
   await click(page,`[data-challenge="${picked?'fake':'real'}"]`)
-  const feedback = page.locator(`.d-feedback .fb-${wrong?'wrong':'right'} p`)
+  const feedback = page.locator(`.d-feedback .fb-${wrong?'wrong':'right'} p`).first()
   await feedback.waitFor()
   assert(await feedback.innerText()===item.lesson,'scenario feedback did not match visible message')
   assert(await page.locator('[data-challenge]:disabled').count()===2,'answered options must be disabled')
@@ -72,8 +72,14 @@ try {
     assert(await page.locator('[data-challenge]:enabled').count()===2,'practice incorrectly timed out')
     await page.screenshot({path:`${out}/${name}-practice.png`})
     const seen=new Set()
+    const missed=[]
+    assert(await page.locator('.practice-progress').getAttribute('max')==='12','practice meter total wrong')
+    await page.waitForFunction(()=>document.activeElement.id==='dialog-title')
     for(let i=0;i<cards.length;i++){
-      const item=await choose(page,cards,i===0)
+      const item=await choose(page,cards,i<2)
+      if(i<2) missed.push(item)
+      assert(await page.locator('.practice-progress').evaluate(el=>el.value)===i+1,'practice progress did not track answered cards')
+      assert(await page.locator('.practice-classification').count()===1,'correct classification absent')
       seen.add(item.text)
       if(i===0){
         await page.locator('.d-feedback .fb').scrollIntoViewIfNeeded()
@@ -84,18 +90,51 @@ try {
     assert(seen.size===12,'practice did not traverse all scenarios')
     await page.locator('[data-action="practice-again"]').waitFor()
     assert(await snapshot(page)===before,'practice changed score or progression')
-    assert(await page.evaluate(()=>window.__game.ui.flow.correct)===11,'practice score wrong')
+    assert(await page.evaluate(()=>window.__game.ui.flow.correct)===10,'practice score wrong')
+    assert(await page.locator('.practice-review-item').count()===2,'missed review should show two distinct cards')
+    for(const item of missed){
+      const review=page.locator('.practice-review-item').filter({hasText:item.text})
+      assert(await review.count()===1 && (await review.innerText()).includes(item.lesson),'recap lacks scenario lesson')
+    }
     await page.screenshot({path:`${out}/${name}-result.png`})
+    await click(page,'[data-action="practice-missed"]')
+    assert(await page.locator('.practice-progress').getAttribute('max')==='2','targeted retry should have two cards')
+    const targeted=new Set()
+    for(let i=0;i<2;i++){
+      const item=await choose(page,cards)
+      targeted.add(item.text)
+      await click(page,'[data-action="flow-next"]')
+    }
+    assert(missed.every(item=>targeted.has(item.text)),'targeted retry changed selected cards')
+    assert(await page.locator('.practice-review-item').count()===0,'perfect retry leaked old review')
+    assert(await page.locator('[data-action="practice-missed"]').count()===0,'perfect round has retry missed')
+    assert(await page.evaluate(()=>window.__game.ui.flow.correct)===2,'targeted perfect score wrong')
+    const resultTitle=await page.locator('#dialog-title').innerText()
+    assert(locale==='ar' ? resultTitle.includes('٢') : resultTitle.includes('2'),'perfect result lacked numeric total')
     await click(page,'[data-action="practice-again"]')
+    assert(await page.locator('.practice-progress').getAttribute('max')==='12','practice all failed to reset')
     assert(await page.evaluate(()=>window.__game.ui.flow.at)===0,'practice retry did not reset')
     await click(page,'[data-action="practice-exit"]')
     await active(page,'map')
     assert(await snapshot(page)===before,'early exit changed progress')
     await click(page,'[data-screen="map"] [data-action="back"]')
     await active(page,'title')
+    // Entry directly from title, keyboard shortcut when available, exit to original screen.
+    await click(page,'[data-screen="title"] [data-action="practice-title"]')
+    await active(page,'dialog')
+    if(width>=600){
+      const itemText=await page.locator('.challenge-msg .d-question').innerText()
+      const item=cards.find(card=>card.text===itemText)
+      await page.keyboard.press(item.fake?'Digit1':'Digit2')
+      await page.locator('.d-feedback .fb-right').waitFor()
+      assert(await page.locator('.practice-progress').evaluate(el=>el.value)===1,'keyboard answer not recorded')
+      await page.keyboard.press('Escape')
+    }else await click(page,'[data-action="practice-exit"]')
+    await active(page,'title')
+    assert(await snapshot(page)===before,'direct practice changed progression')
     assert(!errors.length,errors.join(';'))
     await context.close()
-    console.log(`${name}: all 12 messages and lessons; no timeout, 11/12 result, no saves/XP, retry and return to map/title, no overflow or page errors`)
+    console.log(`${name}: all 12 messages and lessons; no timeout, 10/12 result, practice review, targeted 2/2 retry, progress and classification, title shortcut/return, no saves/XP, no overflow or page errors`)
   }
   // Separate synthetic completed-island fixture verifies original timed scoring and timeout.
   const cards=await source('en')

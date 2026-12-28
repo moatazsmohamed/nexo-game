@@ -258,3 +258,8 @@ html, body { touch-action: pan-y pinch-zoom; }
 @media (max-height: 540px) and (min-width: 601px) {
   .title-worlds, html[dir='ltr'] .title-worlds { align-self: flex-start; }
 }
+
+
+@media (max-width: 600px) {
+  .title-block .menu [data-action='practice-title'] { grid-column: 1 / -1; }
+}
