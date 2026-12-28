@@ -75,8 +75,8 @@ type Flow =
   | { kind: 'quiz'; island: number; qs: { q: Question; opts: Option[] }[]; at: number; correct: number; shownAt: number; answered: boolean; speed: number; missed: QuizReview[] }
   | { kind: 'boss-intro' }
   | { kind: 'boss-quiz'; at: number; opts: Option[]; answered: boolean; ok: boolean }
-  | { kind: 'challenge'; at: number; order: number[]; correct: number; answered: boolean; deadline: number; saidFake: boolean }
-  | { kind: 'challenge-result'; correct: number; total: number; best: number }
+  | { kind: 'challenge'; at: number; order: number[]; correct: number; answered: boolean; deadline: number; saidFake: boolean; practice: boolean }
+  | { kind: 'challenge-result'; correct: number; total: number; best: number; practice: boolean }
   | { kind: 'bonus'; island: number; opts: Option[]; answered: boolean; ok: boolean }
   | { kind: 'victory'; rank: number }
   | { kind: 'island-done'; island: number }
@@ -169,7 +169,7 @@ export class Ui {
   private setScreen(screen: Screen): void {
     if (this.screen === 'hud' && screen !== 'hud') this.input.reset()
     this.screen = screen
-    const overHud = screen === 'pause' || screen === 'dialog' || ((screen === 'settings' || screen === 'map') && this.stack.includes('pause')) || (screen === 'map' && this.stack.includes('hud'))
+    const overHud = screen === 'pause' || (screen === 'dialog' && !this.stack.includes('title')) || ((screen === 'settings' || screen === 'map') && this.stack.includes('pause')) || (screen === 'map' && this.stack.includes('hud'))
     for (const el of this.root.querySelectorAll<HTMLElement>('[data-screen]')) {
       const active = el.dataset.screen === screen || (el.dataset.screen === 'hud' && overHud)
       el.classList.toggle('is-active', active)
@@ -626,14 +626,16 @@ export class Ui {
     this.startFlow({ kind: 'bonus', island, opts: shuffled(spec.bonus.options, seed), answered: false, ok: false })
   }
 
-  /** Haku's leftovers: a timed spot-the-fake round, unlocked once one island is finished. */
-  startChallenge(): void {
-    if (!challengeUnlocked(this.save.data)) {
+  /** Timed Haku challenge unlocks after an island; the learning lab is available from the map. */
+  startChallenge(practice = false): void {
+    if (!practice && !challengeUnlocked(this.save.data)) {
       this.startFlow({ kind: 'info', title: this.t('challenge.title'), body: this.t('challenge.locked') })
       return
     }
     const seed = Date.now() & 0xffff
-    this.startFlow({ kind: 'challenge', at: 0, order: shuffled(CHALLENGE.map((_, k) => k), seed), correct: 0, answered: false, deadline: performance.now() + CHALLENGE_SECONDS * 1000, saidFake: false })
+    // Practice can start from the map before any island is completed and returns there.
+    if (practice && this.screen === 'map') this.push('dialog')
+    this.startFlow({ kind: 'challenge', practice, at: 0, order: shuffled(CHALLENGE.map((_, k) => k), seed), correct: 0, answered: false, deadline: performance.now() + CHALLENGE_SECONDS * 1000, saidFake: false })
   }
 
   private startFlow(flow: Flow): void {
@@ -724,20 +726,21 @@ export class Ui {
         + `<div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`
     } else if (f.kind === 'challenge') {
       const item = CHALLENGE[f.order[f.at]]
-      html = head(`${this.t('challenge.title')} · ${this.t('challenge.of', { i: this.i18n.n(f.at + 1), n: this.i18n.n(f.order.length) })}`, this.t('challenge.left', { n: this.i18n.n(f.order.length - f.at) }), '🕵️')
-        + `<div class="quiz-timer challenge-timer"><i></i></div><p class="d-note challenge-hint"></p>`
+      html = head(`${this.t(f.practice ? 'challenge.practice.title' : 'challenge.title')} · ${this.t('challenge.of', { i: this.i18n.n(f.at + 1), n: this.i18n.n(f.order.length) })}`, this.t('challenge.left', { n: this.i18n.n(f.order.length - f.at) }), '🕵️')
+        + (f.practice ? '' : `<div class="quiz-timer challenge-timer"><i></i></div>`) + `<p class="d-note challenge-hint"></p>`
         + `<div class="challenge-msg"><p class="d-question"></p></div>`
         + `<div class="d-opts-slot"></div><div class="d-feedback"></div>`
         + dots(f.order.length, f.at)
+        + (f.practice ? `<div class="d-actions"><button data-nav class="btn" data-action="practice-exit"><span>${this.t('challenge.practice.exit')}</span></button></div>` : '')
       texts.push(item.text)
       f.deadline = performance.now() + CHALLENGE_SECONDS * 1000
       this.lastTickSecond = 0
     } else if (f.kind === 'challenge-result') {
       const perfect = f.correct === f.total
-      html = head(this.t('challenge.title'), perfect ? this.t('challenge.perfect') : this.t('challenge.done', { n: this.i18n.n(f.correct), m: this.i18n.n(f.total) }), perfect ? '🏆' : '🕵️')
-        + `<p class="d-note">${this.t('challenge.best', { n: this.i18n.n(f.best), m: this.i18n.n(f.total) })}</p>`
-        + `<p class="d-note">${this.t('xp.gain', { n: this.i18n.n(challengeXp(f.correct)) })}</p>`
-        + `<div class="d-actions"><button data-nav class="btn btn-primary" data-action="challenge-again"><span>${this.t('challenge.again')}</span></button><button data-nav class="btn" data-action="flow-close"><span>${this.t('challenge.exit')}</span></button></div>`
+      html = head(this.t(f.practice ? 'challenge.practice.title' : 'challenge.title'), perfect ? this.t('challenge.perfect') : this.t('challenge.done', { n: this.i18n.n(f.correct), m: this.i18n.n(f.total) }), perfect ? '🏆' : '🕵️')
+        + (f.practice ? `<p class="d-note">${this.t('challenge.practice.done')}</p><p class="d-setup">${this.t('challenge.practice.rule')}</p>`
+          : `<p class="d-note">${this.t('challenge.best', { n: this.i18n.n(f.best), m: this.i18n.n(f.total) })}</p><p class="d-note">${this.t('xp.gain', { n: this.i18n.n(challengeXp(f.correct)) })}</p>`)
+        + `<div class="d-actions"><button data-nav class="btn btn-primary" data-action="${f.practice ? 'practice-again' : 'challenge-again'}"><span>${this.t('challenge.again')}</span></button><button data-nav class="btn" data-action="${f.practice ? 'practice-exit' : 'flow-close'}"><span>${this.t(f.practice ? 'challenge.practice.exit' : 'challenge.exit')}</span></button></div>`
     } else if (f.kind === 'bonus') {
       const spec = ISLANDS[f.island]
       html = head(`${this.t('bonus.title')} · ${spec.name}`, spec.topic, '❓')
@@ -803,7 +806,7 @@ export class Ui {
     } else if (question) question.textContent = texts[0]
     if (f.kind === 'challenge') {
       const hint = body.querySelector('.challenge-hint')
-      if (hint) hint.textContent = this.t('challenge.hint')
+      if (hint) hint.textContent = this.t(f.practice ? 'challenge.practice.hint' : 'challenge.hint')
     }
     this.refreshPortraits()
     this.ensureGuardianFaces()
@@ -840,8 +843,8 @@ export class Ui {
       <button data-nav class="opt opt-real" data-challenge="real" ${f.answered ? 'disabled' : ''}><i>${ICON.check}</i><span></span></button>
     </div>`
     const labels = slot.querySelectorAll('.opt span')
-    if (labels[0]) labels[0].textContent = this.t('challenge.fake')
-    if (labels[1]) labels[1].textContent = this.t('challenge.real')
+    if (labels[0]) labels[0].textContent = this.t(f.practice ? 'challenge.practice.suspicious' : 'challenge.fake')
+    if (labels[1]) labels[1].textContent = this.t(f.practice ? 'challenge.practice.ordinary' : 'challenge.real')
   }
 
   /** Judge the current challenge message; `saidFake` is the player's answer. */
@@ -857,7 +860,8 @@ export class Ui {
     const last = f.at >= f.order.length - 1
     const fb = this.q('.d-feedback')
     fb.innerHTML = `<div class="fb ${right ? 'fb-right' : 'fb-wrong'}"><b>${right ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t('quiz.result') : this.t('quiz.next')}</span></button></div>`
-    fb.querySelector('p')!.textContent = item.fake ? this.t('challenge.wasFake') : this.t('challenge.wasReal')
+    fb.querySelector('p')!.textContent = item.lesson
+    this.speak(item.lesson)
     this.renderChallengeButtons()
     requestAnimationFrame(() => this.q<HTMLElement>('.d-feedback .btn')?.focus({ preventScroll: true }))
   }
@@ -967,12 +971,17 @@ export class Ui {
         this.renderFlow()
       } else {
         const total = f.order.length
-        const challengeBestBefore = this.save.data.challengeBest
-        this.progress.challengeFinished(f.correct)
-        // Beating your own best is worth its own sound, even when the round was not perfect.
-        this.audio.play(challengeBestBefore >= 0 && this.save.data.challengeBest > challengeBestBefore ? 'record' : 'correct')
-        this.queue.unshift({ kind: 'challenge-result', correct: f.correct, total, best: this.save.data.challengeBest })
-        this.endFlow()
+        if (f.practice) {
+          this.audio.play('correct')
+          this.startFlow({ kind: 'challenge-result', practice: true, correct: f.correct, total, best: -1 })
+        } else {
+          const challengeBestBefore = this.save.data.challengeBest
+          this.progress.challengeFinished(f.correct)
+          // Beating your own best is worth its own sound, even when the round was not perfect.
+          this.audio.play(challengeBestBefore >= 0 && this.save.data.challengeBest > challengeBestBefore ? 'record' : 'correct')
+          this.queue.unshift({ kind: 'challenge-result', practice: false, correct: f.correct, total, best: this.save.data.challengeBest })
+          this.endFlow()
+        }
       }
       return
     }
@@ -1062,7 +1071,7 @@ export class Ui {
 
   frameDialog(): void {
     const f = this.flow
-    if (f?.kind === 'challenge' && !f.answered && this.screen === 'dialog') {
+    if (f?.kind === 'challenge' && !f.practice && !f.answered && this.screen === 'dialog') {
       const left = (f.deadline - performance.now()) / 1000
       const bar = this.root.querySelector<HTMLElement>('.challenge-timer i')
       if (bar) bar.style.transform = `scaleX(${Math.max(0, left / CHALLENGE_SECONDS)})`
@@ -1078,8 +1087,10 @@ export class Ui {
         const fb = this.q('.d-feedback')
         const last = f.at >= f.order.length - 1
         fb.innerHTML = `<div class="fb fb-wrong"><b>${this.t('challenge.miss')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t('quiz.result') : this.t('quiz.next')}</span></button></div>`
-        fb.querySelector('p')!.textContent = CHALLENGE[f.order[f.at]].fake ? this.t('challenge.wasFake') : this.t('challenge.wasReal')
+        fb.querySelector('p')!.textContent = CHALLENGE[f.order[f.at]].lesson
+        this.speak(CHALLENGE[f.order[f.at]].lesson)
         this.renderChallengeButtons()
+        requestAnimationFrame(() => this.q<HTMLElement>('.d-feedback .btn')?.focus({ preventScroll: true }))
       }
       return
     }
@@ -1481,6 +1492,15 @@ export class Ui {
       case 'bonus': this.startBonus(); break
       case 'challenge': this.startChallenge(); break
       case 'challenge-again': this.startChallenge(); break
+      case 'practice-challenge':
+      case 'practice-again': this.startChallenge(true); break
+      case 'practice-exit': {
+        if ((this.flow?.kind === 'challenge' || this.flow?.kind === 'challenge-result') && this.flow.practice) {
+          this.flow = null
+          this.back()
+        }
+        break
+      }
       case 'flow-next': this.flowNext(); break
       case 'flow-retry': {
         const f = this.flow
@@ -1823,7 +1843,7 @@ export class Ui {
     <ol class="map-list"></ol>
     <h3 class="sub-title" data-i18n="map.badges"></h3>
     <ul class="badge-grid"></ul>
-    <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="challenge"><span data-i18n="challenge.open"></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
+    <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="practice-challenge"><span data-i18n="challenge.practice.open"></span></button><button data-nav class="btn" data-action="challenge"><span data-i18n="challenge.open"></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
   </div>
 </section>
 

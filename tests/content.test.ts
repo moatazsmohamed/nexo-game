@@ -90,6 +90,21 @@ describe('content parity between Arabic and English', () => {
     expect(AR.CHALLENGE.filter(m => !m.fake).length).toBeGreaterThanOrEqual(5)
   })
 
+  it.each([[AR.CHALLENGE], [EN.CHALLENGE]])('explains all 12 fictional messages with distinct scenario guidance', cards => {
+    expect(cards).toHaveLength(12)
+    expect(new Set(cards.map(card => card.lesson)).size).toBe(12)
+    for (const card of cards) {
+      expect(card.lesson.trim().length).toBeGreaterThan(30)
+      expect(card.lesson).not.toMatch(/https?:\/\//)
+    }
+  })
+
+  it('has translated no-timer practice labels', () => {
+    const keys = Object.keys(ar).filter(key => key.startsWith('challenge.practice.'))
+    expect(keys).toHaveLength(8)
+    for (const key of keys) expect(en[key as keyof typeof en]).toBeTruthy()
+  })
+
   it('writes the English content in English', () => {
     const strings = JSON.stringify(EN)
     expect(ARABIC.test(strings), strings.match(ARABIC)?.[0]).toBe(false)

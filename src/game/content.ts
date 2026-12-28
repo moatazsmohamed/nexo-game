@@ -49,7 +49,7 @@ export type Boss = {
 
 export type ThemeNames = Record<ThemeId, { name: string; desc: string }>
 
-export type ChallengeMessage = { text: string; fake: boolean }
+export type ChallengeMessage = { text: string; fake: boolean; lesson: string }
 
 export type ContentBundle = {
   ISLANDS: IslandSpec[]
