@@ -663,3 +663,11 @@ html[dir='ltr'] .account-body .d-note { text-align: left; }
 .learn-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 0.9rem; line-height: 1.5; font-weight: 700; }
 .learn-list li svg { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 3px; color: #2f8f5b; }
 html[dir='ltr'] .learn-list li { text-align: left; }
+
+
+/* Quiz review: readable in both directions and at enlarged text sizes. */
+.quiz-review { text-align: start; border: 1px solid currentColor; border-radius: 16px; padding: 12px; min-width: 0; }
+.quiz-review h3, .quiz-review h4, .quiz-review p { margin: 0 0 .4em; }
+.quiz-review-list { list-style: none; padding: 0; margin: .6em 0 0; display: grid; gap: .6em; }
+.quiz-review-item { border-block-start: 1px solid currentColor; padding-block-start: .6em; min-width: 0; overflow-wrap: anywhere; }
+.quiz-review-correct { font-weight: 800; }
