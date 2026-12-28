@@ -9,6 +9,7 @@ import { PRACTICE_CARDS, PRACTICE_TOPICS, isPracticeTopic, practiceTopicIndices,
 import { nextIsland, missingPrerequisite, starRequirements, reviewAvailability } from '../game/map-guidance'
 import { practiceSelection, recordPracticeMiss, type PracticeMiss } from '../game/practice-review'
 import { quizReview, type QuizReview } from '../game/quiz-review'
+import { islandReference } from '../game/island-reference'
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
 import { ACTIVITIES, cardAnswer, cardView, CARD_ACTIVITIES, isCardActivity, isEnding, LANTERN, otherEnding } from '../game/activities'
 import { COMPANIONS, getCompanion, isCompanionId, type CompanionId } from '../game/companions'
@@ -783,7 +784,7 @@ export class Ui {
       html = head(spec.name, this.t('island.done'), spec.emoji)
         + `<div class="big-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}" style="animation-delay:${0.2 + k * 0.2}s">${ICON.star}</i>`).join('')}</div>`
         + `<ul class="star-list">${lines.map(([ok, txt]) => `<li class="${ok ? 'ok' : ''}"><i>${ok ? ICON.check : ICON.star}</i>${txt}</li>`).join('')}</ul>`
-        + `<div class="learn-box"><b>${this.t('island.learned')}</b><ul class="learn-list">${spec.decisions.map(() => `<li>${ICON.check}<span></span></li>`).join('')}</ul></div>`
+        + `<section class="learn-box" aria-labelledby="island-checklist-title"><h3 id="island-checklist-title">${this.t('island.checklist')}</h3><p class="d-note">${this.t('island.checklistNote')}</p><ul class="learn-list">${spec.decisions.map(() => `<li><label><input type="checkbox" data-nav><span></span></label></li>`).join('')}</ul></section><p class="d-note score-limits">${this.t('guide.scoreLimits')}</p>`
         + `<p class="d-note">${next ? this.t('island.unlock', { name: `${next.emoji} ${next.name}` }) : this.t('island.boss')}</p>`
         + `<p class="d-note">${this.t('island.starsTotal', { n: this.i18n.n(totalStars(this.save.data)), m: this.i18n.n(ISLANDS.length * 3) })}</p>`
         + (guardianFor(f.island)
@@ -1107,7 +1108,9 @@ export class Ui {
 
   private flowNext(): void {
     const f = this.flow
-    if (!f) return
+    if (!f || ('answered' in f && !f.answered)) return
+    if (f.kind === 'decision' && !f.review && !this.progress.island(f.island).decisions.includes(ISLANDS[f.island].decisions[f.order[f.at]].id)) return
+    if (f.kind === 'boss-quiz' && !f.ok) return
     if (f.kind === 'challenge') {
       if (f.at < f.order.length - 1) {
         f.at += 1
@@ -1178,7 +1181,7 @@ export class Ui {
     const body = this.q('.dialog-body')
     body.innerHTML = `<div class="d-head"><span class="d-emoji">${perfect ? '🏅' : '💪'}</span><div><small>${ISLANDS[f.island].name}</small><h2 id="dialog-title" tabindex="-1">${this.t(reviewOnly ? 'map.reviewScore' : 'quiz.score', { c: this.i18n.n(f.correct), n: this.i18n.n(n) })}</h2></div></div>`
       + `<div class="big-stars">${Array.from({ length: n }, (_, k) => `<i class="${k < f.correct ? 'is-on' : ''}" style="animation-delay:${0.1 + k * 0.12}s">${ICON.shield}</i>`).join('')}</div>`
-      + `<p class="d-setup">${reviewOnly ? this.t('map.reviewNote') : perfect ? this.t('quiz.perfect') : this.t('quiz.good')}</p>`
+      + `<p class="d-setup">${reviewOnly ? this.t('map.reviewNote') : perfect ? this.t('quiz.perfect') : this.t('quiz.good')}</p><p class="d-note score-limits">${this.t('guide.scoreLimits')}</p>`
       + (!reviewOnly && !perfect ? `<p class="d-note quiz-practice-prompt">${this.t('quiz.practicePrompt')}</p>` : '')
       + (f.speed ? `<p class="d-note">${this.t('quiz.bonus', { n: this.i18n.n(f.speed) })}</p>` : '')
       + (f.missed.length ? `<section class="quiz-review" aria-labelledby="quiz-review-title"><h3 id="quiz-review-title">${this.t('quiz.review.title')}</h3><p>${this.t('quiz.review.intro')}</p><ol class="quiz-review-list"></ol></section>` : '')
@@ -1335,6 +1338,41 @@ export class Ui {
       const state=this.t(p.done?'map.done':this.progress.unlocked(i)?'map.open':'map.locked')
       return `<li><b>${s.emoji} ${s.name} — ${s.topic}</b><p>${s.summary}</p><p class="guide-island-state">${this.t('guide.journeyStatus',{state,stars:this.i18n.n(islandStars(p,s.decisions.length,s.quiz.length))})}</p></li>`
     }).join('')
+    const reference = this.q('.guide-island-reference')
+    reference.replaceChildren()
+    for (const [i, island] of ISLANDS.entries()) {
+      const entry = islandReference(island, this.i18n.locale)
+      const details = document.createElement('details')
+      const summary = document.createElement('summary')
+      summary.setAttribute('data-nav', '')
+      summary.textContent = `${island.emoji} ${island.name} — ${island.topic}`
+      details.append(summary)
+      const glossaryHeading = document.createElement('h4')
+      glossaryHeading.textContent = this.t('guide.glossary')
+      const definitions = document.createElement('dl')
+      definitions.className = 'island-glossary'
+      for (const { term, meaning } of entry.glossary) {
+        const dt = document.createElement('dt')
+        dt.textContent = term
+        const dd = document.createElement('dd')
+        dd.textContent = meaning
+        definitions.append(dt, dd)
+      }
+      const letterHeading = document.createElement('h4')
+      letterHeading.textContent = this.t('guide.letterAppendix')
+      const count = document.createElement('p')
+      count.className = 'guide-letter-count'
+      count.textContent = this.t('guide.letterProgress', {found: this.i18n.n(this.progress.island(i).letters.length), total: this.i18n.n(LETTERS_PER_ISLAND)})
+      const tips = document.createElement('ul')
+      tips.className = 'guide-letter-tips'
+      for (const tip of entry.tips) {
+        const li = document.createElement('li')
+        li.textContent = tip
+        tips.append(li)
+      }
+      details.append(glossaryHeading, definitions, letterHeading, count, tips)
+      reference.append(details)
+    }
     this.q('.guide-tips').innerHTML = GUIDE_TIPS.map(t => `<li>${t}</li>`).join('')
     const rows = ISLANDS.map((s, i) => {
       const p = this.progress.island(i)
@@ -2099,14 +2137,15 @@ export class Ui {
     <h2 class="modal-title" data-i18n="guide.title"></h2>
     <p class="guide-intro" data-i18n="guide.intro"></p>
     <p class="rule" data-i18n="guide.rule"></p>
-    <h3 class="sub-title" data-i18n="guide.lessons"></h3>
-    <h3 class="sub-title" data-i18n="guide.journey"></h3><p class="guide-journey-totals"></p><ol class="guide-lessons"></ol>
+    <section class="guide-learning"><h3 class="sub-title" data-i18n="guide.journey"></h3><p class="guide-journey-totals"></p><ol class="guide-lessons"></ol></section>
+    <section class="guide-reference" aria-labelledby="guide-reference-heading"><h3 class="sub-title" id="guide-reference-heading" data-i18n="guide.reference"></h3><p class="note" data-i18n="guide.referenceNote"></p><div class="guide-island-reference"></div></section>
     <h3 class="sub-title" data-i18n="guide.tips"></h3>
     <ul class="guide-tips"></ul>
     <section class="report-sheet">
       <h3 class="sub-title" data-i18n="guide.report"></h3>
       <p class="report-meta"><span data-i18n="guide.reportDate"></span>: <span class="rp-date"></span></p>
       <div class="guide-report"></div>
+      <p class="note score-limits" data-i18n="guide.scoreLimits"></p>
       <p class="note guide-privacy" data-i18n="guide.privacy"></p>
       <p class="report-foot"><span data-i18n="guide.reportFoot"></span><span class="report-sign"><span data-i18n="guide.reportSign"></span>: ........................</span></p>
     </section>
