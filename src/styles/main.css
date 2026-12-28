@@ -691,7 +691,7 @@ html[dir='ltr'] .learn-list li { text-align: left; }
 .practice-config-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .practice-config-options .btn { min-width: 0; min-height: 44px; padding: 8px; font-size: .9rem; }
 .practice-config-options .btn[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); outline: 2px solid var(--line); outline-offset: 2px; }
-.practice-config-options [data-practice-topic='all'] { grid-column: 1 / -1; }
+.practice-config-options [data-practice-topic='all'], .practice-config-options [data-practice-topic='kindness'] { grid-column: 1 / -1; }
 .practice-topic-choice { display: flex; width: 100%; gap: 6px; align-items: center; justify-content: space-between; text-align: start; }
 .practice-topic-choice b { min-width: 0; overflow-wrap: anywhere; }
 .practice-topic-choice small { flex: 0 0 auto; border: 1px solid currentColor; border-radius: 999px; padding: 2px 8px; }

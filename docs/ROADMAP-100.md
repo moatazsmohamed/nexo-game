@@ -1,6 +1,6 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–9 were merged into main; 10–15 are implemented and verified in draft PR #64 (not merged/deployed); 16–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–15 were merged into main; 16–21 are proposed in the next draft; 22–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
@@ -28,23 +28,25 @@ Verified implementation head `d431b79d0e0fc7d1b0a951995f045479d1e1ec1d`:
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
-| 10 | Verified draft | Group practice cards by explicit warning-sign taxonomy, with locale-parity test. |
-| 11 | Verified draft | Filter lab by phishing, account protection, privacy and source verification; round sizes and progress agree. |
-| 12 | Verified draft | Choose a short five-card round without changing timed challenge rewards. |
-| 13 | Verified draft | Explain that authenticity cannot be determined from text alone; every ordinary card includes verification advice. |
-| 14 | Verified draft | New fictional QR-code safety cases, no real QR or external URL. |
-| 15 | Verified draft | New fake-support cases with safe prevention and trusted-adult guidance. |
-| 16 | Planned | New app-permission scenarios, age-appropriate and mapped to Permission Port. |
-| 17 | Planned | New privacy settings scenarios, never collecting actual accounts or identifiers. |
-| 18 | Planned | New synthetic AI/deepfake warning-sign cases and source-checking actions. |
-| 19 | Planned | New in-game-purchase and reward-scam teaching cases with no payment flows. |
-| 20 | Planned | New cyberbullying and reporting choices with de-escalation guidance. |
-| 21 | Planned | New password recovery/2FA cases using fictional credentials only. |
+| 10 | Merged | Group practice cards by explicit warning-sign taxonomy, with locale-parity test. |
+| 11 | Merged | Filter lab by phishing, account protection, privacy and source verification; round sizes and progress agree. |
+| 12 | Merged | Choose a short five-card round without changing timed challenge rewards. |
+| 13 | Merged | Explain that authenticity cannot be determined from text alone; every ordinary card includes verification advice. |
+| 14 | Merged | New fictional QR-code safety cases, no real QR or external URL. |
+| 15 | Merged | New fake-support cases with safe prevention and trusted-adult guidance. |
+| 16 | Proposed | New app-permission scenarios, age-appropriate and mapped to Permission Port. |
+| 17 | Proposed | New privacy settings scenarios, never collecting actual accounts or identifiers. |
+| 18 | Proposed | New synthetic AI/deepfake warning-sign cases and source-checking actions. |
+| 19 | Proposed | New in-game-purchase and reward-scam teaching cases with no payment flows. |
+| 20 | Proposed | New cyberbullying and reporting choices with de-escalation guidance. |
+| 21 | Proposed | New password recovery/2FA cases using fictional credentials only. |
 | 22 | Planned | Distinguish suspicious message from proven malicious content in UI and tests. |
 | 23 | Planned | Add tactic explanation versus safe next action as separate lesson fields; locale completeness checks. |
 | 24 | Planned | Add content editor lint for missing answer explanations, real URLs, mismatched IDs and placeholders. |
 
 ### Batch 10–15 acceptance evidence
+
+PR #64 merged normally to main `0b9ea0a1186437a15d912f4fb56fbe76e6462697`; [postmerge CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52318308661) passed. GitHub comparison confirmed zero content differences from tested final head.
 
 Verified implementation head `58d7a72176be44611d96419e03e1360c1038357b`:
 - Fresh locked dependencies, TypeScript, **301 tests in 43 files**, production bundle and PWA build passed.

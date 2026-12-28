@@ -11,7 +11,7 @@ mkdirSync(out, { recursive: true })
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' })
 const assert = (ok, message) => { if (!ok) throw Error(message) }
 let browser
-const cases = process.env.SAFETY_LAB_TIMED_ONLY === '1' ? [] : ['ar','en'].flatMap(locale => [[locale,1280,720],[locale,390,844]])
+const cases = process.env.SAFETY_LAB_TIMED_ONLY === '1' ? [] : ['ar','en'].flatMap(locale => [[locale,1280,720],[locale,390,844]]).filter(([locale,width])=>(!process.env.SAFETY_LAB_LOCALE || process.env.SAFETY_LAB_LOCALE===locale) && (!process.env.SAFETY_LAB_WIDTH || Number(process.env.SAFETY_LAB_WIDTH)===width))
 const source = async locale => {
   // The challenge block contains only checked-in object literals; read the independent fixture
   // without relying on TS's discontinued transpileModule interface in native TypeScript 7.
@@ -38,14 +38,16 @@ async function setup(locale,width,height,unlocked) {
   const context = await browser.newContext({viewport:{width,height},isMobile:width<600,hasTouch:width<600})
   const page = await context.newPage()
   const errors = []
+  const accountRequests = []
   page.on('pageerror',err=>errors.push(String(err)))
+  page.on('request', request=>{if(request.url().includes('/api/accounts')) accountRequests.push(request.url())})
   await context.addInitScript(({locale,unlocked})=> {
     localStorage.setItem('nexo.save',JSON.stringify({version:2,locale,started:true,playerName:'Nexo Test',tutorialDone:true,muted:true,narration:false,quality:'low',autoQuality:false,reducedMotion:true,hints:false,fontScale:1.3,
       islands:unlocked?{mail:{shields:[],letters:[],decisions:['mail-1','mail-2','mail-3','mail-4'],quizBest:5,done:true}}:{}}))
   },{locale,unlocked})
   await page.goto(url)
   await page.waitForFunction(()=>window.__game?.game,null,{timeout:60000})
-  return {context,page,errors}
+  return {context,page,errors,accountRequests}
 }
 const active = (page,screen) => page.waitForSelector(`#ui[data-active-screen="${screen}"] [data-screen="${screen}"].is-active`)
 const click = (page,selector) => page.locator(selector).click()
@@ -69,7 +71,7 @@ try {
   for(const [locale,width,height] of cases){
     const name=`${locale}-${width}x${height}`
     const cards=await practiceSource(locale)
-    const {context,page,errors}=await setup(locale,width,height,false)
+    const {context,page,errors,accountRequests}=await setup(locale,width,height,false)
     // Real title entry opens map before any island is completed.
     await click(page,'[data-screen="title"] [data-action="map"]')
     await active(page,'map')
@@ -77,10 +79,12 @@ try {
     await click(page,'[data-action="practice-challenge"]')
     await active(page,'dialog')
     await page.locator('[data-action="practice-begin"]').waitFor()
-    assert(await page.locator('[data-practice-topic]').count()===5,'topic selector missing')
+    assert(await page.locator('[data-practice-topic]').count()===6,'topic selector missing')
     const caution=locale==='ar'?'مش دليل':'cannot prove'
+    const harmCaution=locale==='ar'?'ممكن تكون مؤذية':'can be harmful'
     assert((await page.locator('.practice-caution').innerText()).includes(caution),'explicit text-alone caution missing')
-    for(const topic of ['all','phishing','account','privacy','source']){
+    assert((await page.locator('.practice-caution').innerText()).includes(harmCaution),'real-message harm caution missing')
+    for(const topic of ['all','phishing','account','privacy','source','kindness']){
       const count=topic==='all'?cards.length:cards.filter(card=>card.category===topic).length
       const display=locale==='ar'?count.toLocaleString('ar-EG'):String(count)
       assert((await page.locator(`[data-practice-topic="${topic}"]`).getAttribute('aria-label')).includes(display),'topic count accessible label mismatch')
@@ -99,6 +103,7 @@ try {
     for(let i=0;i<cards.length;i++){
       const item=await choose(page,cards,i<2)
       if(i<2) missed.push(item)
+      if(item.islandId) assert((await page.locator('[data-practice-island]').getAttribute('data-practice-island'))===item.islandId,'practice lesson island mapping missing')
       assert(await page.locator('.practice-progress').evaluate(el=>el.value)===i+1,'practice progress did not track answered cards')
       assert(await page.locator('.practice-classification').count()===1,'correct classification absent')
       assert((await page.locator('.practice-caution').innerText()).includes(caution),'caution missing on fictional message')
@@ -109,10 +114,10 @@ try {
       }
       await click(page,'[data-action="flow-next"]')
     }
-    assert(seen.size===18,'practice did not traverse all scenarios')
+    assert(seen.size===30,'practice did not traverse all scenarios')
     await page.locator('[data-action="practice-again"]').waitFor()
     assert(await snapshot(page)===before,'practice changed score or progression')
-    assert(await page.evaluate(()=>window.__game.ui.flow.correct)===16,'practice score wrong')
+    assert(await page.evaluate(()=>window.__game.ui.flow.correct)===28,'practice score wrong')
     assert(await page.locator('.practice-review-item').count()===2,'missed review should show two distinct cards')
     for(const item of missed){
       const review=page.locator('.practice-review-item').filter({hasText:item.text})
@@ -145,16 +150,16 @@ try {
     await click(page,'[data-screen="title"] [data-action="practice-title"]')
     await active(page,'dialog')
     await page.locator('[data-action="practice-begin"]').waitFor()
-    await click(page,'[data-practice-topic="privacy"]')
+    await click(page,'[data-practice-topic="kindness"]')
     await click(page,'[data-practice-length="short"]')
-    const privacyCount=cards.filter(card=>card.category==='privacy').length
-    assert(await page.locator('[data-practice-topic="privacy"]').getAttribute('aria-pressed')==='true','privacy filter not selected')
-    assert(privacyCount<5,'privacy corpus should test short-round fewer-than-five boundary')
+    const kindnessCount=cards.filter(card=>card.category==='kindness').length
+    assert(await page.locator('[data-practice-topic="kindness"]').getAttribute('aria-pressed')==='true','kindness filter not selected')
+    assert(kindnessCount<5,'kindness corpus should test short-round fewer-than-five boundary')
     await click(page,'[data-action="practice-begin"]')
-    assert(await page.locator('.practice-progress').getAttribute('max')===String(privacyCount),'short round exceeded small category')
-    for(let i=0;i<privacyCount;i++){
+    assert(await page.locator('.practice-progress').getAttribute('max')===String(kindnessCount),'short round exceeded small category')
+    for(let i=0;i<kindnessCount;i++){
       const item=await choose(page,cards)
-      assert(item.category==='privacy','privacy filter leaked other category')
+      assert(item.category==='kindness','kindness filter leaked other category')
       await click(page,'[data-action="flow-next"]')
     }
     await click(page,'[data-action="practice-exit"]')
@@ -197,11 +202,13 @@ try {
     else await click(page,'[data-action="practice-exit"]')
     await active(page,'title')
     assert(await snapshot(page)===before,'direct practice changed progression')
+    assert(await page.evaluate(()=>localStorage.getItem('nexo.account'))===null && accountRequests.length===0,'guest practice used account storage or API')
     assert(!errors.length,errors.join(';'))
     await context.close()
-    console.log(`${name}: all 18 messages including QR/support; no timeout, 16/18 result, practice review, targeted 2/2 retry, privacy and source topic rounds (up to 5), progress and classification, title shortcut/return, no saves/XP, no overflow or page errors`)
+    console.log(`${name}: all 30 messages including 12 new permission/privacy/AI/purchase/kindness/recovery cases, island mappings; no timeout, 28/30 result, practice review, targeted 2/2 retry, kindness and source topic rounds (up to 5), progress and classification, title shortcut/return, no saves/XP or guest account calls, no overflow or page errors`)
   }
   // Separate synthetic completed-island fixture verifies original timed scoring and timeout.
+  if(process.env.SAFETY_LAB_SKIP_TIMED !== '1') {
   const cards=await source('en')
   const {context,page,errors}=await setup('en',1280,720,true)
   await click(page,'[data-screen="title"] [data-action="play"]')
@@ -232,4 +239,5 @@ try {
   assert(!errors.length,errors.join(';'))
   await context.close()
   console.log('Timed challenge: real 5-second timeout, specific lesson, 11 correct, 110 XP and achievement preserved')
+  }
 } finally { await browser?.close();server.kill('SIGTERM') }
