@@ -1,6 +1,6 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–15 were merged into main; 16–21 are proposed in the next draft; 22–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–15 were merged into main; 16–21 are implemented and verified in draft PR #65 (not merged/deployed); 22–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
@@ -34,12 +34,12 @@ Verified implementation head `d431b79d0e0fc7d1b0a951995f045479d1e1ec1d`:
 | 13 | Merged | Explain that authenticity cannot be determined from text alone; every ordinary card includes verification advice. |
 | 14 | Merged | New fictional QR-code safety cases, no real QR or external URL. |
 | 15 | Merged | New fake-support cases with safe prevention and trusted-adult guidance. |
-| 16 | Proposed | New app-permission scenarios, age-appropriate and mapped to Permission Port. |
-| 17 | Proposed | New privacy settings scenarios, never collecting actual accounts or identifiers. |
-| 18 | Proposed | New synthetic AI/deepfake warning-sign cases and source-checking actions. |
-| 19 | Proposed | New in-game-purchase and reward-scam teaching cases with no payment flows. |
-| 20 | Proposed | New cyberbullying and reporting choices with de-escalation guidance. |
-| 21 | Proposed | New password recovery/2FA cases using fictional credentials only. |
+| 16 | Verified draft | New app-permission scenarios, age-appropriate and mapped to Permission Port. |
+| 17 | Verified draft | New privacy settings scenarios, never collecting actual accounts or identifiers. |
+| 18 | Verified draft | New synthetic AI/deepfake warning-sign cases and source-checking actions. |
+| 19 | Verified draft | New in-game-purchase and reward-scam teaching cases with no payment flows. |
+| 20 | Verified draft | New cyberbullying and reporting choices with de-escalation guidance. |
+| 21 | Verified draft | New password recovery/2FA cases using fictional credentials only. |
 | 22 | Planned | Distinguish suspicious message from proven malicious content in UI and tests. |
 | 23 | Planned | Add tactic explanation versus safe next action as separate lesson fields; locale completeness checks. |
 | 24 | Planned | Add content editor lint for missing answer explanations, real URLs, mismatched IDs and placeholders. |
@@ -53,6 +53,15 @@ Verified implementation head `58d7a72176be44611d96419e03e1360c1038357b`:
 - Four final actual browser cases passed: Egyptian Arabic/English at 1280×720 desktop and 390×844 emulated mobile. Every one of 18 bilingual practice cards (including all six new QR/support scenarios) matched its specific lesson, 16/18 result and two missed-card review, targeted 2/2 replay, translated category counts and pressed state, privacy filter and smaller-than-five round, source filter and exactly five distinct short-round cards, selected-round replay, progress/heading/keyboard and map/title return. Explicit caution present throughout; no save/XP mutation, horizontal overflow or page errors.
 - Existing 12-card timed challenge remained unchanged. Real 5-second timeout, 11 correct, 110 XP and existing achievement verified again, as well as existing in-game map practice return.
 - Exact implementation head [push CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52311217266) and [PR CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52311225510) passed. This roadmap update is documentation-only.
+
+### Batch 16–21 acceptance evidence
+
+Verified implementation head `460f57b5dd2bb385b54a49fd84841001419f12d3`:
+- Locked dependency TypeScript, **301 tests in 43 files**, production/PWA build passed; catalog tests expanded in scope rather than inflating counts.
+- Four final actual browser cases passed: AR/EN at 1280×720 desktop and 390×844 mobile emulation. All 30 fictional cards and 12 new related-island mappings (including Permission Port), 28/30 results, two accurate missed cards and targeted 2/2 replay, five-category counts, kindness two-card and source five-card short practice, progress/classification/heading/keyboard and return paths, caution even when a message is real. No progress/XP mutation, account API requests or account local-storage records in isolated guest mode, horizontal overflow or page errors.
+- Existing 12-card timed mode verified: real 5-second timeout produced the scenario lesson; 11 correct yielded exactly 110 XP and the existing badge. In-game map practice return preserved.
+- Exact implementation [push CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52319311689) and [PR CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52319361011) passed. This roadmap update is documentation-only.
+- Separate showcase remains unchanged. `docs/showcase-refresh-draft.md` is suggested factual copy, not deployment, real-device, privacy-certification or licensing evidence.
 
 ## Progress and lesson guidance (25–38)
 
