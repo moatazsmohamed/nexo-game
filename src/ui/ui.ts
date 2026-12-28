@@ -5,6 +5,7 @@ import type { I18n } from '../engine/i18n'
 import type { Input } from '../engine/input'
 import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
 import { HERO_IDS, isHero } from '../engine/heroes'
+import { PRACTICE_CARDS, PRACTICE_TOPICS, isPracticeTopic, practiceTopicIndices, practiceRoundSize, type PracticeTopic } from '../game/practice-catalog'
 import { practiceSelection, recordPracticeMiss, type PracticeMiss } from '../game/practice-review'
 import { quizReview, type QuizReview } from '../game/quiz-review'
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
@@ -76,6 +77,7 @@ type Flow =
   | { kind: 'quiz'; island: number; qs: { q: Question; opts: Option[] }[]; at: number; correct: number; shownAt: number; answered: boolean; speed: number; missed: QuizReview[] }
   | { kind: 'boss-intro' }
   | { kind: 'boss-quiz'; at: number; opts: Option[]; answered: boolean; ok: boolean }
+  | { kind: 'practice-config'; topic: PracticeTopic; short: boolean }
   | { kind: 'challenge'; at: number; order: number[]; correct: number; answered: boolean; deadline: number; saidFake: boolean; practice: boolean; missed: PracticeMiss[] }
   | { kind: 'challenge-result'; correct: number; total: number; best: number; practice: boolean; missed: PracticeMiss[] }
   | { kind: 'bonus'; island: number; opts: Option[]; answered: boolean; ok: boolean }
@@ -97,6 +99,7 @@ export class Ui {
   private navRepeat = 0
   private lastMethod = ''
   private flow: Flow | null = null
+  private practicePool: number[] = []
   private queue: Flow[] = []
   private owlTimer = 0
   private owlIdle = 18
@@ -636,12 +639,30 @@ export class Ui {
     const seed = Date.now() & 0xffff
     // Practice can start from the map before any island is completed and returns there.
     if (practice && (this.screen === 'map' || this.screen === 'title')) this.push('dialog')
-    this.startFlow({ kind: 'challenge', practice, at: 0, order: shuffled(practiceSelection(CHALLENGE.length, practice ? requested : undefined), seed), correct: 0, answered: false, deadline: performance.now() + CHALLENGE_SECONDS * 1000, saidFake: false, missed: [] })
+    this.startFlow({ kind: 'challenge', practice, at: 0, order: shuffled(practiceSelection(practice ? PRACTICE_CARDS.length : CHALLENGE.length, practice ? requested ?? this.practicePool : undefined), seed), correct: 0, answered: false, deadline: performance.now() + CHALLENGE_SECONDS * 1000, saidFake: false, missed: [] })
+  }
+
+  private openPracticeConfig(): void {
+    this.practicePool = []
+    if (this.screen === 'map' || this.screen === 'title') this.push('dialog')
+    this.startFlow({ kind: 'practice-config', topic: 'all', short: false })
+  }
+
+  private updatePracticeConfig(): void {
+    if (this.flow?.kind !== 'practice-config') return
+    const f = this.flow
+    const candidates = practiceTopicIndices(PRACTICE_CARDS, f.topic)
+    this.qa<HTMLElement>('[data-practice-topic]').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.practiceTopic === f.topic)))
+    this.qa<HTMLElement>('[data-practice-length]').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.practiceLength === (f.short ? 'short' : 'full'))))
+    this.q('.practice-config-count').textContent = this.t('challenge.practice.selectionCount', {n: this.i18n.n(practiceRoundSize(candidates.length, f.short))})
   }
 
   private practiceExit(): void {
-    if ((this.flow?.kind === 'challenge' || this.flow?.kind === 'challenge-result') && this.flow.practice) {
+    if (this.flow?.kind === 'practice-config' || ((this.flow?.kind === 'challenge' || this.flow?.kind === 'challenge-result') && this.flow.practice)) {
       this.flow = null
+      this.practicePool = []
       this.back()
     }
   }
@@ -740,11 +761,15 @@ export class Ui {
           ? `<div class="guardian-strip">${this.guardianFace(f.island)}<div><b>${guardianFor(f.island)!.name[this.i18n.locale]}</b><span>${guardianFor(f.island)!.tip[this.i18n.locale]}</span></div></div>`
           : '')
         + `<div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`
+    } else if (f.kind === 'practice-config') {
+      html = head(this.t('challenge.practice.title'), this.t('challenge.practice.configure'), '🕵️')
+        + `<p class="practice-caution">${this.t('challenge.practice.caution')}</p><fieldset class="practice-config"><legend>${this.t('challenge.practice.topic')}</legend><div class="practice-config-options">${PRACTICE_TOPICS.map(topic => `<button data-nav class="btn" data-action="practice-topic" data-practice-topic="${topic}" aria-pressed="${f.topic === topic}" aria-label="${this.t('challenge.practice.topicCount', {topic: this.t('challenge.practice.topic.' + topic), n: this.i18n.n(practiceTopicIndices(PRACTICE_CARDS, topic).length)})}"><span class="practice-topic-choice"><b>${this.t('challenge.practice.topic.' + topic)}</b><small>${this.i18n.n(practiceTopicIndices(PRACTICE_CARDS, topic).length)}</small></span></button>`).join('')}</div></fieldset>`
+        + `<fieldset class="practice-config"><legend>${this.t('challenge.practice.length')}</legend><div class="practice-config-options"><button data-nav class="btn" data-action="practice-length" data-practice-length="full" aria-pressed="${!f.short}"><span>${this.t('challenge.practice.full')}</span></button><button data-nav class="btn" data-action="practice-length" data-practice-length="short" aria-pressed="${f.short}"><span>${this.t('challenge.practice.short')}</span></button></div></fieldset><p class="practice-config-count" role="status"></p><div class="d-actions"><button data-nav class="btn btn-primary" data-action="practice-begin"><span>${this.t('challenge.practice.begin')}</span></button><button data-nav class="btn" data-action="practice-exit"><span>${this.practiceExitLabel()}</span></button></div>`
     } else if (f.kind === 'challenge') {
-      const item = CHALLENGE[f.order[f.at]]
+      const item = (f.practice ? PRACTICE_CARDS : CHALLENGE)[f.order[f.at]]
       html = head(`${this.t(f.practice ? 'challenge.practice.title' : 'challenge.title')} · ${this.t('challenge.of', { i: this.i18n.n(f.at + 1), n: this.i18n.n(f.order.length) })}`, this.t('challenge.left', { n: this.i18n.n(f.order.length - f.at) }), '🕵️')
         + (f.practice ? '' : `<div class="quiz-timer challenge-timer"><i></i></div>`) + `<p class="d-note challenge-hint"></p>`
-        + `<div class="challenge-msg"><p class="d-question"></p></div>`
+        + (f.practice ? `<p class="practice-caution">${this.t('challenge.practice.caution')}</p><p class="practice-topic-label">${this.t('challenge.practice.topic.' + PRACTICE_CARDS[f.order[f.at]].category)}</p>` : '') + `<div class="challenge-msg"><p class="d-question"></p></div>`
         + `<div class="d-opts-slot"></div><div class="d-feedback"></div>`
         + (f.practice ? `<progress class="practice-progress" max="${f.order.length}" value="${f.at}" aria-label="${this.t('challenge.practice.progress', {done: this.i18n.n(f.at), total: this.i18n.n(f.order.length)})}"></progress><p class="practice-keys controls-help">${this.t('challenge.practice.keys')}</p>` : dots(f.order.length, f.at))
         + (f.practice ? `<div class="d-actions"><button data-nav class="btn" data-action="practice-exit"><span>${this.practiceExitLabel()}</span></button></div>` : '')
@@ -827,7 +852,7 @@ export class Ui {
     if (f.kind === 'challenge-result' && f.practice && f.missed.length) {
       const list = body.querySelector('.practice-review-list')
       for (const miss of f.missed) {
-        const item = CHALLENGE[miss.index]
+        const item = PRACTICE_CARDS[miss.index]
         const row = document.createElement('li')
         row.className = 'quiz-review-item practice-review-item'
         const heading = document.createElement('h4')
@@ -843,13 +868,14 @@ export class Ui {
         list?.append(row)
       }
     }
+    if (f.kind === 'practice-config') this.updatePracticeConfig()
     this.refreshPortraits()
     this.ensureGuardianFaces()
     this.renderOptions(-1)
     if (f.kind === 'challenge') this.renderChallengeButtons()
     this.speak(texts.join('. '))
     requestAnimationFrame(() => {
-      if ((f.kind === 'challenge' || f.kind === 'challenge-result') && f.practice) {
+      if (f.kind === 'practice-config' || ((f.kind === 'challenge' || f.kind === 'challenge-result') && f.practice)) {
         const heading = body.querySelector<HTMLElement>('#dialog-title')
         if (heading) {
           heading.tabIndex = -1
@@ -902,7 +928,7 @@ export class Ui {
   private judgeChallenge(saidFake: boolean): void {
     const f = this.flow
     if (!f || f.kind !== 'challenge' || f.answered) return
-    const item = CHALLENGE[f.order[f.at]]
+    const item = (f.practice ? PRACTICE_CARDS : CHALLENGE)[f.order[f.at]]
     const right = saidFake === item.fake
     f.answered = true
     f.saidFake = saidFake
@@ -1556,8 +1582,30 @@ export class Ui {
       case 'challenge': this.startChallenge(); break
       case 'challenge-again': this.startChallenge(); break
       case 'practice-title':
-      case 'practice-challenge':
+      case 'practice-challenge': this.openPracticeConfig(); break
       case 'practice-again': this.startChallenge(true); break
+      case 'practice-topic': {
+        if (this.flow?.kind === 'practice-config' && isPracticeTopic(target.dataset.practiceTopic)) {
+          this.flow.topic = target.dataset.practiceTopic
+          this.updatePracticeConfig()
+        }
+        break
+      }
+      case 'practice-length': {
+        if (this.flow?.kind === 'practice-config' && (target.dataset.practiceLength === 'short' || target.dataset.practiceLength === 'full')) {
+          this.flow.short = target.dataset.practiceLength === 'short'
+          this.updatePracticeConfig()
+        }
+        break
+      }
+      case 'practice-begin': {
+        if (this.flow?.kind === 'practice-config') {
+          const pool = practiceTopicIndices(PRACTICE_CARDS, this.flow.topic)
+          this.practicePool = shuffled(pool, Date.now() & 0xffff).slice(0, practiceRoundSize(pool.length, this.flow.short))
+          if (this.practicePool.length) this.startChallenge(true)
+        }
+        break
+      }
       case 'practice-missed': {
         if (this.flow?.kind === 'challenge-result' && this.flow.practice && this.flow.missed.length)
           this.startChallenge(true, this.flow.missed.map(miss => miss.index))
@@ -1634,7 +1682,7 @@ export class Ui {
       }
       return
     }
-    if (this.screen === 'dialog' && !typing && (this.flow?.kind === 'challenge' || this.flow?.kind === 'challenge-result') && this.flow.practice) {
+    if (this.screen === 'dialog' && !typing && (this.flow?.kind === 'practice-config' || ((this.flow?.kind === 'challenge' || this.flow?.kind === 'challenge-result') && this.flow.practice))) {
       if (e.code === 'Escape') {
         e.preventDefault()
         this.input.consume('pause')

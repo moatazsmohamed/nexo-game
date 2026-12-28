@@ -683,3 +683,20 @@ html[dir='ltr'] .learn-list li { text-align: left; }
 .practice-progress { width: 100%; height: 13px; accent-color: var(--accent-2); display: block; margin-block: 14px 8px; }
 .practice-keys { font-size: .78rem; color: var(--panel-text); text-align: center; margin-block: 6px; }
 .practice-classification { font-weight: 800; }
+
+
+/* Topic/length choices remain real buttons, with text and an explicit pressed state. */
+.practice-config { margin: 10px 0; min-width: 0; border: 1px solid var(--ink-soft); border-radius: 12px; padding: 10px; }
+.practice-config legend { font-weight: 800; color: var(--panel-text); }
+.practice-config-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.practice-config-options .btn { min-width: 0; min-height: 44px; padding: 8px; font-size: .9rem; }
+.practice-config-options .btn[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); outline: 2px solid var(--line); outline-offset: 2px; }
+.practice-config-options [data-practice-topic='all'] { grid-column: 1 / -1; }
+.practice-topic-choice { display: flex; width: 100%; gap: 6px; align-items: center; justify-content: space-between; text-align: start; }
+.practice-topic-choice b { min-width: 0; overflow-wrap: anywhere; }
+.practice-topic-choice small { flex: 0 0 auto; border: 1px solid currentColor; border-radius: 999px; padding: 2px 8px; }
+.practice-config-options .btn[aria-pressed='true']::after { content: '✓'; margin-inline-start: 5px; font-weight: 800; }
+
+.practice-config-count, .practice-topic-label, .practice-caution { text-align: center; color: var(--panel-text); margin-block: 8px; }
+.practice-config-count, .practice-topic-label { font-weight: 800; font-size: .85rem; }
+.practice-caution { font-size: .85rem; border-block-start: 1px solid var(--ink-soft); padding-block-start: 7px; }

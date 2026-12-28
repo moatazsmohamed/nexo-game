@@ -1,20 +1,22 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–2 were merged into main; 3–9 are implemented and verified in draft PR #63 (not merged/deployed); 10–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–9 were merged into main; 10–15 are implemented and verified in draft PR #64 (not merged/deployed); 16–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
 | 1 | Merged | Quiz mistake review, focus and HUD isolation. PR #61, main aa978d33; 292 tests, production build and four AR/EN desktop/mobile quiz flows; main CI passed. |
 | 2 | Merged | Untimed 12-message Digital Safety Lab, specific bilingual feedback, no practice rewards, original timed mode retained. PR #62, main 0d3b0e4; 295 tests, production build and four AR/EN desktop/mobile practice flows plus genuine 5-second timed miss and 110 XP/badge; main CI passed. |
-| 3 | Verified draft | Practice recap lists only missed messages, the selected/correct classification and existing lesson; two distinct missed cards asserted in browser. |
-| 4 | Verified draft | Retry only missed messages, then retry all; browser proves two-card subset, 2/2 score and no stale review. |
-| 5 | Verified draft | Explicit correct classification after each practice answer in both languages; browser matches feedback and classification. |
-| 6 | Verified draft | Labeled semantic completion meter updates on every answer and uses actual round length, not a timer. |
-| 7 | Verified draft | Keyboard 1/2 classification, Escape return and heading focus; actual desktop keyboard interaction verified. |
-| 8 | Verified draft | Direct title entry into untimed lab and return to originating title/map, while retaining in-game map entry. |
-| 9 | Verified draft | Numeric results for perfect and partial rounds, including targeted retries; practice score/XP/save isolation verified. |
+| 3 | Merged | Practice recap lists only missed messages, the selected/correct classification and existing lesson; two distinct missed cards asserted in browser. |
+| 4 | Merged | Retry only missed messages, then retry all; browser proves two-card subset, 2/2 score and no stale review. |
+| 5 | Merged | Explicit correct classification after each practice answer in both languages; browser matches feedback and classification. |
+| 6 | Merged | Labeled semantic completion meter updates on every answer and uses actual round length, not a timer. |
+| 7 | Merged | Keyboard 1/2 classification, Escape return and heading focus; actual desktop keyboard interaction verified. |
+| 8 | Merged | Direct title entry into untimed lab and return to originating title/map, while retaining in-game map entry. |
+| 9 | Merged | Numeric results for perfect and partial rounds, including targeted retries; practice score/XP/save isolation verified. |
 
 ### Batch 3–9 acceptance evidence
+
+PR #63 merged normally to main `74cfb41852173e8976aada6524edd92488fd3bdb`; [postmerge CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52309528388) passed and GitHub comparison confirmed no content difference from the tested final head.
 
 Verified implementation head `d431b79d0e0fc7d1b0a951995f045479d1e1ec1d`:
 - Locked dependency TypeScript, **297 tests in 42 files**, production build and PWA passed.
@@ -26,12 +28,12 @@ Verified implementation head `d431b79d0e0fc7d1b0a951995f045479d1e1ec1d`:
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
-| 10 | Planned | Group practice cards by explicit warning-sign taxonomy, with locale-parity test. |
-| 11 | Planned | Filter lab by phishing, account protection, privacy and source verification; round sizes and progress agree. |
-| 12 | Planned | Choose a short five-card round without changing timed challenge rewards. |
-| 13 | Planned | Explain that authenticity cannot be determined from text alone; every ordinary card includes verification advice. |
-| 14 | Planned | New fictional QR-code safety cases, no real QR or external URL. |
-| 15 | Planned | New fake-support cases with safe prevention and trusted-adult guidance. |
+| 10 | Verified draft | Group practice cards by explicit warning-sign taxonomy, with locale-parity test. |
+| 11 | Verified draft | Filter lab by phishing, account protection, privacy and source verification; round sizes and progress agree. |
+| 12 | Verified draft | Choose a short five-card round without changing timed challenge rewards. |
+| 13 | Verified draft | Explain that authenticity cannot be determined from text alone; every ordinary card includes verification advice. |
+| 14 | Verified draft | New fictional QR-code safety cases, no real QR or external URL. |
+| 15 | Verified draft | New fake-support cases with safe prevention and trusted-adult guidance. |
 | 16 | Planned | New app-permission scenarios, age-appropriate and mapped to Permission Port. |
 | 17 | Planned | New privacy settings scenarios, never collecting actual accounts or identifiers. |
 | 18 | Planned | New synthetic AI/deepfake warning-sign cases and source-checking actions. |
@@ -41,6 +43,14 @@ Verified implementation head `d431b79d0e0fc7d1b0a951995f045479d1e1ec1d`:
 | 22 | Planned | Distinguish suspicious message from proven malicious content in UI and tests. |
 | 23 | Planned | Add tactic explanation versus safe next action as separate lesson fields; locale completeness checks. |
 | 24 | Planned | Add content editor lint for missing answer explanations, real URLs, mismatched IDs and placeholders. |
+
+### Batch 10–15 acceptance evidence
+
+Verified implementation head `58d7a72176be44611d96419e03e1360c1038357b`:
+- Fresh locked dependencies, TypeScript, **301 tests in 43 files**, production bundle and PWA build passed.
+- Four final actual browser cases passed: Egyptian Arabic/English at 1280×720 desktop and 390×844 emulated mobile. Every one of 18 bilingual practice cards (including all six new QR/support scenarios) matched its specific lesson, 16/18 result and two missed-card review, targeted 2/2 replay, translated category counts and pressed state, privacy filter and smaller-than-five round, source filter and exactly five distinct short-round cards, selected-round replay, progress/heading/keyboard and map/title return. Explicit caution present throughout; no save/XP mutation, horizontal overflow or page errors.
+- Existing 12-card timed challenge remained unchanged. Real 5-second timeout, 11 correct, 110 XP and existing achievement verified again, as well as existing in-game map practice return.
+- Exact implementation head [push CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52311217266) and [PR CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52311225510) passed. This roadmap update is documentation-only.
 
 ## Progress and lesson guidance (25–38)
 
