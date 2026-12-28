@@ -78,7 +78,13 @@ try {
     await active(page,'dialog')
     await page.locator('[data-action="practice-begin"]').waitFor()
     assert(await page.locator('[data-practice-topic]').count()===5,'topic selector missing')
-    assert((await page.locator('.practice-caution').innerText()).length>30,'source verification caution missing')
+    const caution=locale==='ar'?'مش دليل':'cannot prove'
+    assert((await page.locator('.practice-caution').innerText()).includes(caution),'explicit text-alone caution missing')
+    for(const topic of ['all','phishing','account','privacy','source']){
+      const count=topic==='all'?cards.length:cards.filter(card=>card.category===topic).length
+      const display=locale==='ar'?count.toLocaleString('ar-EG'):String(count)
+      assert((await page.locator(`[data-practice-topic="${topic}"]`).getAttribute('aria-label')).includes(display),'topic count accessible label mismatch')
+    }
     await page.screenshot({path:`${out}/${name}-config.png`})
     await click(page,'[data-action="practice-begin"]')
     assert(!await page.locator('.challenge-timer').count(),'practice renders timer')
@@ -95,6 +101,7 @@ try {
       if(i<2) missed.push(item)
       assert(await page.locator('.practice-progress').evaluate(el=>el.value)===i+1,'practice progress did not track answered cards')
       assert(await page.locator('.practice-classification').count()===1,'correct classification absent')
+      assert((await page.locator('.practice-caution').innerText()).includes(caution),'caution missing on fictional message')
       seen.add(item.text)
       if(i===0){
         await page.locator('.d-feedback .fb').scrollIntoViewIfNeeded()
@@ -159,11 +166,13 @@ try {
     await page.screenshot({path:`${out}/${name}-short-config.png`})
     await click(page,'[data-action="practice-begin"]')
     assert(await page.locator('.practice-progress').getAttribute('max')==='5','short round did not cap to five')
+    const shortSeen=new Set()
     if(width>=600){
       await page.locator('.challenge-msg .d-question').waitFor({state:'visible'})
       const itemText=await page.locator('.challenge-msg .d-question').textContent()
       const item=cards.find(card=>card.text===itemText)
       assert(item && item.category==='source','direct short entry message incorrect: '+JSON.stringify(itemText))
+      shortSeen.add(item.id)
       await page.keyboard.press(item.fake?'Digit1':'Digit2')
       await page.locator('.d-feedback .fb-right').waitFor()
       assert(await page.locator('.practice-progress').evaluate(el=>el.value)===1,'keyboard answer not recorded')
@@ -171,14 +180,17 @@ try {
     }else {
       const first=await choose(page,cards)
       assert(first.category==='source','short mode leaked category')
+      shortSeen.add(first.id)
       await click(page,'[data-action="flow-next"]')
     }
     for(let i=1;i<5;i++){
       const item=await choose(page,cards)
       assert(item.category==='source','short mode leaked category')
+      shortSeen.add(item.id)
       await click(page,'[data-action="flow-next"]')
     }
     assert(await page.evaluate(()=>window.__game.ui.flow.correct)===5,'short round score wrong')
+    assert(shortSeen.size===5,'short round repeated a practice card')
     await click(page,'[data-action="practice-again"]')
     assert(await page.locator('.practice-progress').getAttribute('max')==='5','replay lost selected round')
     if(width>=600) await page.keyboard.press('Escape')

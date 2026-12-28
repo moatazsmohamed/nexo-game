@@ -101,7 +101,7 @@ describe('content parity between Arabic and English', () => {
 
   it('has translated no-timer practice labels', () => {
     const keys = Object.keys(ar).filter(key => key.startsWith('challenge.practice.'))
-    expect(keys).toHaveLength(28)
+    expect(keys).toHaveLength(29)
     for (const key of keys) expect(en[key as keyof typeof en]).toBeTruthy()
   })
 

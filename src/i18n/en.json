@@ -231,6 +231,7 @@
   "challenge.practice.short": "Short (up to 5)",
   "challenge.practice.selectionCount": "{n} fictional messages • no timer or XP",
   "challenge.practice.begin": "Start practice",
+  "challenge.practice.topicCount": "{topic}, {n} messages",
   "challenge.title": "Haku's challenge",
   "challenge.open": "Play Haku's challenge",
   "challenge.locked": "Finish one island first to unlock Haku's challenge.",

@@ -231,6 +231,7 @@
   "challenge.practice.short": "مختصر (لحد ٥ رسايل)",
   "challenge.practice.selectionCount": "{n} رسالة خيالية • من غير مؤقت أو نقاط",
   "challenge.practice.begin": "ابدأ التدريب",
+  "challenge.practice.topicCount": "{topic}، {n} رسالة",
   "challenge.title": "تحدي هاكو",
   "challenge.open": "العب تحدي هاكو",
   "challenge.locked": "خلّص جزيرة الأول عشان تفتح تحديات هاكو.",
