@@ -137,7 +137,7 @@ img { display: block; }
 .is-hidden { display: none !important; }
 
 /* ─── Screens ───────────────────────────────────────────────────────────── */
-.screen { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 0.25s ease, visibility 0s linear 0.25s; }
+.screen { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 0.25s ease; }
 .screen.is-active { opacity: 1; visibility: visible; transition: opacity 0.25s ease; }
 .screen.is-active :is(button, input, .modal, .owl-bubble) { pointer-events: auto; }
 /* Isolate HUD descendants (including the z-indexed emote strip) below every modal.
@@ -533,12 +533,12 @@ body.can-talk .touch-talk { opacity: 1; animation: pulse 1.2s ease-in-out infini
   .map-stars i { width: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0s !important; }
 }
-body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration: 0.01ms !important; transition-duration: 0s !important; }
 /* The same, for a device whose system setting asks for less motion. */
 @media (prefers-reduced-motion: reduce) {
-  body *, body *::before, body *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  body *, body *::before, body *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
 }
 
 /* The report sheet: a date line on screen, and a signature line once it is on paper. */
@@ -556,6 +556,7 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   /* Report only: the lessons, the tips and the guide's own title stay off the sheet. */
   body.print-report-only .screen-guide .modal-title,
   body.print-report-only .screen-guide .guide-intro,
+  body.print-report-only .screen-guide .control-instructions,
   body.print-report-only .screen-guide .rule,
   body.print-report-only .screen-guide .guide-learning,
   body.print-report-only .screen-guide .guide-reference,
@@ -741,3 +742,10 @@ html[dir='ltr'] .learn-list li { text-align: left; }
   .guide-island-reference details { break-inside: avoid; }
   .guide-island-reference details > :not(summary) { display: block !important; }
 }
+
+/* Input instructions are text rather than ambiguous controller glyphs alone. */
+.control-instructions { padding: 0.8rem 1rem; border: 2px solid var(--accent); border-radius: 14px; margin-block: 0.8rem; }
+.control-instructions h3 { margin: 0 0 0.35rem; font-size: 1rem; }
+.control-instructions p { margin: 0.35rem 0; font-size: 0.9em; }
+.control-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.d-speak:focus-visible { outline: 3px dashed var(--accent-2); outline-offset: 3px; }
