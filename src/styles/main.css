@@ -700,3 +700,14 @@ html[dir='ltr'] .learn-list li { text-align: left; }
 .practice-config-count, .practice-topic-label, .practice-caution { text-align: center; color: var(--panel-text); margin-block: 8px; }
 .practice-config-count, .practice-topic-label { font-weight: 800; font-size: .85rem; }
 .practice-caution { font-size: .85rem; border-block-start: 1px solid var(--ink-soft); padding-block-start: 7px; }
+
+/* Read-only lesson guidance; rows span the complete map card grid at all widths. */
+.map-recommendation { font-weight: 800; color: var(--panel-text); margin: .45rem 0; overflow-wrap: anywhere; }
+.map-guidance { grid-column: 1 / -1; text-align: start; font-size: .82rem; overflow-wrap: anywhere; background: var(--panel); padding: 8px; border-radius: 8px; }
+.map-guidance p { margin: 0 0 4px; font-weight: 800; }
+.map-star-requirements { list-style: none; padding: 0; margin: 0; display: grid; gap: 3px; }
+.map-node.is-locked:has(.map-guidance) { opacity: 1; filter: none; }
+.practice-assessment { border-block-start: 1px solid currentColor; padding-block-start: .4rem; }
+.practice-next-action { text-align: start; }
+
+.practice-explanation-label { display: block; margin-block: .5rem .15rem; text-align: start; font-size: .9em; }

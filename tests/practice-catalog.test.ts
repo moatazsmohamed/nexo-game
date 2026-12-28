@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as AR from '../src/game/content.ar'
 import * as EN from '../src/game/content.en'
+import { lintPracticeContent } from '../src/game/practice-content-lint'
 import { practiceCatalog, PRACTICE_TOPICS, isPracticeTopic, practiceTopicIndices, practiceRoundSize, EXTRA_PRACTICE_AR, EXTRA_PRACTICE_EN } from '../src/game/practice-catalog'
 
 describe('practice-only safety topic catalog', () => {
@@ -55,4 +56,12 @@ describe('practice-only safety topic catalog', () => {
     expect(practiceRoundSize(30, false)).toBe(30)
     expect(practiceRoundSize(0, true)).toBe(0)
   })
+})
+
+it('lints all bilingual practice lessons, actions and metadata and rejects broken fixtures',()=> {
+  const ar=practiceCatalog(AR.CHALLENGE,'ar'), en=practiceCatalog(EN.CHALLENGE,'en')
+  expect(lintPracticeContent(ar,en)).toEqual([])
+  expect(lintPracticeContent(ar,[{...en[0],id:'changed',lesson:'https://example.com'},...en.slice(1)])).toEqual(expect.arrayContaining(['locale metadata mismatch','en: invalid lesson changed','en: invalid action changed']))
+  expect(lintPracticeContent(ar,[{...en[0],lesson:'TODO'},...en.slice(1)])).toContain('en: invalid lesson '+en[0].id)
+  expect(lintPracticeContent(ar,en,{})).toHaveLength(60)
 })

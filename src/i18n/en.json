@@ -434,5 +434,22 @@
   "emote.group": "Moves",
   "emote.wave": "Wave",
   "emote.cheer": "Cheer",
-  "emote.spin": "Spin"
+  "emote.spin": "Spin",
+  "challenge.practice.why": "Why this choice",
+  "challenge.practice.action": "What to do next",
+  "challenge.practice.cautionAssessment": "Warning sign in this fictional situation, not proof of fraud.",
+  "challenge.practice.ordinaryAssessment": "No obvious warning sign in this fictional situation, not proof of safety.",
+  "map.recommended": "Recommended next: {island}",
+  "map.allCompleted": "All island lessons completed. Revisit a lesson to improve your stars.",
+  "map.prerequisite": "First finish {island}.",
+  "map.star.complete": "Complete lesson: {state}",
+  "map.star.perfect": "Perfect quiz: {state}",
+  "map.star.letters": "Golden letters: {state}",
+  "map.star.earned": "Earned",
+  "map.star.pending": "After completing the lesson",
+  "map.star.moments": "{n} moments left · {quiz}",
+  "map.star.quizTaken": "Quiz taken",
+  "map.star.quizNeeded": "Take the quiz",
+  "map.star.quizRemaining": "{n} more correct answers for a perfect quiz",
+  "map.star.letterRemaining": "{n} letters left"
 }

@@ -1,6 +1,6 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–15 were merged into main; 16–21 are implemented and verified in draft PR #65 (not merged/deployed); 22–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–21 were merged into main; 22–27 are implemented and verified in draft PR #66; 28–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
@@ -34,15 +34,15 @@ Verified implementation head `d431b79d0e0fc7d1b0a951995f045479d1e1ec1d`:
 | 13 | Merged | Explain that authenticity cannot be determined from text alone; every ordinary card includes verification advice. |
 | 14 | Merged | New fictional QR-code safety cases, no real QR or external URL. |
 | 15 | Merged | New fake-support cases with safe prevention and trusted-adult guidance. |
-| 16 | Verified draft | New app-permission scenarios, age-appropriate and mapped to Permission Port. |
-| 17 | Verified draft | New privacy settings scenarios, never collecting actual accounts or identifiers. |
-| 18 | Verified draft | New synthetic AI/deepfake warning-sign cases and source-checking actions. |
-| 19 | Verified draft | New in-game-purchase and reward-scam teaching cases with no payment flows. |
-| 20 | Verified draft | New cyberbullying and reporting choices with de-escalation guidance. |
-| 21 | Verified draft | New password recovery/2FA cases using fictional credentials only. |
-| 22 | Planned | Distinguish suspicious message from proven malicious content in UI and tests. |
-| 23 | Planned | Add tactic explanation versus safe next action as separate lesson fields; locale completeness checks. |
-| 24 | Planned | Add content editor lint for missing answer explanations, real URLs, mismatched IDs and placeholders. |
+| 16 | Merged | New app-permission scenarios, age-appropriate and mapped to Permission Port. |
+| 17 | Merged | New privacy settings scenarios, never collecting actual accounts or identifiers. |
+| 18 | Merged | New synthetic AI/deepfake warning-sign cases and source-checking actions. |
+| 19 | Merged | New in-game-purchase and reward-scam teaching cases with no payment flows. |
+| 20 | Merged | New cyberbullying and reporting choices with de-escalation guidance. |
+| 21 | Merged | New password recovery/2FA cases using fictional credentials only. |
+| 22 | Verified draft | Distinguish suspicious message from proven malicious content in UI and tests. |
+| 23 | Verified draft | Add tactic explanation versus safe next action as separate lesson fields; locale completeness checks. |
+| 24 | Verified draft | Add content editor lint for missing answer explanations, real URLs, mismatched IDs and placeholders. |
 
 ### Batch 10–15 acceptance evidence
 
@@ -56,6 +56,8 @@ Verified implementation head `58d7a72176be44611d96419e03e1360c1038357b`:
 
 ### Batch 16–21 acceptance evidence
 
+PR #65 merged normally to main `86d83385912c213f29420848fa2647ee2174c1f8`; [postmerge CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52321570325) passed; zero file differences from verified head.
+
 Verified implementation head `460f57b5dd2bb385b54a49fd84841001419f12d3`:
 - Locked dependency TypeScript, **301 tests in 43 files**, production/PWA build passed; catalog tests expanded in scope rather than inflating counts.
 - Four final actual browser cases passed: AR/EN at 1280×720 desktop and 390×844 mobile emulation. All 30 fictional cards and 12 new related-island mappings (including Permission Port), 28/30 results, two accurate missed cards and targeted 2/2 replay, five-category counts, kindness two-card and source five-card short practice, progress/classification/heading/keyboard and return paths, caution even when a message is real. No progress/XP mutation, account API requests or account local-storage records in isolated guest mode, horizontal overflow or page errors.
@@ -63,13 +65,21 @@ Verified implementation head `460f57b5dd2bb385b54a49fd84841001419f12d3`:
 - Exact implementation [push CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52319311689) and [PR CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52319361011) passed. This roadmap update is documentation-only.
 - Separate showcase remains unchanged. `docs/showcase-refresh-draft.md` is suggested factual copy, not deployment, real-device, privacy-certification or licensing evidence.
 
+### Batch 22–27 acceptance evidence
+
+Verified application head `07c3f36ccc8cfe870a1e8c90f5a15db7c953bf76`:
+- Locked dependencies, TypeScript, **304 tests in 44 files**, production bundle and PWA build passed. Content lint validates the 30 bilingual lesson/action pairs, duplicate/mismatched IDs, missing fields and fixture URLs/placeholders. Map helper tests match existing completion, unlock and star rules including legacy completion.
+- All four actual browser cases passed (AR/EN at 1280×720 desktop and 390×844 mobile emulation); all 30 scenarios matched explanation, safe action and caution/not-proof classification, two missed-card recap and targeted replay; initial map recommendation, eight locked prerequisites and three star requirements. No practice XP/save mutation, guest account requests, horizontal dialog overflow or page errors.
+- Separate actual timed browser case scrolled completed star requirements into view: recommendation advanced to island two; seven locked prerequisites now reference island two; earned completion/perfect quiz labels verified with actual visible DOM and screenshot. Original timed mode: real 5-second timeout, 11/12, 110 XP and existing badge unchanged; gameplay map return remained intact.
+- [Push CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52322675722) and [PR CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52322686962) passed on application head. Final test-only adjustment waits for visible completed map row and reads exact label rather than transition-time innerText; no application code changed.
+
 ## Progress and lesson guidance (25–38)
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
-| 25 | Planned | Learning map shows next recommended topic based on explicit current progression, without new tracking. |
-| 26 | Planned | Add clear locked-island reason and prerequisites without changing unlock rules. |
-| 27 | Planned | Show which existing requirement remains for each island star. |
+| 25 | Verified draft | Learning map shows next recommended topic based on explicit current progression, without new tracking. |
+| 26 | Verified draft | Add clear locked-island reason and prerequisites without changing unlock rules. |
+| 27 | Verified draft | Show which existing requirement remains for each island star. |
 | 28 | Planned | Replay completed decisions directly from map without awarding duplicate decision XP. |
 | 29 | Planned | Add safe quick-access quiz review for already completed island using existing content, no rewards. |
 | 30 | Planned | Separate exploration, assessment and extra practice labels consistently in all menus. |
