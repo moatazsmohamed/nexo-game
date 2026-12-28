@@ -140,6 +140,11 @@ img { display: block; }
 .screen { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 0.25s ease, visibility 0s linear 0.25s; }
 .screen.is-active { opacity: 1; visibility: visible; transition: opacity 0.25s ease; }
 .screen.is-active :is(button, input, .modal, .owl-bubble) { pointer-events: auto; }
+/* Isolate HUD descendants (including the z-indexed emote strip) below every modal.
+   Dialogs keep progress indicators as a backdrop, but hide inert gameplay controls. */
+.screen-hud { isolation: isolate; z-index: 0; }
+.screen-modal { z-index: 1; }
+#ui[data-active-screen='dialog'] .screen-hud :is(.hud-top-left button, .hud-emotes, .touch, .hud-prompt, .owl-bubble) { visibility: hidden; }
 
 /* Panels share one look per theme. */
 .panel, .modal, .hud-player, .hud-place, .hud-compass, .hud-stars, .hud-btn, .hud-prompt, .owl-bubble, .hint, .toast, .hud-boss, .chip {

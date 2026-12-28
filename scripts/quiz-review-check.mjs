@@ -19,7 +19,8 @@ try {
     executablePath: process.env.CHROMIUM_PATH || undefined,
     args: ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   })
-  for (const [locale, width, height] of [['ar', 1280, 720], ['en', 390, 844]]) {
+  for (const [locale, width, height] of ['ar', 'en'].flatMap(locale => [[locale, 1280, 720], [locale, 390, 844]])) {
+    const name = `${locale}-${width}x${height}`
     const context = await browser.newContext({ viewport: { width, height }, isMobile: width < 600, hasTouch: width < 600 })
     const page = await context.newPage()
     const errors = []
@@ -35,7 +36,8 @@ try {
     await page.goto(url)
     await page.waitForFunction(() => window.__game?.game, null, { timeout: 60_000 })
     await page.locator('[data-screen="title"] [data-action="play"]').click()
-    await page.waitForSelector('[data-screen="hud"].is-active')
+    await page.waitForSelector('#ui[data-active-screen="hud"] [data-screen="hud"].is-active')
+    assert(await page.locator('.hud-emotes button').first().isVisible(), 'emote control missing during gameplay')
     await page.evaluate(() => {
       const { ui, game } = window.__game
       game.mode = 'dialog'
@@ -68,22 +70,52 @@ try {
       direction: document.documentElement.dir,
       focused: document.activeElement.id,
       overflow: document.querySelector('.dialog-card').scrollWidth > document.querySelector('.dialog-card').clientWidth + 2,
+      hudInert: document.querySelector('.screen-hud').inert,
+      hudHidden: [...document.querySelectorAll('.screen-hud :is(.hud-top-left button, .hud-emotes button, .touch button)')].every(el => getComputedStyle(el).visibility === 'hidden' || !el.getClientRects().length),
+      modalAboveHud: Number(getComputedStyle(document.querySelector('.screen-dialog')).zIndex) > Number(getComputedStyle(document.querySelector('.screen-hud')).zIndex),
+      hudIsolated: getComputedStyle(document.querySelector('.screen-hud')).isolation === 'isolate',
     }))
     assert(layout.direction === (locale === 'ar' ? 'rtl' : 'ltr'), 'wrong direction')
     assert(!layout.overflow, 'dialog horizontal overflow')
     assert(layout.focused === 'dialog-title', 'review heading should receive focus')
+    assert(layout.hudInert && layout.hudHidden && layout.modalAboveHud && layout.hudIsolated, 'gameplay HUD should be hidden/inert behind the dialog')
     await page.evaluate(() => document.fonts.ready)
-    await page.screenshot({ path: `${out}/${locale}-result.png` })
-    await page.locator('.quiz-review').scrollIntoViewIfNeeded()
-    await page.screenshot({ path: `${out}/${locale}-review.png` })
-    await page.locator('[data-action="quiz-retake"]').click()
+    const fullyVisible = async locator => {
+      await locator.scrollIntoViewIfNeeded()
+      return locator.evaluate(el => {
+        const box = el.getBoundingClientRect()
+        const card = el.closest('.dialog-card').getBoundingClientRect()
+        return box.top >= Math.max(0, card.top) - 1 && box.bottom <= Math.min(innerHeight, card.bottom) + 1 &&
+               box.left >= Math.max(0, card.left) - 1 && box.right <= Math.min(innerWidth, card.right) + 1
+      })
+    }
+    assert(await fullyVisible(page.locator('#dialog-title')), 'score heading clipped')
+    await page.screenshot({ path: `${out}/${name}-result.png` })
+    for (const answer of await page.locator('.quiz-review-correct').all()) {
+      assert(await fullyVisible(answer), 'correct answer is not fully reachable by scrolling')
+      const lesson = answer.locator('xpath=following-sibling::p[1]')
+      assert(await fullyVisible(lesson), 'correct-answer explanation is clipped')
+    }
+    await page.locator('.quiz-review-correct').first().scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `${out}/${name}-review.png` })
+    const retake = page.locator('[data-action="quiz-retake"]')
+    assert(await fullyVisible(retake), 'retake action not reachable by scrolling')
+    await retake.click()
     await solve(0)
     assert(await page.locator('.quiz-review').count() === 0, 'review leaked into a perfect retake')
     assert(await page.locator('[data-action="bonus"]').count() === 1, 'perfect retake should retain bonus button')
     assert(!await page.evaluate(() => localStorage.getItem('nexo.save').includes('missed')), 'review must not persist')
+    for (let index = 0; index < 2; index++) {
+      const resume = page.locator('.screen-dialog.is-active [data-action="flow-close"]:visible').first()
+      if (await resume.count()) await resume.click()
+    }
+    await page.waitForSelector('#ui[data-active-screen="hud"] [data-screen="hud"].is-active')
+    await page.locator('.hud-emotes button').first().waitFor({ state: 'visible' })
+    assert(await page.locator('.hud-emotes button').first().isVisible(), 'emote control did not return to gameplay')
+    assert(!await page.locator('.screen-hud').evaluate(el => el.inert), 'HUD remained inert after dialog')
     assert(!errors.length, errors.join('; '))
     await context.close()
-    console.log(`${locale} ${width}x${height}: two accurate review cards, ${layout.direction}, focus, no horizontal overflow, perfect retake resets, no persistence`)
+    console.log(`${locale} ${width}x${height}: two accurate review cards, ${layout.direction}, focus, no horizontal overflow or HUD overlap, scroll reaches correction and retake, perfect retake resets, HUD restored, no persistence`)
   }
 } finally {
   await browser?.close()
