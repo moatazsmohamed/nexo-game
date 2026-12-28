@@ -955,7 +955,7 @@ export class Ui {
       panel?.append(choice)
       if (panel) this.appendPracticeGuidance(panel, PRACTICE_CARDS[f.order[f.at]].id, item.fake)
     }
-    this.speak(item.lesson)
+    this.speak(f.practice ? item.lesson + '. ' + practiceAction(PRACTICE_CARDS[f.order[f.at]].id, this.i18n.locale) : item.lesson)
     this.renderChallengeButtons()
     requestAnimationFrame(() => this.q<HTMLElement>('.d-feedback .btn')?.focus({ preventScroll: true }))
   }
@@ -975,7 +975,8 @@ export class Ui {
     const why = panel.classList.contains('practice-review-item') ? panel.querySelector('p:nth-of-type(3)') : lesson
     if (why) {
       const title = document.createElement('strong')
-      title.textContent = this.t('challenge.practice.why') + ' '
+      title.className = 'practice-explanation-label'
+      title.textContent = this.t('challenge.practice.why')
       why.before(title)
       why.classList.add('practice-explanation')
     }

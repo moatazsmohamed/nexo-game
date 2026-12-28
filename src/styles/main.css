@@ -709,3 +709,5 @@ html[dir='ltr'] .learn-list li { text-align: left; }
 .map-node.is-locked:has(.map-guidance) { opacity: 1; filter: none; }
 .practice-assessment { border-block-start: 1px solid currentColor; padding-block-start: .4rem; }
 .practice-next-action { text-align: start; }
+
+.practice-explanation-label { display: block; margin-block: .5rem .15rem; text-align: start; font-size: .9em; }

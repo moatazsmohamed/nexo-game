@@ -219,7 +219,7 @@ try {
     assert(await page.evaluate(()=>localStorage.getItem('nexo.account'))===null && accountRequests.length===0,'guest practice used account storage or API')
     assert(!errors.length,errors.join(';'))
     await context.close()
-    console.log(`${name}: all 30 messages including 12 new permission/privacy/AI/purchase/kindness/recovery cases, island mappings; no timeout, 28/30 result, practice review, targeted 2/2 retry, kindness and source topic rounds (up to 5), progress and classification, title shortcut/return, no saves/XP or guest account calls, no overflow or page errors`)
+    console.log(`${name}: all 30 messages including 12 new permission/privacy/AI/purchase/kindness/recovery cases, island mappings; no timeout, 28/30 result, practice review, targeted 2/2 retry, kindness and source topic rounds (up to 5), progress and classification, title shortcut/return, no saves/XP or guest account calls, no overflow or page errors; explicit why, action, uncertainty, recommendation, prerequisites and star details`)
   }
   // Separate synthetic completed-island fixture verifies original timed scoring and timeout.
   if(process.env.SAFETY_LAB_SKIP_TIMED !== '1') {
@@ -231,6 +231,10 @@ try {
   await active(page,'pause')
   await click(page,'[data-screen="pause"] [data-action="map"]')
   await active(page,'map')
+  assert((await page.locator('.map-recommendation').innerText()).includes(await page.locator('[data-map-island="1"] .map-info b').innerText()),'completed first island did not advance recommendation')
+  assert(await page.locator('[data-map-prerequisite="1"]').count()===7,'later prerequisites not advanced')
+  assert((await page.locator('[data-map-island="0"] [data-star-requirement="1"]').innerText()).includes('Earned'),'completed legacy star missing')
+  assert((await page.locator('[data-map-island="0"] [data-star-requirement="2"]').innerText()).includes('Earned'),'perfect quiz star missing')
   await click(page,'[data-action="practice-challenge"]')
   await active(page,'dialog')
   await click(page,'[data-action="practice-begin"]')
