@@ -5,6 +5,7 @@ import type { I18n } from '../engine/i18n'
 import type { Input } from '../engine/input'
 import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
 import { HERO_IDS, isHero } from '../engine/heroes'
+import { quizReview, type QuizReview } from '../game/quiz-review'
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
 import { ACTIVITIES, cardAnswer, cardView, CARD_ACTIVITIES, isCardActivity, isEnding, LANTERN, otherEnding } from '../game/activities'
 import { COMPANIONS, getCompanion, isCompanionId, type CompanionId } from '../game/companions'
@@ -71,7 +72,7 @@ const GLYPH = {
 
 type Flow =
   | { kind: 'decision'; island: number; order: number[]; seed: number; at: number; answered: boolean; review: boolean }
-  | { kind: 'quiz'; island: number; qs: { q: Question; opts: Option[] }[]; at: number; correct: number; shownAt: number; answered: boolean; speed: number }
+  | { kind: 'quiz'; island: number; qs: { q: Question; opts: Option[] }[]; at: number; correct: number; shownAt: number; answered: boolean; speed: number; missed: QuizReview[] }
   | { kind: 'boss-intro' }
   | { kind: 'boss-quiz'; at: number; opts: Option[]; answered: boolean; ok: boolean }
   | { kind: 'challenge'; at: number; order: number[]; correct: number; answered: boolean; deadline: number; saidFake: boolean }
@@ -606,7 +607,7 @@ export class Ui {
         return
       }
       const seed = Date.now() & 0xffff
-      this.startFlow({ kind: 'quiz', island: i, qs: spec.quiz.map((q, k) => ({ q, opts: shuffled(q.options, seed + k * 31) })), at: 0, correct: 0, shownAt: performance.now(), answered: false, speed: 0 })
+      this.startFlow({ kind: 'quiz', island: i, qs: spec.quiz.map((q, k) => ({ q, opts: shuffled(q.options, seed + k * 31) })), at: 0, correct: 0, shownAt: performance.now(), answered: false, speed: 0, missed: [] })
     }
   }
 
@@ -900,6 +901,8 @@ export class Ui {
     } else if (f.kind === 'quiz') {
       const secs = (performance.now() - f.shownAt) / 1000
       const pts = quizPoints(o.correct, secs)
+      const review = quizReview(f.qs[f.at].q, o, f.at + 1)
+      if (review) f.missed.push(review)
       this.progress.answer(o.correct, f.island)
       if (o.correct) {
         f.correct += 1
@@ -1019,16 +1022,40 @@ export class Ui {
     this.progress.finishQuiz(f.island, f.correct)
     const beatBest = bestBefore >= 0 && this.progress.island(f.island).quizBest > bestBefore
     const body = this.q('.dialog-body')
-    body.innerHTML = `<div class="d-head"><span class="d-emoji">${perfect ? '🏅' : '💪'}</span><div><small>${ISLANDS[f.island].name}</small><h2>${this.t('quiz.score', { c: this.i18n.n(f.correct), n: this.i18n.n(n) })}</h2></div></div>`
+    body.innerHTML = `<div class="d-head"><span class="d-emoji">${perfect ? '🏅' : '💪'}</span><div><small>${ISLANDS[f.island].name}</small><h2 id="dialog-title" tabindex="-1">${this.t('quiz.score', { c: this.i18n.n(f.correct), n: this.i18n.n(n) })}</h2></div></div>`
       + `<div class="big-stars">${Array.from({ length: n }, (_, k) => `<i class="${k < f.correct ? 'is-on' : ''}" style="animation-delay:${0.1 + k * 0.12}s">${ICON.shield}</i>`).join('')}</div>`
       + `<p class="d-setup">${perfect ? this.t('quiz.perfect') : this.t('quiz.good')}</p>`
       + (f.speed ? `<p class="d-note">${this.t('quiz.bonus', { n: this.i18n.n(f.speed) })}</p>` : '')
+      + (f.missed.length ? `<section class="quiz-review" aria-labelledby="quiz-review-title"><h3 id="quiz-review-title">${this.t('quiz.review.title')}</h3><p>${this.t('quiz.review.intro')}</p><ol class="quiz-review-list"></ol></section>` : '')
       + `<div class="d-actions">${perfect ? `<button data-nav class="btn btn-primary" data-action="bonus"><span>${this.t('bonus.offer', { n: this.i18n.n(BONUS_XP) })}</span></button>` : `<button data-nav class="btn" data-action="quiz-retake"><span>${this.t('quiz.retake')}</span></button>`}<button data-nav class="btn" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`
+    const reviewList = body.querySelector('.quiz-review-list')
+    for (const review of f.missed) {
+      const item = document.createElement('li')
+      item.className = 'quiz-review-item'
+      const question = document.createElement('h4')
+      question.textContent = `${this.i18n.n(review.number)}. ${review.question}`
+      const selected = document.createElement('p')
+      selected.textContent = this.t('quiz.review.chosen', { answer: review.chosen })
+      const feedback = document.createElement('p')
+      feedback.textContent = review.feedback
+      const correct = document.createElement('p')
+      correct.className = 'quiz-review-correct'
+      correct.textContent = this.t('quiz.review.correct', { answer: review.correct })
+      const lesson = document.createElement('p')
+      lesson.textContent = review.lesson
+      item.append(question, selected, feedback, correct, lesson)
+      reviewList?.append(item)
+    }
     this.audio.play(perfect ? 'win' : beatBest ? 'record' : 'correct')
     if (!wasDone && this.progress.island(f.island).done) this.queue.push({ kind: 'island-done', island: f.island })
     this.flow = { kind: 'info', title: '', body: '' }
     this.lastQuizIsland = f.island
-    requestAnimationFrame(() => this.navItems()[0]?.focus({ preventScroll: true }))
+    requestAnimationFrame(() => {
+      const heading = body.querySelector<HTMLElement>('#dialog-title')
+      heading?.focus({ preventScroll: true })
+      const card = body.closest<HTMLElement>('.dialog-card')
+      if (card) card.scrollTop = 0
+    })
   }
 
   private lastQuizIsland = 0
@@ -1471,7 +1498,7 @@ export class Ui {
         this.queue = this.queue.filter(x => x.kind !== 'island-done')
         const spec = ISLANDS[this.lastQuizIsland]
         const seed = Date.now() & 0xffff
-        this.startFlow({ kind: 'quiz', island: this.lastQuizIsland, qs: spec.quiz.map((q, k) => ({ q, opts: shuffled(q.options, seed + k * 31) })), at: 0, correct: 0, shownAt: performance.now(), answered: false, speed: 0 })
+        this.startFlow({ kind: 'quiz', island: this.lastQuizIsland, qs: spec.quiz.map((q, k) => ({ q, opts: shuffled(q.options, seed + k * 31) })), at: 0, correct: 0, shownAt: performance.now(), answered: false, speed: 0, missed: [] })
         break
       }
       case 'boss-go':
