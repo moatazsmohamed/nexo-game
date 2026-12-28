@@ -1,6 +1,6 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–21 were merged into main; 22–27 are implemented and verified in draft PR #66; 28–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–27 were merged into main; 28–33 are being verified in this draft; 34–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
@@ -40,9 +40,9 @@ Verified implementation head `d431b79d0e0fc7d1b0a951995f045479d1e1ec1d`:
 | 19 | Merged | New in-game-purchase and reward-scam teaching cases with no payment flows. |
 | 20 | Merged | New cyberbullying and reporting choices with de-escalation guidance. |
 | 21 | Merged | New password recovery/2FA cases using fictional credentials only. |
-| 22 | Verified draft | Distinguish suspicious message from proven malicious content in UI and tests. |
-| 23 | Verified draft | Add tactic explanation versus safe next action as separate lesson fields; locale completeness checks. |
-| 24 | Verified draft | Add content editor lint for missing answer explanations, real URLs, mismatched IDs and placeholders. |
+| 22 | Merged | Distinguish suspicious message from proven malicious content in UI and tests. |
+| 23 | Merged | Add tactic explanation versus safe next action as separate lesson fields; locale completeness checks. |
+| 24 | Merged | Add content editor lint for missing answer explanations, real URLs, mismatched IDs and placeholders. |
 
 ### Batch 10–15 acceptance evidence
 
@@ -67,6 +67,8 @@ Verified implementation head `460f57b5dd2bb385b54a49fd84841001419f12d3`:
 
 ### Batch 22–27 acceptance evidence
 
+PR #66 merged normally to main `dab745138dbcb581d114fc6f056514c1e80f38c8`; [postmerge CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52324150030) passed; zero file differences from verified head.
+
 Verified application head `07c3f36ccc8cfe870a1e8c90f5a15db7c953bf76`:
 - Locked dependencies, TypeScript, **304 tests in 44 files**, production bundle and PWA build passed. Content lint validates the 30 bilingual lesson/action pairs, duplicate/mismatched IDs, missing fields and fixture URLs/placeholders. Map helper tests match existing completion, unlock and star rules including legacy completion.
 - All four actual browser cases passed (AR/EN at 1280×720 desktop and 390×844 mobile emulation); all 30 scenarios matched explanation, safe action and caution/not-proof classification, two missed-card recap and targeted replay; initial map recommendation, eight locked prerequisites and three star requirements. No practice XP/save mutation, guest account requests, horizontal dialog overflow or page errors.
@@ -77,15 +79,15 @@ Verified application head `07c3f36ccc8cfe870a1e8c90f5a15db7c953bf76`:
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
-| 25 | Verified draft | Learning map shows next recommended topic based on explicit current progression, without new tracking. |
-| 26 | Verified draft | Add clear locked-island reason and prerequisites without changing unlock rules. |
-| 27 | Verified draft | Show which existing requirement remains for each island star. |
-| 28 | Planned | Replay completed decisions directly from map without awarding duplicate decision XP. |
-| 29 | Planned | Add safe quick-access quiz review for already completed island using existing content, no rewards. |
-| 30 | Planned | Separate exploration, assessment and extra practice labels consistently in all menus. |
-| 31 | Planned | First-visit contextual tutorial teaches map / lab / controls using dismissible local hints. |
-| 32 | Planned | Add optional practice prompt after an imperfect island quiz, without forcing navigation. |
-| 33 | Planned | Add one-page journey overview of nine island topics in guide. |
+| 25 | Merged | Learning map shows next recommended topic based on explicit current progression, without new tracking. |
+| 26 | Merged | Add clear locked-island reason and prerequisites without changing unlock rules. |
+| 27 | Merged | Show which existing requirement remains for each island star. |
+| 28 | Implemented; verification pending | Replay completed decisions directly from map without awarding duplicate decision XP. |
+| 29 | Implemented; verification pending | Add safe quick-access quiz review for already completed island using existing content, no rewards. |
+| 30 | Implemented; verification pending | Separate exploration, assessment and extra practice labels consistently in all menus. |
+| 31 | Implemented; verification pending | First-visit contextual tutorial teaches map / lab / controls using dismissible local hints. |
+| 32 | Implemented; verification pending | Add optional practice prompt after an imperfect island quiz, without forcing navigation. |
+| 33 | Implemented; verification pending | Add one-page journey overview of nine island topics in guide. |
 | 34 | Planned | Add island glossary for key words, translated in Egyptian Arabic and English. |
 | 35 | Planned | Present existing gold-letter tips in a browsable island appendix. |
 | 36 | Planned | Add clean end-of-island actionable checklist using existing scenario tips. |

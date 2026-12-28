@@ -703,11 +703,19 @@ html[dir='ltr'] .learn-list li { text-align: left; }
 
 /* Read-only lesson guidance; rows span the complete map card grid at all widths. */
 .map-recommendation { font-weight: 800; color: var(--panel-text); margin: .45rem 0; overflow-wrap: anywhere; }
-.map-guidance { grid-column: 1 / -1; text-align: start; font-size: .82rem; overflow-wrap: anywhere; background: var(--panel); padding: 8px; border-radius: 8px; }
-.map-guidance p { margin: 0 0 4px; font-weight: 800; }
+.map-requirements { grid-column: 1 / -1; text-align: start; font-size: .82rem; overflow-wrap: anywhere; background: var(--panel); padding: 8px; border-radius: 8px; }
+.map-requirements p { margin: 0 0 4px; font-weight: 800; }
 .map-star-requirements { list-style: none; padding: 0; margin: 0; display: grid; gap: 3px; }
-.map-node.is-locked:has(.map-guidance) { opacity: 1; filter: none; }
+.map-node.is-locked:has(.map-requirements) { opacity: 1; filter: none; }
 .practice-assessment { border-block-start: 1px solid currentColor; padding-block-start: .4rem; }
 .practice-next-action { text-align: start; }
 
 .practice-explanation-label { display: block; margin-block: .5rem .15rem; text-align: start; font-size: .9em; }
+
+.map-help { padding: 12px; text-align: start; border: 2px solid var(--line); border-radius: 12px; font-size:.88rem; }
+.map-help h3 { margin:0 0 6px; }
+.map-help p { margin: 4px 0; }
+.map-review-actions { grid-column: 1 / -1; display:flex; flex-wrap:wrap; gap:6px; }
+.map-review-actions:empty { display:none; }
+.map-review-actions .btn { min-height:44px; white-space:normal; }
+.map-review-note,.quiz-practice-prompt,.guide-journey-totals,.guide-island-state { font-size:.88em; font-weight:700; }

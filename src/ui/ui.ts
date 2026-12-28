@@ -6,7 +6,7 @@ import type { Input } from '../engine/input'
 import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
 import { HERO_IDS, isHero } from '../engine/heroes'
 import { PRACTICE_CARDS, PRACTICE_TOPICS, isPracticeTopic, practiceTopicIndices, practiceRoundSize, practiceAction, type PracticeTopic } from '../game/practice-catalog'
-import { nextIsland, missingPrerequisite, starRequirements } from '../game/map-guidance'
+import { nextIsland, missingPrerequisite, starRequirements, reviewAvailability } from '../game/map-guidance'
 import { practiceSelection, recordPracticeMiss, type PracticeMiss } from '../game/practice-review'
 import { quizReview, type QuizReview } from '../game/quiz-review'
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
@@ -101,6 +101,8 @@ export class Ui {
   private lastMethod = ''
   private flow: Flow | null = null
   private practicePool: number[] = []
+  private mapReview: { island: number; kind: 'decision' | 'quiz' } | null = null
+  private mapHintDismissed = false
   private queue: Flow[] = []
   private owlTimer = 0
   private owlIdle = 18
@@ -676,6 +678,24 @@ export class Ui {
     return this.t(fake ? 'challenge.practice.suspicious' : 'challenge.practice.ordinary')
   }
 
+  /** Read-only review launched from map; never enters campaign scoring or unlock logic. */
+  private startMapReview(island: number, kind: 'decision' | 'quiz'): void {
+    if (!Number.isInteger(island) || island < 0 || island >= ISLANDS.length) return
+    if (this.screen !== 'map' && !(this.screen === 'dialog' && this.mapReview?.island === island && this.mapReview.kind === kind)) return
+    const spec = ISLANDS[island]
+    const access = reviewAvailability(this.progress.island(island), spec.decisions.map(d=>d.id), spec.quiz.length)
+    if (!this.progress.unlocked(island) || (kind === 'decision' ? !access.decisions.length : !access.quiz)) return
+    if (this.screen === 'map') this.push('dialog')
+    this.mapReview = { island, kind }
+    const seed = Date.now() & 0xffff
+    if (kind === 'decision') this.startFlow({kind:'decision', island, order:access.decisions, seed, at:0, answered:false, review:true})
+    else this.startFlow({kind:'quiz', island, qs:spec.quiz.map((q,k)=>({q,opts:shuffled(q.options,seed+k*31)})),at:0,correct:0,shownAt:performance.now(),answered:false,speed:0,missed:[]})
+  }
+  private renderMapHint(): void {
+    this.q('.map-help').classList.toggle('is-hidden',this.mapHintDismissed)
+    this.q('[data-action="map-help-show"]').classList.toggle('is-hidden',!this.mapHintDismissed)
+  }
+
   private startFlow(flow: Flow): void {
     this.flow = flow
     if (document.pointerLockElement) document.exitPointerLock()
@@ -684,6 +704,12 @@ export class Ui {
   }
 
   private endFlow(): void {
+    if(this.mapReview) {
+      this.mapReview = null
+      this.flow = null
+      this.back()
+      return
+    }
     const next = this.queue.shift()
     if (next) {
       this.flow = next
@@ -715,14 +741,16 @@ export class Ui {
       html = head(`${spec.emoji} ${spec.name} · ${this.t('decision.of', { i: this.i18n.n(f.at + 1), n: this.i18n.n(f.order.length) })}`, d.title, '✉️')
         + welcome
         + `<div class="d-scene"><p class="d-setup"></p></div><p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback"></div>`
-        + dots(f.order.length, f.at)
+         + dots(f.order.length, f.at)
+      if (this.mapReview) html += `<p class="d-note map-review-note">${this.t('map.reviewNote')}</p><div class="d-actions"><button data-nav class="btn" data-action="flow-close"><span>${this.t('map.reviewReturn')}</span></button></div>`
       texts.push(d.setup, d.question)
     } else if (f.kind === 'quiz') {
       const spec = ISLANDS[f.island]
       const item = f.qs[f.at]
-      html = head(`${spec.emoji} ${this.t('quiz.title')} · ${this.t('quiz.of', { i: this.i18n.n(f.at + 1), n: this.i18n.n(f.qs.length) })}`, spec.topic, '❓')
-        + `<div class="quiz-timer"><i></i><small>${this.t('quiz.speed')}</small></div><p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback"></div>`
+      html = head(`${spec.emoji} ${this.t(this.mapReview ? 'map.modePractice' : 'map.modeAssessment')} · ${this.t('quiz.of', { i: this.i18n.n(f.at + 1), n: this.i18n.n(f.qs.length) })}`, spec.topic, '❓')
+        + (this.mapReview ? `<p class="map-review-note">${this.t('map.reviewNote')}</p>` : `<div class="quiz-timer"><i></i><small>${this.t('quiz.speed')}</small></div>`) + `<p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback"></div>`
         + dots(f.qs.length, f.at)
+      if(this.mapReview) html += `<div class="d-actions"><button data-nav class="btn" data-action="flow-close"><span>${this.t('map.reviewReturn')}</span></button></div>`
       texts.push(item.q.q)
       f.shownAt = performance.now()
     } else if (f.kind === 'boss-intro') {
@@ -878,7 +906,7 @@ export class Ui {
     if (f.kind === 'challenge') this.renderChallengeButtons()
     this.speak(texts.join('. '))
     requestAnimationFrame(() => {
-      if (f.kind === 'practice-config' || ((f.kind === 'challenge' || f.kind === 'challenge-result') && f.practice)) {
+      if (this.mapReview || f.kind === 'practice-config' || ((f.kind === 'challenge' || f.kind === 'challenge-result') && f.practice)) {
         const heading = body.querySelector<HTMLElement>('#dialog-title')
         if (heading) {
           heading.tabIndex = -1
@@ -1012,7 +1040,7 @@ export class Ui {
       if (!f.review) this.progress.decide(f.island, d.id, o.correct)
       const last = f.at >= f.order.length - 1
       actions = o.correct
-        ? `<button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t('menu.resume') : this.t('decision.next')}</span></button>`
+        ? `<button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t(this.mapReview ? 'map.reviewReturn' : 'menu.resume') : this.t('decision.next')}</span></button>`
         : `<button data-nav class="btn btn-primary" data-action="flow-retry"><span>${this.t('decision.retry')}</span></button>`
       fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}"><b>${o.correct ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p>${o.correct ? `<p class="fb-tip">🦉 </p>` : ''}</div><div class="d-actions">${actions}</div>`
       fb.querySelector('p')!.textContent = o.feedback
@@ -1020,15 +1048,15 @@ export class Ui {
       if (tip) tip.textContent = `🦉 ${d.tip}`
     } else if (f.kind === 'quiz') {
       const secs = (performance.now() - f.shownAt) / 1000
-      const pts = quizPoints(o.correct, secs)
+      const pts = this.mapReview ? {xp:0,speed:0} : quizPoints(o.correct, secs)
       const review = quizReview(f.qs[f.at].q, o, f.at + 1)
       if (review) f.missed.push(review)
-      this.progress.answer(o.correct, f.island)
+      if(!this.mapReview) this.progress.answer(o.correct, f.island)
       if (o.correct) {
         f.correct += 1
         f.speed += pts.speed
         if (f.correct === 3 || f.correct === 5) this.audio.play('combo')
-        this.progress.addXp(pts.xp, 'quiz')
+        if(!this.mapReview) this.progress.addXp(pts.xp, 'quiz')
       }
       const last = f.at >= f.qs.length - 1
       fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}"><b>${o.correct ? `${this.t('decision.right')} ${pts.speed ? this.t('quiz.bonus', { n: this.i18n.n(pts.speed) }) : ''}` : this.t('decision.wrong')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t('quiz.result') : this.t('quiz.next')}</span></button></div>`
@@ -1144,15 +1172,17 @@ export class Ui {
     const perfect = f.correct >= n
     const wasDone = this.progress.island(f.island).done
     const bestBefore = this.progress.island(f.island).quizBest
-    this.progress.finishQuiz(f.island, f.correct)
+    const reviewOnly = this.mapReview !== null
+    if(!reviewOnly) this.progress.finishQuiz(f.island, f.correct)
     const beatBest = bestBefore >= 0 && this.progress.island(f.island).quizBest > bestBefore
     const body = this.q('.dialog-body')
-    body.innerHTML = `<div class="d-head"><span class="d-emoji">${perfect ? '🏅' : '💪'}</span><div><small>${ISLANDS[f.island].name}</small><h2 id="dialog-title" tabindex="-1">${this.t('quiz.score', { c: this.i18n.n(f.correct), n: this.i18n.n(n) })}</h2></div></div>`
+    body.innerHTML = `<div class="d-head"><span class="d-emoji">${perfect ? '🏅' : '💪'}</span><div><small>${ISLANDS[f.island].name}</small><h2 id="dialog-title" tabindex="-1">${this.t(reviewOnly ? 'map.reviewScore' : 'quiz.score', { c: this.i18n.n(f.correct), n: this.i18n.n(n) })}</h2></div></div>`
       + `<div class="big-stars">${Array.from({ length: n }, (_, k) => `<i class="${k < f.correct ? 'is-on' : ''}" style="animation-delay:${0.1 + k * 0.12}s">${ICON.shield}</i>`).join('')}</div>`
-      + `<p class="d-setup">${perfect ? this.t('quiz.perfect') : this.t('quiz.good')}</p>`
+      + `<p class="d-setup">${reviewOnly ? this.t('map.reviewNote') : perfect ? this.t('quiz.perfect') : this.t('quiz.good')}</p>`
+      + (!reviewOnly && !perfect ? `<p class="d-note quiz-practice-prompt">${this.t('quiz.practicePrompt')}</p>` : '')
       + (f.speed ? `<p class="d-note">${this.t('quiz.bonus', { n: this.i18n.n(f.speed) })}</p>` : '')
       + (f.missed.length ? `<section class="quiz-review" aria-labelledby="quiz-review-title"><h3 id="quiz-review-title">${this.t('quiz.review.title')}</h3><p>${this.t('quiz.review.intro')}</p><ol class="quiz-review-list"></ol></section>` : '')
-      + `<div class="d-actions">${perfect ? `<button data-nav class="btn btn-primary" data-action="bonus"><span>${this.t('bonus.offer', { n: this.i18n.n(BONUS_XP) })}</span></button>` : `<button data-nav class="btn" data-action="quiz-retake"><span>${this.t('quiz.retake')}</span></button>`}<button data-nav class="btn" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`
+      + (reviewOnly ? `<div class="d-actions"><button data-nav class="btn" data-action="map-review-retry"><span>${this.t('map.reviewRetry')}</span></button><button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('map.reviewReturn')}</span></button></div>` : `<div class="d-actions">${perfect ? `<button data-nav class="btn btn-primary" data-action="bonus"><span>${this.t('bonus.offer', { n: this.i18n.n(BONUS_XP) })}</span></button>` : `<button data-nav class="btn" data-action="quiz-retake"><span>${this.t('quiz.retake')}</span></button>`}<button data-nav class="btn" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`)
     const reviewList = body.querySelector('.quiz-review-list')
     for (const review of f.missed) {
       const item = document.createElement('li')
@@ -1172,9 +1202,9 @@ export class Ui {
       reviewList?.append(item)
     }
     this.audio.play(perfect ? 'win' : beatBest ? 'record' : 'correct')
-    if (!wasDone && this.progress.island(f.island).done) this.queue.push({ kind: 'island-done', island: f.island })
+    if (!reviewOnly && !wasDone && this.progress.island(f.island).done) this.queue.push({ kind: 'island-done', island: f.island })
     this.flow = { kind: 'info', title: '', body: '' }
-    this.lastQuizIsland = f.island
+    if(!reviewOnly) this.lastQuizIsland = f.island
     requestAnimationFrame(() => {
       const heading = body.querySelector<HTMLElement>('#dialog-title')
       heading?.focus({ preventScroll: true })
@@ -1210,7 +1240,7 @@ export class Ui {
       }
       return
     }
-    if (f?.kind !== 'quiz' || f.answered || this.screen !== 'dialog') return
+    if (f?.kind !== 'quiz' || this.mapReview || f.answered || this.screen !== 'dialog') return
     if (++this.quizTick % 3) return
     const secs = (performance.now() - f.shownAt) / 1000
     const bar = this.root.querySelector<HTMLElement>('.quiz-timer i')
@@ -1244,6 +1274,7 @@ export class Ui {
 
   private renderMap(): void {
     const d = this.save.data
+    this.renderMapHint()
     const recommended = nextIsland(d)
     this.q('.map-recommendation').textContent = recommended >= 0 ? this.t('map.recommended', {island: ISLANDS[recommended].name}) : this.t('map.allCompleted')
     const rows = ISLANDS.map((spec, i) => {
@@ -1260,13 +1291,15 @@ export class Ui {
       const state1 = req.complete ? earned : this.t('map.star.moments', {n: this.i18n.n(req.remainingDecisions),quiz:this.t(req.quizTaken ? 'map.star.quizTaken' : 'map.star.quizNeeded')})
       const state2 = req.perfect ? earned : (req.remainingQuiz ? this.t('map.star.quizRemaining',{n:this.i18n.n(req.remainingQuiz)}) : pending)
       const state3 = req.letters ? earned : (req.remainingLetters ? this.t('map.star.letterRemaining',{n:this.i18n.n(req.remainingLetters)}) : pending)
-      const guidance = `<div class="map-guidance">${!open && prerequisite>=0 ? `<p data-map-prerequisite="${prerequisite}">${this.t('map.prerequisite',{island:ISLANDS[prerequisite].name})}</p>` : ''}<ul class="map-star-requirements">${[state1,state2,state3].map((state,k)=>`<li data-star-requirement="${k+1}">${this.t(['map.star.complete','map.star.perfect','map.star.letters'][k],{state})}</li>`).join('')}</ul></div>`
+      const availability = reviewAvailability(p,spec.decisions.map(d=>d.id),spec.quiz.length)
+      const reviewButtons = open ? `<div class="map-review-actions">${availability.decisions.length ? `<button data-nav class="btn btn-small" data-action="map-review-moments" data-island="${i}"><span>${this.t('map.reviewMoments')}</span></button>` : ''}${availability.quiz ? `<button data-nav class="btn btn-small" data-action="map-review-quiz" data-island="${i}"><span>${this.t('map.reviewQuiz')}</span></button>` : ''}</div>` : ''
+      const guidance = `<div class="map-requirements">${!open && prerequisite>=0 ? `<p data-map-prerequisite="${prerequisite}">${this.t('map.prerequisite',{island:ISLANDS[prerequisite].name})}</p>` : ''}<ul class="map-star-requirements">${[state1,state2,state3].map((state,k)=>`<li data-star-requirement="${k+1}">${this.t(['map.star.complete','map.star.perfect','map.star.letters'][k],{state})}</li>`).join('')}</ul></div>`
       const keeper = guardianFor(i) ? `${guardianFor(i)!.name[this.i18n.locale]} · ` : ''
       return `<li data-map-island="${i}" class="map-node ${p.done ? 'is-done' : open ? 'is-open' : 'is-locked'}" style="--c:${spec.color}">
         <span class="map-emoji">${open ? spec.emoji : ICON.lock}</span>
         <div class="map-info"><b>${this.guardianFace(i)}${spec.name}</b><small>${keeper}${spec.topic} · ${state}</small>
           <div class="map-stats"><span>${ICON.shield} ${this.i18n.n(p.shields.length)}/${this.i18n.n(SHIELDS_PER_ISLAND)}</span><span>${ICON.letter} ${this.i18n.n(p.letters.length)}/${this.i18n.n(LETTERS_PER_ISLAND)}</span><span>✉️ ${this.i18n.n(p.decisions.length)}/${this.i18n.n(spec.decisions.length)} ${this.t('map.decisions')}</span><span>❓ ${p.quizBest >= 0 ? `${this.i18n.n(p.quizBest)}/${this.i18n.n(spec.quiz.length)}` : '—'}</span></div></div>
-        <div class="map-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}">${ICON.star}</i>`).join('')}</div>${track}${guidance}</li>`
+        <div class="map-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}">${ICON.star}</i>`).join('')}</div>${track}${guidance}${reviewButtons}</li>`
     }).join('')
     const activityRows = ACTIVITIES.map(a => `<li class="map-node map-activity ${d.activities.includes(a.id) ? 'is-done' : 'is-open'}"><span class="map-emoji">${a.emoji}</span><div class="map-info"><b>${this.t(`station.${a.id}`)}</b><small>${d.activities.includes(a.id) ? this.t('map.done') : this.t('map.open')}</small></div></li>`).join('')
     const boss = d.bossDone ? this.t('map.bossDone') : this.progress.bossOpen ? this.t('map.bossOpen') : this.t('map.bossLocked')
@@ -1296,7 +1329,12 @@ export class Ui {
   private renderGuide(): void {
     const d = this.save.data
     const acc = d.answered ? Math.round((d.correct / d.answered) * 100) : 0
-    this.q('.guide-lessons').innerHTML = ISLANDS.map(s => `<li><b>${s.emoji} ${s.name} — ${s.topic}</b><p>${s.summary}</p></li>`).join('')
+    this.q('.guide-journey-totals').textContent = this.t('guide.journeyTotals',{done:this.i18n.n(ISLANDS.filter((_,i)=>this.progress.island(i).done).length),total:this.i18n.n(ISLANDS.length),stars:this.i18n.n(totalStars(this.save.data)),max:this.i18n.n(ISLANDS.length*3)})
+    this.q('.guide-lessons').innerHTML = ISLANDS.map((s,i) => {
+      const p=this.progress.island(i)
+      const state=this.t(p.done?'map.done':this.progress.unlocked(i)?'map.open':'map.locked')
+      return `<li><b>${s.emoji} ${s.name} — ${s.topic}</b><p>${s.summary}</p><p class="guide-island-state">${this.t('guide.journeyStatus',{state,stars:this.i18n.n(islandStars(p,s.decisions.length,s.quiz.length))})}</p></li>`
+    }).join('')
     this.q('.guide-tips').innerHTML = GUIDE_TIPS.map(t => `<li>${t}</li>`).join('')
     const rows = ISLANDS.map((s, i) => {
       const p = this.progress.island(i)
@@ -1574,6 +1612,11 @@ export class Ui {
       case 'settings': this.push('settings'); break
       case 'heroes': this.push('heroes'); break
       case 'map': this.push('map'); break
+      case 'map-help-dismiss': this.mapHintDismissed=true;this.renderMapHint();this.q<HTMLElement>('[data-action="map-help-show"]').focus();break
+      case 'map-help-show': this.mapHintDismissed=false;this.renderMapHint();this.q<HTMLElement>('[data-action="map-help-dismiss"]').focus();break
+      case 'map-review-moments': this.startMapReview(Number(target.dataset.island),'decision');break
+      case 'map-review-quiz': this.startMapReview(Number(target.dataset.island),'quiz');break
+      case 'map-review-retry': if(this.mapReview) this.startMapReview(this.mapReview.island,this.mapReview.kind);break
       case 'track-auto':
         if (this.actions.trackIsland(null)) {
           this.trackedIndex = null
@@ -1719,6 +1762,7 @@ export class Ui {
       }
       return
     }
+    if(this.screen==='dialog' && this.mapReview && e.code==='Escape'){e.preventDefault();this.input.consume('pause');this.endFlow();return}
     if (this.screen === 'dialog' && !typing && (this.flow?.kind === 'practice-config' || ((this.flow?.kind === 'challenge' || this.flow?.kind === 'challenge-result') && this.flow.practice))) {
       if (e.code === 'Escape') {
         e.preventDefault()
@@ -1871,8 +1915,8 @@ export class Ui {
     <p class="tagline" data-i18n="game.tagline"></p>
     <div class="title-summary is-hidden"></div>
     <nav class="menu">
-      <button data-nav class="btn btn-primary" data-action="play"><span></span></button>
-      <button data-nav class="btn" data-action="practice-title"><span data-i18n="challenge.practice.open"></span></button>
+      <button data-nav class="btn btn-primary" data-action="play"><span></span><small data-i18n="map.modeExplore"></small></button>
+      <button data-nav class="btn" data-action="practice-title"><span><span data-i18n="challenge.practice.open"></span><br><small data-i18n="map.modePractice"></small></span></button>
       <button data-nav class="btn" data-action="companions"><span data-i18n="companions.menu"></span></button>
       <button data-nav class="btn" data-action="map"><span data-i18n="menu.map"></span></button>
       <button data-nav class="btn" data-action="heroes"><span data-i18n="menu.heroes"></span></button>
@@ -2001,11 +2045,13 @@ export class Ui {
   <div class="modal modal-wide">
     <h2 class="modal-title" data-i18n="map.title"></h2>
     <div class="map-guidance"><button data-nav class="btn btn-small" data-action="track-auto"><span data-i18n="map.trackAuto"></span></button></div>
+    <aside class="map-help"><h3 data-i18n="map.hintTitle"></h3><p data-i18n="map.hintExplore"></p><p data-i18n="map.hintAssessment"></p><p data-i18n="map.hintPractice"></p><p data-i18n="map.hintControls"></p><button data-nav class="btn btn-small" data-action="map-help-dismiss"><span data-i18n="map.hintDismiss"></span></button></aside>
+    <button data-nav class="btn btn-small is-hidden" data-action="map-help-show"><span data-i18n="map.hintShow"></span></button>
     <p class="map-count" aria-live="polite"></p><p class="map-recommendation" aria-live="polite"></p>
     <ol class="map-list"></ol>
     <h3 class="sub-title" data-i18n="map.badges"></h3>
     <ul class="badge-grid"></ul>
-    <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="practice-challenge"><span data-i18n="challenge.practice.open"></span></button><button data-nav class="btn" data-action="challenge"><span data-i18n="challenge.open"></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
+    <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="practice-challenge"><span><span data-i18n="challenge.practice.open"></span><br><small data-i18n="map.modePractice"></small></span></button><button data-nav class="btn" data-action="challenge"><span><span data-i18n="challenge.open"></span><br><small data-i18n="map.modeAssessment"></small></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
   </div>
 </section>
 
@@ -2054,7 +2100,7 @@ export class Ui {
     <p class="guide-intro" data-i18n="guide.intro"></p>
     <p class="rule" data-i18n="guide.rule"></p>
     <h3 class="sub-title" data-i18n="guide.lessons"></h3>
-    <ol class="guide-lessons"></ol>
+    <h3 class="sub-title" data-i18n="guide.journey"></h3><p class="guide-journey-totals"></p><ol class="guide-lessons"></ol>
     <h3 class="sub-title" data-i18n="guide.tips"></h3>
     <ul class="guide-tips"></ul>
     <section class="report-sheet">
