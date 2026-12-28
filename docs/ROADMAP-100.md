@@ -88,11 +88,11 @@ Verified application head `07c3f36ccc8cfe870a1e8c90f5a15db7c953bf76`:
 | 31 | Merged | First-visit contextual tutorial teaches map / lab / controls using dismissible local hints. |
 | 32 | Merged | Add optional practice prompt after an imperfect island quiz, without forcing navigation. |
 | 33 | Merged | Add one-page journey overview of nine island topics in guide. |
-| 34 | Verified draft | Each island reference card has two age-appropriate, Egyptian Arabic / English glossary definitions (18 pairs across all nine islands). |
-| 35 | Verified draft | Browsable golden-letter companion appendix: exact existing collection count and all 36 authored scenario tips. The collectibles never contained individual text; tips are accessible independently of collection. |
-| 36 | Verified draft | Optional self-reflection checklist after island completion uses the existing four authored tips, native labelled checkboxes, no persistence, reward, gating, or real-world verification. |
-| 37 | Verified draft | Game-only scoring disclaimer in quiz result, completed-island dialog and parent report clarifies that XP/stars/scores are not a qualification, certification, or evidence of a real message’s safety. |
-| 38 | Verified draft | Save/reward audit: nine islands (once-only pickup, decision, milestone, unlock, boss and badge rewards), bonus and activity completion through UI-method tests, scored replay and existing legacy boss access; stale Next guard prevents unintended advancement before an answer, wrong campaign decisions or boss answers. |
+| 34 | Merged | Each island reference card has two age-appropriate, Egyptian Arabic / English glossary definitions (18 pairs across all nine islands). |
+| 35 | Merged | Browsable golden-letter companion appendix: exact existing collection count and all 36 authored scenario tips. The collectibles never contained individual text; tips are accessible independently of collection. |
+| 36 | Merged | Optional self-reflection checklist after island completion uses the existing four authored tips, native labelled checkboxes, no persistence, reward, gating, or real-world verification. |
+| 37 | Merged | Game-only scoring disclaimer in quiz result, completed-island dialog and parent report clarifies that XP/stars/scores are not a qualification, certification, or evidence of a real message’s safety. |
+| 38 | Merged | Save/reward audit: nine islands (once-only pickup, decision, milestone, unlock, boss and badge rewards), bonus and activity completion through UI-method tests, scored replay and existing legacy boss access; stale Next guard prevents unintended advancement before an answer, wrong campaign decisions or boss answers. |
 
 ### Batch 28–33 acceptance evidence
 
@@ -107,6 +107,8 @@ Verified application head `fd2511acefaabe658ffb3a1ee53fb545f6a69756`:
 
 ### Batch 34–38 acceptance evidence
 
+PR #68 merged normally to main `0d96982829f4041eb7855d83a7d4bfd2cc8911da`; [postmerge CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52344887651) passed, matching the tested final tree.
+
 Application content tree `b5281fcb7378ce09cdbe6a4014da258f1a11dc40` on application head `e9ebc1973e09c0dbeb2b40aaeabca1162d9e17eb`, PR #68. [Push CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52343890434) and [PR CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52343928289) passed before the final audit-test/documentation-only commit.
 
 - Locked local dependencies, TypeScript, **311 tests in 46 files**, production bundle and PWA build passed. The one additional test after the first build exercises original bonus and activity idempotence; it changes tests only.
@@ -119,10 +121,10 @@ Application content tree `b5281fcb7378ce09cdbe6a4014da258f1a11dc40` on applicati
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
-| 39 | Planned | Keyboard-only title-to-lesson-to-exit path, with no focus escape into canvas. |
-| 40 | Planned | Restore actual launcher focus after every practice return, including map scrolled position. |
-| 41 | Planned | Consolidate modal accessible names and focus handling across every flow. |
-| 42 | Planned | Label directional touch/gamepad operations in both languages. |
+| 39 | Verified draft | Keyboard-only title → practice configuration → answers/feedback/result → retry/exit. Native Space/Enter, summary disclosure, range arrows, and modal-only Tab/Shift+Tab retained; no accidental gameplay input in menus. |
+| 40 | Verified draft | Return focus to the exact practice/map-review launcher (even when island rows are rebuilt), preserve the map modal/list scroll offsets, and restore nested menu launchers. |
+| 41 | Verified draft | Name the top dialog by its visible heading, give dynamic learning/assessment/notice flows focusable headings, include read-aloud in keyboard navigation, scope live feedback and avoid inactive dialog exposure. |
+| 42 | Verified draft | Explicit Egypt Arabic/English directional touch and controller instructions (both sticks/D-pad and action buttons), settings/guide text and labelled touch control group; gamepad Back returns from reward-free practice/review. |
 | 43 | Planned | Add configurable keyboard bindings, default mapping and validation; save migration tested. |
 | 44 | Planned | Reduced-motion audit for every animated dialog, success effect and world theme. |
 | 45 | Planned | User-selectable untimed accessibility alternative for speed-only quizzes, reward semantics documented. |
@@ -136,6 +138,14 @@ Application content tree `b5281fcb7378ce09cdbe6a4014da258f1a11dc40` on applicati
 | 53 | Planned | Add optional camera sensitivity presets with accessible names. |
 | 54 | Planned | Input disconnect/reconnect recovery for gamepad and pointer lock. |
 | 55 | Planned | Regression test focus, zoom, scrolling, and contrast keyboard/RTL/LTR combinations. |
+
+### Batch 39–42 acceptance evidence
+
+- Unit tests: **314 in 46 files**, including three additional tests for native controls in HTML menus, original gameplay jump/movement and pause/resume. TypeScript and production/PWA build passed.
+- Real local Chromium keyboard-only checks passed for AR/EN at 1280×720 desktop and 390×844 emulated mobile with reduced motion: title-to-practice using native Space/Enter, two-card practice, feedback/retry/result, Tab/Shift+Tab wrap including read-aloud, heading and modal accessible name assertions, precise title/map/rebuilt review launcher focus after Escape and preservation of both map scroll offsets. Native guide summary and settings range keyboard interaction also passed. No local synthetic save mutations or page errors. Additional EN desktop normal-motion case passed on the final build.
+- Restored original gameplay map → practice return and actual 5-second timed miss, 11/12 correct, exactly 110 XP and existing achievement.
+- Input labels describe the existing standard mapping. No physical controller/device, native screen reader, or native speech verification. No actual accounts, production data or deployment touched. Configurable remapping (43) remains planned.
+- Re-run via `npm run test:keyboard` with a local Chromium and `npm run test:safety-lab` (use `SAFETY_LAB_TIMED_ONLY=1` for the timed regression). Browser fixture is entirely synthetic.
 
 ## Exploration and game quality (56–68)
 

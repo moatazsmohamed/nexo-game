@@ -34,6 +34,36 @@ beforeEach(() => {
 })
 afterEach(() => { input.dispose(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
+describe('menu keyboard support', () => {
+  it('leaves Space, Enter and arrows to the active HTML menu and range inputs', () => {
+    vi.stubGlobal('document', { pointerLockElement: null, getElementById: () => ({dataset:{activeScreen:'settings'}}) })
+    for (const code of ['Space','Enter','ArrowUp','ArrowDown','KeyW']) {
+      const preventDefault = vi.fn()
+      emit('keydown', {code, repeat:false, target:{matches:()=>false}, preventDefault})
+      expect(preventDefault).not.toHaveBeenCalled()
+    }
+    input.update()
+    expect(input.pressed('jump')).toBe(false)
+    expect(input.pressed('confirm')).toBe(false)
+    expect(input.move).toEqual({x:0,y:0})
+  })
+  it('keeps Escape pause/resume in the pause screen without affecting a nested menu', () => {
+    let activeScreen = 'pause'
+    vi.stubGlobal('document', {pointerLockElement:null,getElementById:()=>({dataset:{activeScreen}})})
+    key('keydown','Escape'); expect(input.consume('pause')).toBe(true)
+    activeScreen = 'settings'
+    key('keydown','Escape'); expect(input.consume('pause')).toBe(false)
+  })
+  it('preserves gameplay jump and movement when the HUD is active', () => {
+    vi.stubGlobal('document', {pointerLockElement:null,getElementById:()=>({dataset:{activeScreen:'hud'}})})
+    const preventDefault = vi.fn()
+    emit('keydown', { code:'Space', repeat:false, target:{matches:()=>false}, preventDefault})
+    key('keydown','ArrowUp')
+    input.update();expect(input.consume('jump')).toBe(true);expect(input.move.y).toBe(1)
+    expect(preventDefault).toHaveBeenCalledOnce()
+  })
+})
+
 describe('controller input', () => {
   it('maps D-pad movement without requiring the left stick', () => {
     button(pads[0]!, 13, true); button(pads[0]!, 15, true)

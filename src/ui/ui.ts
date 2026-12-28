@@ -74,6 +74,8 @@ const GLYPH = {
   gamepad: { keys: '<kbd class="round">L</kbd>', stickR: '<kbd class="round">R</kbd>', jump: '<kbd class="round a">A</kbd>', talk: '<kbd class="round y">Y</kbd>' },
 }
 
+type ReturnFocus = { launcher: HTMLElement | null; action: string | undefined; island: string | undefined; scroll: {element: HTMLElement; top: number}[] }
+
 type Flow =
   | { kind: 'decision'; island: number; order: number[]; seed: number; at: number; answered: boolean; review: boolean }
   | { kind: 'quiz'; island: number; qs: { q: Question; opts: Option[] }[]; at: number; correct: number; shownAt: number; answered: boolean; speed: number; missed: QuizReview[] }
@@ -96,6 +98,8 @@ export class Ui {
   screen: Screen = 'boot'
   private readonly root: HTMLElement
   private readonly stack: Screen[] = []
+  private readonly returnFocus: ReturnFocus[] = []
+  private screenRevision = 0
   private hudCache = new Map<string, string>()
   private hintKey: Hint | null = null
   private navRepeat = 0
@@ -160,21 +164,28 @@ export class Ui {
 
   show(screen: Screen): void {
     this.stack.length = 0
+    this.returnFocus.length = 0
     this.setScreen(screen)
   }
 
-  push(screen: Screen): void {
+  push(screen: Screen, launcher = document.activeElement as HTMLElement | null): void {
+    const current = this.q<HTMLElement>(`[data-screen="${this.screen}"]`)
+    const source = launcher && current.contains(launcher) ? launcher : null
+    const scroll = [...current.querySelectorAll<HTMLElement>('.modal, .map-list')].map(element => ({element, top: element.scrollTop}))
+    this.returnFocus.push({launcher: source, action: source?.dataset.action, island: source?.dataset.island, scroll})
     this.stack.push(this.screen)
     this.setScreen(screen)
   }
 
   back(): void {
     const prev = this.stack.pop()
-    if (prev) this.setScreen(prev)
+    const focus = this.returnFocus.pop()
+    if (prev) this.setScreen(prev, focus)
     else if (this.screen === 'pause') this.actions.resume()
   }
 
-  private setScreen(screen: Screen): void {
+  private setScreen(screen: Screen, restore?: ReturnFocus): void {
+    const revision = ++this.screenRevision
     if (this.screen === 'hud' && screen !== 'hud') this.input.reset()
     this.screen = screen
     const overHud = screen === 'pause' || (screen === 'dialog' && !this.stack.includes('title')) || ((screen === 'settings' || screen === 'map') && this.stack.includes('pause')) || (screen === 'map' && this.stack.includes('hud'))
@@ -189,7 +200,8 @@ export class Ui {
       if (el.classList.contains('screen-modal')) {
         const modal = el.querySelector<HTMLElement>('.modal')
         modal?.setAttribute('role', 'dialog')
-        modal?.setAttribute('aria-modal', String(exposed))
+        if (exposed) modal?.setAttribute('aria-modal', 'true')
+        else modal?.removeAttribute('aria-modal')
         const heading = modal?.querySelector<HTMLElement>('.modal-title')
         if (heading && modal) {
           heading.id = `${el.dataset.screen}-title`
@@ -207,10 +219,33 @@ export class Ui {
     if (screen === 'settings') this.refreshSettings()
     if (screen === 'account') this.renderAccount()
     if (screen === 'companions') this.renderCompanions()
+    // Dialogue content is replaced by renderFlow(), which owns its own heading focus.
+    if (screen === 'dialog') return
     requestAnimationFrame(() => {
-      const first = this.navItems()[0]
-      if (first && this.input.method !== 'touch') first.focus({ preventScroll: true })
-      else (document.activeElement as HTMLElement | null)?.blur?.()
+      if (revision !== this.screenRevision) return
+      const active = this.q<HTMLElement>(`[data-screen="${screen}"]`)
+      if (restore) {
+        // Map review buttons may have been rebuilt. Resolve the same action/island,
+        // not an unrelated first map item, and restore both possible scrollers.
+        const launcher = restore.launcher?.isConnected && active.contains(restore.launcher)
+          ? restore.launcher
+          : [...active.querySelectorAll<HTMLElement>('[data-action]')].find(el =>
+              restore.action !== undefined && el.dataset.action === restore.action && el.dataset.island === restore.island)
+        launcher?.focus({preventScroll:true})
+        for (const {element, top} of restore.scroll) if (element.isConnected) element.scrollTop = top
+        if (launcher && document.activeElement === launcher) return
+      }
+      if (screen === 'hud') {
+        // The game canvas itself is not tabbable or exposed as a meaningless input.
+        (document.activeElement as HTMLElement | null)?.blur?.()
+        return
+      }
+      if (this.input.method === 'touch') {
+        (document.activeElement as HTMLElement | null)?.blur?.()
+        return
+      }
+      const target = this.navItems()[0]
+      target?.focus()
     })
   }
 
@@ -646,9 +681,9 @@ export class Ui {
     this.startFlow({ kind: 'challenge', practice, at: 0, order: shuffled(practiceSelection(practice ? PRACTICE_CARDS.length : CHALLENGE.length, practice ? requested ?? this.practicePool : undefined), seed), correct: 0, answered: false, deadline: performance.now() + CHALLENGE_SECONDS * 1000, saidFake: false, missed: [] })
   }
 
-  private openPracticeConfig(): void {
+  private openPracticeConfig(launcher?: HTMLElement): void {
     this.practicePool = []
-    if (this.screen === 'map' || this.screen === 'title') this.push('dialog')
+    if (this.screen === 'map' || this.screen === 'title') this.push('dialog', launcher)
     this.startFlow({ kind: 'practice-config', topic: 'all', short: false })
   }
 
@@ -680,13 +715,13 @@ export class Ui {
   }
 
   /** Read-only review launched from map; never enters campaign scoring or unlock logic. */
-  private startMapReview(island: number, kind: 'decision' | 'quiz'): void {
+  private startMapReview(island: number, kind: 'decision' | 'quiz', launcher?: HTMLElement): void {
     if (!Number.isInteger(island) || island < 0 || island >= ISLANDS.length) return
     if (this.screen !== 'map' && !(this.screen === 'dialog' && this.mapReview?.island === island && this.mapReview.kind === kind)) return
     const spec = ISLANDS[island]
     const access = reviewAvailability(this.progress.island(island), spec.decisions.map(d=>d.id), spec.quiz.length)
     if (!this.progress.unlocked(island) || (kind === 'decision' ? !access.decisions.length : !access.quiz)) return
-    if (this.screen === 'map') this.push('dialog')
+    if (this.screen === 'map') this.push('dialog', launcher)
     this.mapReview = { island, kind }
     const seed = Date.now() & 0xffff
     if (kind === 'decision') this.startFlow({kind:'decision', island, order:access.decisions, seed, at:0, answered:false, review:true})
@@ -728,7 +763,7 @@ export class Ui {
     const card = this.q('.dialog-card')
     card.dataset.kind = f?.kind ?? ''
     if (!f) return
-    const head = (kicker: string, title: string, emoji = '') => `<div class="d-head">${emoji ? `<span class="d-emoji">${emoji}</span>` : ''}<div><small>${kicker}</small><h2 id="dialog-title">${title}</h2></div><button class="d-speak" data-action="speak" aria-label="${this.t('quiz.readAloud')}">${ICON.speaker}</button></div>`
+    const head = (kicker: string, title: string, emoji = '') => `<div class="d-head">${emoji ? `<span class="d-emoji">${emoji}</span>` : ''}<div><small>${kicker}</small><h2 id="dialog-title" tabindex="-1">${title}</h2></div><button data-nav class="d-speak" data-action="speak" aria-label="${this.t('quiz.readAloud')}">${ICON.speaker}</button></div>`
     const dots = (n: number, at: number, states: string[] = []) => `<div class="d-dots">${Array.from({ length: n }, (_, k) => `<i class="${k === at ? 'is-now' : ''} ${states[k] ?? ''}"></i>`).join('')}</div>`
     let html = ''
     const texts: string[] = []
@@ -741,7 +776,7 @@ export class Ui {
         : ''
       html = head(`${spec.emoji} ${spec.name} · ${this.t('decision.of', { i: this.i18n.n(f.at + 1), n: this.i18n.n(f.order.length) })}`, d.title, '✉️')
         + welcome
-        + `<div class="d-scene"><p class="d-setup"></p></div><p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback"></div>`
+        + `<div class="d-scene"><p class="d-setup"></p></div><p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback" aria-live="polite"></div>`
          + dots(f.order.length, f.at)
       if (this.mapReview) html += `<p class="d-note map-review-note">${this.t('map.reviewNote')}</p><div class="d-actions"><button data-nav class="btn" data-action="flow-close"><span>${this.t('map.reviewReturn')}</span></button></div>`
       texts.push(d.setup, d.question)
@@ -749,7 +784,7 @@ export class Ui {
       const spec = ISLANDS[f.island]
       const item = f.qs[f.at]
       html = head(`${spec.emoji} ${this.t(this.mapReview ? 'map.modePractice' : 'map.modeAssessment')} · ${this.t('quiz.of', { i: this.i18n.n(f.at + 1), n: this.i18n.n(f.qs.length) })}`, spec.topic, '❓')
-        + (this.mapReview ? `<p class="map-review-note">${this.t('map.reviewNote')}</p>` : `<div class="quiz-timer"><i></i><small>${this.t('quiz.speed')}</small></div>`) + `<p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback"></div>`
+        + (this.mapReview ? `<p class="map-review-note">${this.t('map.reviewNote')}</p>` : `<div class="quiz-timer"><i></i><small>${this.t('quiz.speed')}</small></div>`) + `<p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback" aria-live="polite"></div>`
         + dots(f.qs.length, f.at)
       if(this.mapReview) html += `<div class="d-actions"><button data-nav class="btn" data-action="flow-close"><span>${this.t('map.reviewReturn')}</span></button></div>`
       texts.push(item.q.q)
@@ -763,7 +798,7 @@ export class Ui {
     } else if (f.kind === 'boss-quiz') {
       const q = BOSS.quiz[f.at]
       html = head(`${this.t('boss.phase2')} · ${this.t('boss.shield', { n: this.i18n.n(f.at) })}`, this.t('boss.title'), '🛡️')
-        + `<div class="boss-shield">${Array.from({ length: 3 }, (_, k) => `<i class="${k < f.at ? 'is-broken' : ''}">${ICON.shield}</i>`).join('')}</div><p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback"></div>`
+        + `<div class="boss-shield">${Array.from({ length: 3 }, (_, k) => `<i class="${k < f.at ? 'is-broken' : ''}">${ICON.shield}</i>`).join('')}</div><p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback" aria-live="polite"></div>`
       texts.push(q.q)
     } else if (f.kind === 'victory') {
       html = head(this.t('boss.phase3'), this.t('boss.win'), '🏆')
@@ -801,7 +836,7 @@ export class Ui {
       html = head(`${this.t(f.practice ? 'challenge.practice.title' : 'challenge.title')} · ${this.t('challenge.of', { i: this.i18n.n(f.at + 1), n: this.i18n.n(f.order.length) })}`, this.t('challenge.left', { n: this.i18n.n(f.order.length - f.at) }), '🕵️')
         + (f.practice ? '' : `<div class="quiz-timer challenge-timer"><i></i></div>`) + `<p class="d-note challenge-hint"></p>`
         + (f.practice ? `<p class="practice-caution">${this.t('challenge.practice.caution')}</p><p class="practice-topic-label">${this.t('challenge.practice.topic.' + PRACTICE_CARDS[f.order[f.at]].category)}${practiceIsland ? ` · <span data-practice-island="${practiceIsland.id}">${practiceIsland.name}</span>` : ''}</p>` : '') + `<div class="challenge-msg"><p class="d-question"></p></div>`
-        + `<div class="d-opts-slot"></div><div class="d-feedback"></div>`
+        + `<div class="d-opts-slot"></div><div class="d-feedback" aria-live="polite"></div>`
         + (f.practice ? `<progress class="practice-progress" max="${f.order.length}" value="${f.at}" aria-label="${this.t('challenge.practice.progress', {done: this.i18n.n(f.at), total: this.i18n.n(f.order.length)})}"></progress><p class="practice-keys controls-help">${this.t('challenge.practice.keys')}</p>` : dots(f.order.length, f.at))
         + (f.practice ? `<div class="d-actions"><button data-nav class="btn" data-action="practice-exit"><span>${this.practiceExitLabel()}</span></button></div>` : '')
       texts.push(item.text)
@@ -816,7 +851,7 @@ export class Ui {
     } else if (f.kind === 'bonus') {
       const spec = ISLANDS[f.island]
       html = head(`${this.t('bonus.title')} · ${spec.name}`, spec.topic, '❓')
-        + `<p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback"></div>`
+        + `<p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback" aria-live="polite"></div>`
         + `<p class="d-note">${this.t('bonus.offer', { n: this.i18n.n(BONUS_XP) })} · ${this.t('bonus.note')}</p>`
       texts.push(spec.bonus.q)
     } else if (f.kind === 'activity' && isCardActivity(f.id)) {
@@ -906,26 +941,24 @@ export class Ui {
     this.renderOptions(-1)
     if (f.kind === 'challenge') this.renderChallengeButtons()
     this.speak(texts.join('. '))
-    requestAnimationFrame(() => {
-      if (this.mapReview || f.kind === 'practice-config' || ((f.kind === 'challenge' || f.kind === 'challenge-result') && f.practice)) {
-        const heading = body.querySelector<HTMLElement>('#dialog-title')
-        if (heading) {
-          heading.tabIndex = -1
-          heading.focus({ preventScroll: true })
-          card.scrollTop = 0
-          // Entering a newly visible modal can defer focus until the screen transition settles.
-          // Retry only if the same unanswered flow is still active and the player has not moved focus.
-          if (document.activeElement !== heading) window.setTimeout(() => {
-            if (this.flow === f && this.screen === 'dialog' &&
-                (f.kind !== 'challenge' || !f.answered) &&
-                !card.contains(document.activeElement)) heading.focus({ preventScroll: true })
-          }, 300)
-        }
-      } else {
-        const first = this.navItems()[0]
-        if (first && this.input.method !== 'touch') first.focus({ preventScroll: true })
+    // Every flow has a stable name and a focusable heading, including campaign,
+    // timed assessment, activities and informational notices. Keep a late retry
+    // from stealing focus when a player has already advanced or chosen a control.
+    const heading = body.querySelector<HTMLElement>('#dialog-title')
+    const focusHeading = () => {
+      if (this.screen !== 'dialog' || this.flow !== f || !heading?.isConnected) return
+      if (card.contains(document.activeElement) && document.activeElement !== heading) return
+      // A controller needs a real clickable selection, not the heading.
+      const target = this.input.method === 'gamepad' ? this.navItems()[0] : heading
+      if (document.activeElement !== target) {
+        target?.focus({preventScroll:true})
+        card.scrollTop = 0
       }
-    })
+    }
+    focusHeading()
+    requestAnimationFrame(focusHeading)
+    window.setTimeout(focusHeading, 300)
+    window.setTimeout(focusHeading, 800)
   }
 
   private currentOptions(): Option[] | null {
@@ -986,7 +1019,7 @@ export class Ui {
     }
     this.speak(f.practice ? item.lesson + '. ' + practiceAction(PRACTICE_CARDS[f.order[f.at]].id, this.i18n.locale) : item.lesson)
     this.renderChallengeButtons()
-    requestAnimationFrame(() => this.q<HTMLElement>('.d-feedback .btn')?.focus({ preventScroll: true }))
+    requestAnimationFrame(() => this.root.querySelector<HTMLElement>('.dialog-card .d-feedback .btn')?.focus())
   }
 
   private appendPracticeGuidance(panel: Element, id: string, needsCaution: boolean): void {
@@ -1086,7 +1119,7 @@ export class Ui {
     }
     this.renderOptions(k)
     this.speak(o.feedback)
-    requestAnimationFrame(() => this.q<HTMLElement>('.d-feedback .btn')?.focus({ preventScroll: true }))
+    requestAnimationFrame(() => this.root.querySelector<HTMLElement>('.dialog-card .d-feedback .btn')?.focus())
   }
 
   /** One step of a hub activity: `lantern:<node>`. Reaching an ending saves it, once. */
@@ -1239,7 +1272,7 @@ export class Ui {
         fb.querySelector('p')!.textContent = CHALLENGE[f.order[f.at]].lesson
         this.speak(CHALLENGE[f.order[f.at]].lesson)
         this.renderChallengeButtons()
-        requestAnimationFrame(() => this.q<HTMLElement>('.d-feedback .btn')?.focus({ preventScroll: true }))
+        requestAnimationFrame(() => this.root.querySelector<HTMLElement>('.dialog-card .d-feedback .btn')?.focus())
       }
       return
     }
@@ -1636,7 +1669,7 @@ export class Ui {
     switch (target.dataset.action) {
       case 'play':
         if (this.save.data.started && this.save.data.playerName) this.actions.play()
-        else this.push('hero')
+        else this.push('hero',target)
         break
       case 'hero-go': this.confirmHero(); break
       case 'suggest': {
@@ -1647,13 +1680,13 @@ export class Ui {
       }
       case 'resume': this.actions.resume(); break
       case 'quit': this.actions.quit(); break
-      case 'settings': this.push('settings'); break
-      case 'heroes': this.push('heroes'); break
-      case 'map': this.push('map'); break
+      case 'settings': this.push('settings',target); break
+      case 'heroes': this.push('heroes',target); break
+      case 'map': this.push('map',target); break
       case 'map-help-dismiss': this.mapHintDismissed=true;this.renderMapHint();this.q<HTMLElement>('[data-action="map-help-show"]').focus();break
       case 'map-help-show': this.mapHintDismissed=false;this.renderMapHint();this.q<HTMLElement>('[data-action="map-help-dismiss"]').focus();break
-      case 'map-review-moments': this.startMapReview(Number(target.dataset.island),'decision');break
-      case 'map-review-quiz': this.startMapReview(Number(target.dataset.island),'quiz');break
+      case 'map-review-moments': this.startMapReview(Number(target.dataset.island),'decision',target);break
+      case 'map-review-quiz': this.startMapReview(Number(target.dataset.island),'quiz',target);break
       case 'map-review-retry': if(this.mapReview) this.startMapReview(this.mapReview.island,this.mapReview.kind);break
       case 'track-auto':
         if (this.actions.trackIsland(null)) {
@@ -1661,9 +1694,9 @@ export class Ui {
           this.renderMap()
         }
         break
-      case 'guide': this.push('guide'); break
-      case 'app': this.push('app'); break
-      case 'companions': this.push('companions'); break
+      case 'guide': this.push('guide',target); break
+      case 'app': this.push('app',target); break
+      case 'companions': this.push('companions',target); break
       // The report prints on its own; the whole guide (lessons and tips) has its own button.
       case 'print': this.printSheet(true); break
       case 'print-guide': this.printSheet(false); break
@@ -1675,7 +1708,7 @@ export class Ui {
         if (isEmoteId(id)) this.actions.emote(id)
         break
       }
-      case 'account': this.push('account'); break
+      case 'account': this.push('account',target); break
       case 'account-create': void this.createAccount(); break
       case 'account-signin': void this.signInAccount(); break
       case 'account-copy': {
@@ -1700,7 +1733,7 @@ export class Ui {
       case 'challenge': this.startChallenge(); break
       case 'challenge-again': this.startChallenge(); break
       case 'practice-title':
-      case 'practice-challenge': this.openPracticeConfig(); break
+      case 'practice-challenge': this.openPracticeConfig(target); break
       case 'practice-again': this.startChallenge(true); break
       case 'practice-topic': {
         if (this.flow?.kind === 'practice-config' && isPracticeTopic(target.dataset.practiceTopic)) {
@@ -1756,7 +1789,7 @@ export class Ui {
         this.showBossHud(true)
         this.actions.startBoss()
         break
-      case 'open-heroes': this.endFlow(); this.push('heroes'); break
+      case 'open-heroes': this.endFlow(); this.push('heroes',target); break
       case 'speak': {
         this.speakForce(this.q('.dialog-body').innerText)
         break
@@ -1788,15 +1821,17 @@ export class Ui {
 
   private onKey(e: KeyboardEvent): void {
     if (this.screen === 'hud' || this.screen === 'boot') return
-    const typing = (e.target as HTMLElement).matches?.('input[type="text"]')
-    if (e.code === 'Tab') {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return
+    const target = e.target as HTMLElement
+    const typing = target.matches?.('input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]')
+    const nativeArrows = target.matches?.('input, textarea, select, [contenteditable="true"]')
+    if (e.code === 'Tab' && this.screen !== 'title') {
       const items = this.navItems()
+      const index = items.indexOf(document.activeElement as HTMLElement)
+      e.preventDefault()
       if (items.length) {
-        const index = items.indexOf(document.activeElement as HTMLElement)
-        if ((e.shiftKey && index <= 0) || (!e.shiftKey && (index < 0 || index === items.length - 1))) {
-          e.preventDefault()
-          items[e.shiftKey ? items.length - 1 : 0].focus()
-        }
+        const next = index < 0 ? (e.shiftKey ? items.length - 1 : 0) : (index + (e.shiftKey ? -1 : 1) + items.length) % items.length
+        items[next].focus()
       }
       return
     }
@@ -1832,7 +1867,7 @@ export class Ui {
       return
     }
     if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
-      if (typing) return
+      if (nativeArrows) return
       e.preventDefault()
       this.moveFocus(e.code === 'ArrowDown' ? 1 : -1)
     }
@@ -1842,6 +1877,8 @@ export class Ui {
   frame(frameSeconds: number): void {
     if (this.input.method !== this.lastMethod) {
       this.lastMethod = this.input.method
+      if (this.input.method === 'gamepad' && this.screen !== 'hud' && this.screen !== 'boot' &&
+          !this.navItems().includes(document.activeElement as HTMLElement)) this.navItems()[0]?.focus()
       this.renderHint()
       if (this.prompt) this.setPrompt(this.prompt)
     }
@@ -1861,12 +1898,19 @@ export class Ui {
       this.navRepeat = 0
     }
     if (this.input.consume('confirm')) (document.activeElement as HTMLElement | null)?.click()
-    if (this.input.consume('back') && this.screen !== 'title' && this.screen !== 'dialog') this.back()
+    if (this.input.consume('back') && this.screen !== 'title') {
+      if (this.screen !== 'dialog') this.back()
+      else if (this.mapReview) this.endFlow()
+      else this.practiceExit()
+    }
   }
 
   private navItems(): HTMLElement[] {
     const screen = this.q(`[data-screen="${this.screen}"]`)
-    return [...screen.querySelectorAll<HTMLElement>('[data-nav]')].filter(el => el.offsetParent !== null && !el.closest('.is-hidden') && !(el as HTMLButtonElement).disabled)
+    // Include genuine DOM controls even if a later screen designer forgot data-nav.
+    return [...screen.querySelectorAll<HTMLElement>('button, input, select, textarea, summary, a[href], [tabindex]')].filter(el =>
+      el.tabIndex >= 0 && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' &&
+      !el.closest('[hidden], [inert], .is-hidden') && !(el as HTMLButtonElement).disabled)
   }
 
   private moveFocus(dir: 1 | -1): void {
@@ -2013,9 +2057,10 @@ export class Ui {
   <div class="toasts" role="status" aria-live="polite"></div>
   <div class="banner"></div>
   <div class="hint"><span></span></div>
-  <div class="touch">
-    <div class="touch-stick"><i></i></div>
+  <div class="touch" role="group" data-i18n-label="controls.touchGroup" aria-describedby="touch-directions">
+    <div class="touch-stick" aria-hidden="true"><i></i></div>
     <span class="touch-look-label" data-i18n="controls.touchLook"></span>
+    <span class="control-sr-only" id="touch-directions" data-i18n="controls.touchDirections"></span>
     <button class="touch-btn touch-talk" data-touch="interact" data-i18n-label="controls.talk"><span data-i18n="hud.talk"></span></button>
     <button class="touch-btn touch-jump" data-touch="jump" data-i18n-label="controls.jump"><span data-i18n="controls.jump"></span></button>
     <button class="touch-btn touch-run" data-touch="sprint" data-i18n-label="controls.run"><span data-i18n="controls.run"></span></button>
@@ -2024,7 +2069,7 @@ export class Ui {
 </section>
 
 <section class="screen screen-dialog screen-modal" data-screen="dialog">
-  <div class="modal dialog-card" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-live="polite"><div class="dialog-body"></div></div>
+  <div class="modal dialog-card" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="dialog-body"></div></div>
 </section>
 
 <section class="screen screen-pause screen-modal" data-screen="pause">
@@ -2047,6 +2092,7 @@ export class Ui {
     <fieldset class="fs-heroes"><legend data-i18n="hero.roster"></legend>${roster('settings')}</fieldset>
     <fieldset class="fs-accessories"><legend data-i18n="acc.title"></legend>${accPicker()}</fieldset>
     <fieldset class="fs-world"><legend data-i18n="settings.world"></legend><div class="theme-picker"></div></fieldset>
+    <section class="control-instructions" aria-labelledby="settings-input-instructions"><h3 id="settings-input-instructions" data-i18n="controls.instructions"></h3><p data-i18n="controls.touchDirections"></p><p data-i18n="controls.padDirections"></p><p data-i18n="controls.padActions"></p></section>
     <div class="settings-shortcuts"><button data-nav class="btn btn-small" data-action="companions"><span data-i18n="companions.menu"></span></button><button data-nav class="btn btn-small" data-action="app"><span data-i18n="app.menu"></span></button></div>
     <div class="settings-grid">
       <fieldset><legend data-i18n="settings.audio"></legend>
@@ -2137,6 +2183,7 @@ export class Ui {
     <h2 class="modal-title" data-i18n="guide.title"></h2>
     <p class="guide-intro" data-i18n="guide.intro"></p>
     <p class="rule" data-i18n="guide.rule"></p>
+    <section class="control-instructions" aria-labelledby="guide-input-instructions"><h3 id="guide-input-instructions" data-i18n="controls.instructions"></h3><p data-i18n="controls.touchDirections"></p><p data-i18n="controls.padDirections"></p><p data-i18n="controls.padActions"></p></section>
     <section class="guide-learning"><h3 class="sub-title" data-i18n="guide.journey"></h3><p class="guide-journey-totals"></p><ol class="guide-lessons"></ol></section>
     <section class="guide-reference" aria-labelledby="guide-reference-heading"><h3 class="sub-title" id="guide-reference-heading" data-i18n="guide.reference"></h3><p class="note" data-i18n="guide.referenceNote"></p><div class="guide-island-reference"></div></section>
     <h3 class="sub-title" data-i18n="guide.tips"></h3>

@@ -50,8 +50,15 @@ export class Input {
       if (e.repeat) return
       const typing = (e.target as HTMLElement | null)?.matches?.('input, textarea, [contenteditable="true"]')
       if (typing) return
-      this.keys.add(e.code)
       this.method = 'keyboard'
+      // Menu controls must receive their native Space/Enter/arrow behaviour. Only the
+      // pause shortcut on the pause screen still belongs to the game's frame loop.
+      const screen = document.getElementById?.('ui')?.dataset.activeScreen
+      if (screen && screen !== 'hud' && screen !== 'boot') {
+        if (screen === 'pause' && KEY_BINDINGS.pause.includes(e.code)) this.pressed_.add('pause')
+        return
+      }
+      this.keys.add(e.code)
       for (const [action, codes] of Object.entries(KEY_BINDINGS) as [Action, string[]][]) {
         if (codes.includes(e.code)) this.pressed_.add(action)
       }
