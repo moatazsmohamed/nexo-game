@@ -20,3 +20,9 @@ export function starRequirements(p: IslandProgress, decisions: number, quizLengt
     remainingLetters: Math.max(0,LETTERS_PER_ISLAND-p.letters.length),
   }
 }
+
+/** Review only content previously completed; new decisions in legacy saves remain unearned. */
+export function reviewAvailability(p: IslandProgress, ids: readonly string[], quizLength: number) {
+  const decisions = ids.flatMap((id,index)=>p.decisions.includes(id)?[index]:[])
+  return { decisions, quiz: p.done && p.quizBest >= 0 && quizLength > 0 }
+}

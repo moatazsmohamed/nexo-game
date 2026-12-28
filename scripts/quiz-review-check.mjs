@@ -60,6 +60,7 @@ try {
     }
     await solve(2)
     await page.waitForSelector('.quiz-review')
+    assert(await page.locator('.quiz-practice-prompt').isVisible(),'optional extra practice prompt absent')
     assert(await page.locator('.quiz-review-item').count() === 2, 'review should show exactly two missed questions')
     for (const [index, fields] of expected.entries()) {
       const actual = await page.locator('.quiz-review-item').nth(index).innerText()
@@ -103,6 +104,7 @@ try {
     await retake.click()
     await solve(0)
     assert(await page.locator('.quiz-review').count() === 0, 'review leaked into a perfect retake')
+    assert(await page.locator('.quiz-practice-prompt').count()===0,'perfect quiz incorrectly shows practice prompt')
     assert(await page.locator('[data-action="bonus"]').count() === 1, 'perfect retake should retain bonus button')
     assert(!await page.evaluate(() => localStorage.getItem('nexo.save').includes('missed')), 'review must not persist')
     for (let index = 0; index < 2; index++) {
