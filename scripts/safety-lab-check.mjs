@@ -123,8 +123,10 @@ try {
     await click(page,'[data-screen="title"] [data-action="practice-title"]')
     await active(page,'dialog')
     if(width>=600){
-      const itemText=await page.locator('.challenge-msg .d-question').innerText()
+      await page.locator('.challenge-msg .d-question').waitFor({state:'visible'})
+      const itemText=await page.locator('.challenge-msg .d-question').textContent()
       const item=cards.find(card=>card.text===itemText)
+      assert(item,'direct entry message unavailable: '+JSON.stringify(itemText))
       await page.keyboard.press(item.fake?'Digit1':'Digit2')
       await page.locator('.d-feedback .fb-right').waitFor()
       assert(await page.locator('.practice-progress').evaluate(el=>el.value)===1,'keyboard answer not recorded')

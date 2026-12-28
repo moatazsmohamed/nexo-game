@@ -855,6 +855,13 @@ export class Ui {
           heading.tabIndex = -1
           heading.focus({ preventScroll: true })
           card.scrollTop = 0
+          // Entering a newly visible modal can defer focus until the screen transition settles.
+          // Retry only if the same unanswered flow is still active and the player has not moved focus.
+          if (document.activeElement !== heading) window.setTimeout(() => {
+            if (this.flow === f && this.screen === 'dialog' &&
+                (f.kind !== 'challenge' || !f.answered) &&
+                !card.contains(document.activeElement)) heading.focus({ preventScroll: true })
+          }, 300)
         }
       } else {
         const first = this.navItems()[0]
