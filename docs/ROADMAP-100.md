@@ -1,18 +1,26 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–2 were merged into main; 3–9 are the next proposed branch; 10–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–2 were merged into main; 3–9 are implemented and verified in draft PR #63 (not merged/deployed); 10–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
 | 1 | Merged | Quiz mistake review, focus and HUD isolation. PR #61, main aa978d33; 292 tests, production build and four AR/EN desktop/mobile quiz flows; main CI passed. |
 | 2 | Merged | Untimed 12-message Digital Safety Lab, specific bilingual feedback, no practice rewards, original timed mode retained. PR #62, main 0d3b0e4; 295 tests, production build and four AR/EN desktop/mobile practice flows plus genuine 5-second timed miss and 110 XP/badge; main CI passed. |
-| 3 | Proposed | Practice recap lists only missed messages, the selected/correct classification and existing lesson; two distinct missed cards asserted in browser. |
-| 4 | Proposed | Retry only missed messages, then retry all; browser proves two-card subset, 2/2 score and no stale review. |
-| 5 | Proposed | Explicit correct classification after each practice answer in both languages; browser matches feedback and classification. |
-| 6 | Proposed | Labeled semantic completion meter updates on every answer and uses actual round length, not a timer. |
-| 7 | Proposed | Keyboard 1/2 classification, Escape return and heading focus; actual desktop keyboard interaction verified. |
-| 8 | Proposed | Direct title entry into untimed lab and return to originating title/map, while retaining in-game map entry. |
-| 9 | Proposed | Numeric results for perfect and partial rounds, including targeted retries; practice score/XP/save isolation verified. |
+| 3 | Verified draft | Practice recap lists only missed messages, the selected/correct classification and existing lesson; two distinct missed cards asserted in browser. |
+| 4 | Verified draft | Retry only missed messages, then retry all; browser proves two-card subset, 2/2 score and no stale review. |
+| 5 | Verified draft | Explicit correct classification after each practice answer in both languages; browser matches feedback and classification. |
+| 6 | Verified draft | Labeled semantic completion meter updates on every answer and uses actual round length, not a timer. |
+| 7 | Verified draft | Keyboard 1/2 classification, Escape return and heading focus; actual desktop keyboard interaction verified. |
+| 8 | Verified draft | Direct title entry into untimed lab and return to originating title/map, while retaining in-game map entry. |
+| 9 | Verified draft | Numeric results for perfect and partial rounds, including targeted retries; practice score/XP/save isolation verified. |
+
+### Batch 3–9 acceptance evidence
+
+Verified implementation head `d431b79d0e0fc7d1b0a951995f045479d1e1ec1d`:
+- Locked dependency TypeScript, **297 tests in 42 files**, production build and PWA passed.
+- AR/EN at 1280×720 desktop and 390×844 emulated mobile passed: all 12 scenarios, 10/12 result, two distinct missed cards and matching lessons/classifications, targeted 2/2 replay with numeric score and clean recap, retry-all resets to 12, actual per-answer progress, title/map return, desktop key shortcuts and heading focus, no save/XP changes, overflow or page errors. Three cases ran together; final EN-mobile was recovered from exact head after the computer disconnected.
+- Existing real timed 5-second timeout, 11/12 result and 110 XP/achievement passed; in-game practice return preserved. Synthetic local saves only.
+- Exact implementation head [push CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52302252604) and [PR CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52302260056) passed. This roadmap update is documentation-only.
 
 ## Learning depth and feedback (10–24)
 
