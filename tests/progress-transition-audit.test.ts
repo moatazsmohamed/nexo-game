@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defaultSave, emptyIsland, parseSave, SAVE_KEY, SaveStore } from '../src/engine/save'
-import { CHALLENGE, ISLANDS, XP } from '../src/game/content'
+import { BONUS_XP, CHALLENGE, ISLANDS, XP } from '../src/game/content'
 import { Progress, type ProgressEvent } from '../src/game/progress'
+import { ACTIVITIES } from '../src/game/activities'
 import { quizPoints } from '../src/game/rules'
 import { Ui } from '../src/ui/ui'
 
@@ -72,6 +73,45 @@ describe('campaign save and reward audit', () => {
     expect(p.save.data.answered).toBe(2)
     expect(p.save.data.correct).toBe(1)
     expect(p.xp).toBe(count*XP.shield+amount)
+  })
+  it('keeps bonus XP one-time per island across reload and hub activities completion-only', ()=>{
+    const f=fixture()
+    const field = { textContent: '' }
+    const feedback = {innerHTML:'', querySelector:()=>field}
+    const ui=Object.assign(Object.create(Ui.prototype), {
+      flow:null, save:f.progress.save, progress:f.progress, root:{querySelector:()=>null},
+      audio:{play:()=>{}}, q:()=>feedback, t:(key:string)=>key,
+      i18n:{n:(n:number)=>String(n)}, renderOptions:()=>{},speak:()=>{},
+      renderFlow:()=>{},toast:()=>{}
+    }) as any
+    vi.stubGlobal('requestAnimationFrame',()=>0)
+    try {
+      for(let i=0;i<ISLANDS.length;i++){
+        const bonus=ISLANDS[i].bonus.options
+        const initial=f.progress.xp
+        ui.flow={kind:'bonus',island:i,opts:bonus,answered:false,ok:false}
+        ui.pick(bonus.findIndex(o=>!o.correct))
+        expect(f.progress.xp).toBe(initial)
+        ui.flow.answered=false
+        ui.pick(bonus.findIndex(o=>o.correct))
+        ui.pick(bonus.findIndex(o=>o.correct))
+        expect(f.progress.xp).toBe(initial+BONUS_XP)
+        expect(f.progress.save.data.bonus.filter(id=>id===ISLANDS[i].id)).toHaveLength(1)
+        const p=f.reload(); ui.progress=p;ui.save=p.save;ui.flow.answered=false
+        ui.pick(bonus.findIndex(o=>o.correct))
+        expect(p.xp).toBe(initial+BONUS_XP)
+      }
+      const p=f.progress, before=p.xp
+      for(const a of ACTIVITIES){
+        const ending=a.id==='lantern'?'check':'end'
+        ui.flow={kind:'activity',id:a.id,node:'start'}
+        ui.activityStep(`${a.id}:${ending}`)
+        ui.activityStep(`${a.id}:${ending}`)
+        expect(p.save.data.activities.filter(id=>id===a.id)).toHaveLength(1)
+      }
+      expect(p.xp).toBe(before)
+      expect(f.reload().save.data.activities).toEqual(ACTIVITIES.map(a=>a.id))
+    } finally {vi.unstubAllGlobals()}
   })
   it('preserves compatibility for legacy eight-island boss access and missing new fields',()=>{
     const ids=ISLANDS.slice(0,8).map(x=>x.id)
