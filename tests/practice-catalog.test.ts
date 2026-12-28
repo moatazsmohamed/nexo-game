@@ -6,27 +6,37 @@ import { practiceCatalog, PRACTICE_TOPICS, isPracticeTopic, practiceTopicIndices
 describe('practice-only safety topic catalog', () => {
   const ar = practiceCatalog(AR.CHALLENGE, 'ar')
   const en = practiceCatalog(EN.CHALLENGE, 'en')
-  it('keeps the original timed cards as-is and adds six fictional practice cards', () => {
+  it('keeps the original timed cards as-is and adds eighteen fictional practice cards', () => {
     expect(AR.CHALLENGE).toHaveLength(12)
     expect(EN.CHALLENGE).toHaveLength(12)
-    expect(ar).toHaveLength(18)
-    expect(en).toHaveLength(18)
+    expect(ar).toHaveLength(30)
+    expect(en).toHaveLength(30)
     for (const [catalog, timed] of [[ar, AR.CHALLENGE], [en, EN.CHALLENGE]] as const)
       expect(catalog.slice(0, 12).map(({ text, fake, lesson }) => ({ text, fake, lesson }))).toEqual(timed)
-    expect(new Set(ar.map(card => card.id)).size).toBe(18)
+    expect(new Set(ar.map(card => card.id)).size).toBe(30)
   })
   it('matches IDs, categories and classification in both languages', () => {
-    expect(ar.map(({ id, category, fake }) => ({ id, category, fake }))).toEqual(en.map(({ id, category, fake }) => ({ id, category, fake })))
+    expect(ar.map(({ id, category, fake, islandId }) => ({ id, category, fake, islandId }))).toEqual(en.map(({ id, category, fake, islandId }) => ({ id, category, fake, islandId })))
     expect(EXTRA_PRACTICE_AR.map(card => card.id)).toEqual(EXTRA_PRACTICE_EN.map(card => card.id))
     expect(EXTRA_PRACTICE_EN.filter(card => card.id.startsWith('qr-'))).toHaveLength(3)
     expect(EXTRA_PRACTICE_EN.filter(card => card.id.startsWith('support-'))).toHaveLength(3)
+    for (const prefix of ['permission-', 'privacy-', 'ai-', 'purchase-', 'kindness-', 'recovery-']) {
+      const pair = EXTRA_PRACTICE_EN.filter(card => card.id.startsWith(prefix))
+      expect(pair).toHaveLength(2)
+      expect(pair.map(card => card.fake)).toEqual([true, false])
+    }
+    expect(EXTRA_PRACTICE_EN.filter(card => card.category === 'kindness')).toHaveLength(2)
+    const mapped = EXTRA_PRACTICE_EN.filter(card => card.islandId)
+    expect(mapped).toHaveLength(12)
+    expect(mapped.filter(card => card.id.startsWith('permission-')).every(card => card.islandId === 'permissions')).toBe(true)
+    expect(mapped.every(card => EN.ISLANDS.some(island => island.id === card.islandId))).toBe(true)
     for (const card of [...EXTRA_PRACTICE_AR, ...EXTRA_PRACTICE_EN]) {
       expect(card.text.trim()).not.toBe('')
       expect(card.lesson.trim().length).toBeGreaterThan(30)
       expect(card.text + card.lesson).not.toMatch(/https?:\/\//)
     }
   })
-  it('partitions the catalog across four genuine topic filters', () => {
+  it('partitions the catalog across five genuine topic filters', () => {
     const all = practiceTopicIndices(ar, 'all')
     const filtered = PRACTICE_TOPICS.filter(topic => topic !== 'all').flatMap(topic => {
       const selected = practiceTopicIndices(ar, topic)
@@ -36,12 +46,13 @@ describe('practice-only safety topic catalog', () => {
     })
     expect([...filtered].sort((a,b) => a-b)).toEqual(all)
     expect(isPracticeTopic('source')).toBe(true)
+    expect(isPracticeTopic('kindness')).toBe(true)
     expect(isPracticeTopic('unknown')).toBe(false)
   })
   it('short rounds never exceed five and remain bounded by actual topic size', () => {
-    expect(practiceRoundSize(18, true)).toBe(5)
+    expect(practiceRoundSize(30, true)).toBe(5)
     expect(practiceRoundSize(2, true)).toBe(2)
-    expect(practiceRoundSize(18, false)).toBe(18)
+    expect(practiceRoundSize(30, false)).toBe(30)
     expect(practiceRoundSize(0, true)).toBe(0)
   })
 })
