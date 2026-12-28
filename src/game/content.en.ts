@@ -647,18 +647,18 @@ export const BOSS: Boss = {
 }
 
 export const CHALLENGE: ChallengeMessage[] = [
-  { text: 'Win 1000 gems now!', fake: true },
-  { text: 'Class meeting tomorrow at 5', fake: false },
-  { text: 'Your account closes in one hour!', fake: true },
-  { text: 'Your progress was saved', fake: false },
-  { text: 'Send the verification code so we can restore your account', fake: true },
-  { text: 'Football at the pitch after school', fake: false },
-  { text: 'Tap here to become famous', fake: true },
-  { text: 'Message from dad: I will be a bit late for dinner', fake: false },
-  { text: 'A free prize from your friend, tap fast', fake: true },
-  { text: 'The game update is in Settings', fake: false },
-  { text: "We need your parent's details through this link", fake: true },
-  { text: 'Rafiq: remember the rule — wait, think, ask', fake: false },
+  { text: 'Win 1000 gems now!', fake: true, lesson: "Unexpected free gems are a lure. Do not tap; check rewards inside the official game." },
+  { text: 'Class meeting tomorrow at 5', fake: false, lesson: "A meeting reminder can be ordinary. Confirm the time in the official class channel or with your teacher." },
+  { text: 'Your account closes in one hour!', fake: true, lesson: "A time limit is a pressure tactic. Open the service yourself and check account notifications." },
+  { text: 'Your progress was saved', fake: false, lesson: "A save notification can be ordinary inside the game. No link or password is needed." },
+  { text: 'Send the verification code so we can restore your account', fake: true, lesson: "Verification codes are private. Never share them, even with someone who claims to be support." },
+  { text: 'Football at the pitch after school', fake: false, lesson: "A sports plan can be ordinary. Check with someone you know before going anywhere." },
+  { text: 'Tap here to become famous', fake: true, lesson: "A promise of fame is not a reason to tap an unknown link. Stop and ask a trusted adult." },
+  { text: 'Message from dad: I will be a bit late for dinner', fake: false, lesson: "A message that sounds like a parent can be faked. Check using a number you already know." },
+  { text: 'A free prize from your friend, tap fast', fake: true, lesson: "Rushing and free prizes are warning signs, even from a friend. Ask them through another known channel." },
+  { text: 'The game update is in Settings', fake: false, lesson: "Updates belong in official settings or an official app store. Avoid unexpected download links." },
+  { text: "We need your parent's details through this link", fake: true, lesson: "Do not send your family’s details through a link. Ask a trusted adult to check the source." },
+  { text: 'Rafiq: remember the rule — wait, think, ask', fake: false, lesson: "A reminder from Rafiq is part of this fictional lesson. On real apps, keep verifying the sender." },
 ]
 
 export const BADGES: Badge[] = [

@@ -612,7 +612,8 @@ html[dir='ltr'] .opts-pair .opt { text-align: center; }
 .challenge-timer i { background: repeating-linear-gradient(-45deg, var(--accent-2) 0 10px, var(--accent) 10px 20px); }
 .map-challenge .map-emoji { filter: none; }
 
-.challenge-hint { margin: 8px 0 2px; font-size: 0.8rem; opacity: 0.85; text-align: center; }
+.challenge-hint { margin: 8px 0 8px; font-size: 0.8rem; color: var(--panel-text); text-align: center; }
+.dialog-card[data-kind='challenge'] .d-dots { margin-block: 12px; }
 
 /* The bonus question after a perfect quiz: breathing room between the head and the answers. */
 .dialog-card[data-kind='bonus'] .d-question { margin: 10px 0 6px; }
