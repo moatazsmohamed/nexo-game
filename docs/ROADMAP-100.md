@@ -1,6 +1,6 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–27 were merged into main; 28–33 are being verified in this draft; 34–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–27 were merged into main; 28–33 are implemented and verified in draft PR #67; 34–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
@@ -82,17 +82,26 @@ Verified application head `07c3f36ccc8cfe870a1e8c90f5a15db7c953bf76`:
 | 25 | Merged | Learning map shows next recommended topic based on explicit current progression, without new tracking. |
 | 26 | Merged | Add clear locked-island reason and prerequisites without changing unlock rules. |
 | 27 | Merged | Show which existing requirement remains for each island star. |
-| 28 | Implemented; verification pending | Replay completed decisions directly from map without awarding duplicate decision XP. |
-| 29 | Implemented; verification pending | Add safe quick-access quiz review for already completed island using existing content, no rewards. |
-| 30 | Implemented; verification pending | Separate exploration, assessment and extra practice labels consistently in all menus. |
-| 31 | Implemented; verification pending | First-visit contextual tutorial teaches map / lab / controls using dismissible local hints. |
-| 32 | Implemented; verification pending | Add optional practice prompt after an imperfect island quiz, without forcing navigation. |
-| 33 | Implemented; verification pending | Add one-page journey overview of nine island topics in guide. |
+| 28 | Verified draft | Replay completed decisions directly from map without awarding duplicate decision XP. |
+| 29 | Verified draft | Add safe quick-access quiz review for already completed island using existing content, no rewards. |
+| 30 | Verified draft | Separate exploration, assessment and extra practice labels consistently in all menus. |
+| 31 | Verified draft | First-visit contextual tutorial teaches map / lab / controls using dismissible local hints. |
+| 32 | Verified draft | Add optional practice prompt after an imperfect island quiz, without forcing navigation. |
+| 33 | Verified draft | Add one-page journey overview of nine island topics in guide. |
 | 34 | Planned | Add island glossary for key words, translated in Egyptian Arabic and English. |
 | 35 | Planned | Present existing gold-letter tips in a browsable island appendix. |
 | 36 | Planned | Add clean end-of-island actionable checklist using existing scenario tips. |
 | 37 | Planned | Teach distinction between learning score and security expertise; no certification implied. |
 | 38 | Planned | Audit every progress transition against save compatibility and duplicate rewards. |
+
+### Batch 28–33 acceptance evidence
+
+Verified application head `fd2511acefaabe658ffb3a1ee53fb545f6a69756`:
+- Locked dependencies, TypeScript, **305 tests in 44 files**, production/PWA build passed; review-availability fixture confirms only known completed decision IDs and previously finished quiz, including legacy save edge cases.
+- All four actual AR/EN desktop/mobile emulated browser cases passed. From title → map, dismiss/reopen in-memory help; completed decisions replay with wrong choice and retry, completed quiz with miss and perfect replay; no timed bonus, no XP/best/answers/other save changes, no automatic navigation, no page errors. Nine guide lesson states and totals render and return to title.
+- Ordinary scored island quiz regression passed separately in all four AR/EN desktop/mobile browser cases: two missed answer reviews, optional Safety Lab prompt only after imperfect scores, perfect retake retains normal bonus, keyboard focus, scroll reachability and no HUD overlap, gameplay HUD restored, review not persisted.
+- Original gameplay map → practice return and timed challenge passed, including actual 5-second timeout, 11/12, exactly 110 XP and existing badge.
+- [Push CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52324907716) and [PR CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52324933883) passed on exact application head. This final roadmap recording changes documentation only.
 
 ## Accessibility and input (39–55)
 
