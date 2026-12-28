@@ -20,6 +20,16 @@ const source = async locale => {
   assert(block,'challenge fixtures missing')
   return runInNewContext(block[1], Object.create(null), {timeout:1000,codeGeneration:{strings:false,wasm:false}})
 }
+const practiceSource = async locale => {
+  const base = await source(locale)
+  const file = readFileSync('src/game/practice-catalog.ts', 'utf8')
+  const metadata = file.match(/const TIMED_CARD_METADATA:[^=]+ = (\[[\s\S]*?\n\])/)
+  const extras = file.match(new RegExp('export const EXTRA_PRACTICE_' + locale.toUpperCase() + ': PracticeCard\\[\\] = (\\[[\\s\\S]*?\\n\\])'))
+  assert(metadata && extras, 'practice catalog fixtures missing')
+  const parse = raw => runInNewContext(raw, Object.create(null), {timeout:1000, codeGeneration:{strings:false,wasm:false}})
+  const attrs = parse(metadata[1])
+  return [...base.map((card,index)=>({...card,...attrs[index]})), ...parse(extras[1])]
+}
 const snapshot = page => page.evaluate(() => {
   const d = window.__game.save.data
   return JSON.stringify({ xp:d.xp,badges:d.badges,challengeBest:d.challengeBest,islands:d.islands,answered:d.answered,correct:d.correct,activities:d.activities })
@@ -58,7 +68,7 @@ try {
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
   for(const [locale,width,height] of cases){
     const name=`${locale}-${width}x${height}`
-    const cards=await source(locale)
+    const cards=await practiceSource(locale)
     const {context,page,errors}=await setup(locale,width,height,false)
     // Real title entry opens map before any island is completed.
     await click(page,'[data-screen="title"] [data-action="map"]')
@@ -66,6 +76,11 @@ try {
     const before=await snapshot(page)
     await click(page,'[data-action="practice-challenge"]')
     await active(page,'dialog')
+    await page.locator('[data-action="practice-begin"]').waitFor()
+    assert(await page.locator('[data-practice-topic]').count()===5,'topic selector missing')
+    assert((await page.locator('.practice-caution').innerText()).length>30,'source verification caution missing')
+    await page.screenshot({path:`${out}/${name}-config.png`})
+    await click(page,'[data-action="practice-begin"]')
     assert(!await page.locator('.challenge-timer').count(),'practice renders timer')
     assert(!await page.locator('.screen-hud.is-active').count(),'title-map practice should not display an uninitialized gameplay HUD')
     await page.waitForTimeout(5700) // deliberately exceed the original timed mode's 5 seconds
@@ -73,7 +88,7 @@ try {
     await page.screenshot({path:`${out}/${name}-practice.png`})
     const seen=new Set()
     const missed=[]
-    assert(await page.locator('.practice-progress').getAttribute('max')==='12','practice meter total wrong')
+    assert(await page.locator('.practice-progress').getAttribute('max')===String(cards.length),'practice meter total wrong')
     await page.waitForFunction(()=>document.activeElement.id==='dialog-title')
     for(let i=0;i<cards.length;i++){
       const item=await choose(page,cards,i<2)
@@ -87,10 +102,10 @@ try {
       }
       await click(page,'[data-action="flow-next"]')
     }
-    assert(seen.size===12,'practice did not traverse all scenarios')
+    assert(seen.size===18,'practice did not traverse all scenarios')
     await page.locator('[data-action="practice-again"]').waitFor()
     assert(await snapshot(page)===before,'practice changed score or progression')
-    assert(await page.evaluate(()=>window.__game.ui.flow.correct)===10,'practice score wrong')
+    assert(await page.evaluate(()=>window.__game.ui.flow.correct)===16,'practice score wrong')
     assert(await page.locator('.practice-review-item').count()===2,'missed review should show two distinct cards')
     for(const item of missed){
       const review=page.locator('.practice-review-item').filter({hasText:item.text})
@@ -112,7 +127,7 @@ try {
     const resultTitle=await page.locator('#dialog-title').innerText()
     assert(locale==='ar' ? resultTitle.includes('٢') : resultTitle.includes('2'),'perfect result lacked numeric total')
     await click(page,'[data-action="practice-again"]')
-    assert(await page.locator('.practice-progress').getAttribute('max')==='12','practice all failed to reset')
+    assert(await page.locator('.practice-progress').getAttribute('max')===String(cards.length),'practice selection failed to reset')
     assert(await page.evaluate(()=>window.__game.ui.flow.at)===0,'practice retry did not reset')
     await click(page,'[data-action="practice-exit"]')
     await active(page,'map')
@@ -122,21 +137,57 @@ try {
     // Entry directly from title, keyboard shortcut when available, exit to original screen.
     await click(page,'[data-screen="title"] [data-action="practice-title"]')
     await active(page,'dialog')
+    await page.locator('[data-action="practice-begin"]').waitFor()
+    await click(page,'[data-practice-topic="privacy"]')
+    await click(page,'[data-practice-length="short"]')
+    const privacyCount=cards.filter(card=>card.category==='privacy').length
+    assert(await page.locator('[data-practice-topic="privacy"]').getAttribute('aria-pressed')==='true','privacy filter not selected')
+    assert(privacyCount<5,'privacy corpus should test short-round fewer-than-five boundary')
+    await click(page,'[data-action="practice-begin"]')
+    assert(await page.locator('.practice-progress').getAttribute('max')===String(privacyCount),'short round exceeded small category')
+    for(let i=0;i<privacyCount;i++){
+      const item=await choose(page,cards)
+      assert(item.category==='privacy','privacy filter leaked other category')
+      await click(page,'[data-action="flow-next"]')
+    }
+    await click(page,'[data-action="practice-exit"]')
+    await active(page,'title')
+    await click(page,'[data-screen="title"] [data-action="practice-title"]')
+    await active(page,'dialog')
+    await click(page,'[data-practice-topic="source"]')
+    await click(page,'[data-practice-length="short"]')
+    await page.screenshot({path:`${out}/${name}-short-config.png`})
+    await click(page,'[data-action="practice-begin"]')
+    assert(await page.locator('.practice-progress').getAttribute('max')==='5','short round did not cap to five')
     if(width>=600){
       await page.locator('.challenge-msg .d-question').waitFor({state:'visible'})
       const itemText=await page.locator('.challenge-msg .d-question').textContent()
       const item=cards.find(card=>card.text===itemText)
-      assert(item,'direct entry message unavailable: '+JSON.stringify(itemText))
+      assert(item && item.category==='source','direct short entry message incorrect: '+JSON.stringify(itemText))
       await page.keyboard.press(item.fake?'Digit1':'Digit2')
       await page.locator('.d-feedback .fb-right').waitFor()
       assert(await page.locator('.practice-progress').evaluate(el=>el.value)===1,'keyboard answer not recorded')
-      await page.keyboard.press('Escape')
-    }else await click(page,'[data-action="practice-exit"]')
+      await click(page,'[data-action="flow-next"]')
+    }else {
+      const first=await choose(page,cards)
+      assert(first.category==='source','short mode leaked category')
+      await click(page,'[data-action="flow-next"]')
+    }
+    for(let i=1;i<5;i++){
+      const item=await choose(page,cards)
+      assert(item.category==='source','short mode leaked category')
+      await click(page,'[data-action="flow-next"]')
+    }
+    assert(await page.evaluate(()=>window.__game.ui.flow.correct)===5,'short round score wrong')
+    await click(page,'[data-action="practice-again"]')
+    assert(await page.locator('.practice-progress').getAttribute('max')==='5','replay lost selected round')
+    if(width>=600) await page.keyboard.press('Escape')
+    else await click(page,'[data-action="practice-exit"]')
     await active(page,'title')
     assert(await snapshot(page)===before,'direct practice changed progression')
     assert(!errors.length,errors.join(';'))
     await context.close()
-    console.log(`${name}: all 12 messages and lessons; no timeout, 10/12 result, practice review, targeted 2/2 retry, progress and classification, title shortcut/return, no saves/XP, no overflow or page errors`)
+    console.log(`${name}: all 18 messages including QR/support; no timeout, 16/18 result, practice review, targeted 2/2 retry, privacy and source topic rounds (up to 5), progress and classification, title shortcut/return, no saves/XP, no overflow or page errors`)
   }
   // Separate synthetic completed-island fixture verifies original timed scoring and timeout.
   const cards=await source('en')
@@ -149,6 +200,7 @@ try {
   await active(page,'map')
   await click(page,'[data-action="practice-challenge"]')
   await active(page,'dialog')
+  await click(page,'[data-action="practice-begin"]')
   assert(await page.locator('.screen-hud.is-active').count()===1,'gameplay-map practice should retain the initialized backdrop')
   await click(page,'[data-action="practice-exit"]')
   await active(page,'map')

@@ -1,20 +1,22 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–2 were merged into main; 3–9 are implemented and verified in draft PR #63 (not merged/deployed); 10–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–9 were merged into main; 10–15 are the next proposed draft; 16–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
 | 1 | Merged | Quiz mistake review, focus and HUD isolation. PR #61, main aa978d33; 292 tests, production build and four AR/EN desktop/mobile quiz flows; main CI passed. |
 | 2 | Merged | Untimed 12-message Digital Safety Lab, specific bilingual feedback, no practice rewards, original timed mode retained. PR #62, main 0d3b0e4; 295 tests, production build and four AR/EN desktop/mobile practice flows plus genuine 5-second timed miss and 110 XP/badge; main CI passed. |
-| 3 | Verified draft | Practice recap lists only missed messages, the selected/correct classification and existing lesson; two distinct missed cards asserted in browser. |
-| 4 | Verified draft | Retry only missed messages, then retry all; browser proves two-card subset, 2/2 score and no stale review. |
-| 5 | Verified draft | Explicit correct classification after each practice answer in both languages; browser matches feedback and classification. |
-| 6 | Verified draft | Labeled semantic completion meter updates on every answer and uses actual round length, not a timer. |
-| 7 | Verified draft | Keyboard 1/2 classification, Escape return and heading focus; actual desktop keyboard interaction verified. |
-| 8 | Verified draft | Direct title entry into untimed lab and return to originating title/map, while retaining in-game map entry. |
-| 9 | Verified draft | Numeric results for perfect and partial rounds, including targeted retries; practice score/XP/save isolation verified. |
+| 3 | Merged | Practice recap lists only missed messages, the selected/correct classification and existing lesson; two distinct missed cards asserted in browser. |
+| 4 | Merged | Retry only missed messages, then retry all; browser proves two-card subset, 2/2 score and no stale review. |
+| 5 | Merged | Explicit correct classification after each practice answer in both languages; browser matches feedback and classification. |
+| 6 | Merged | Labeled semantic completion meter updates on every answer and uses actual round length, not a timer. |
+| 7 | Merged | Keyboard 1/2 classification, Escape return and heading focus; actual desktop keyboard interaction verified. |
+| 8 | Merged | Direct title entry into untimed lab and return to originating title/map, while retaining in-game map entry. |
+| 9 | Merged | Numeric results for perfect and partial rounds, including targeted retries; practice score/XP/save isolation verified. |
 
 ### Batch 3–9 acceptance evidence
+
+PR #63 merged normally to main `74cfb41852173e8976aada6524edd92488fd3bdb`; [postmerge CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52309528388) passed and GitHub comparison confirmed no content difference from the tested final head.
 
 Verified implementation head `d431b79d0e0fc7d1b0a951995f045479d1e1ec1d`:
 - Locked dependency TypeScript, **297 tests in 42 files**, production build and PWA passed.
@@ -26,12 +28,12 @@ Verified implementation head `d431b79d0e0fc7d1b0a951995f045479d1e1ec1d`:
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
-| 10 | Planned | Group practice cards by explicit warning-sign taxonomy, with locale-parity test. |
-| 11 | Planned | Filter lab by phishing, account protection, privacy and source verification; round sizes and progress agree. |
-| 12 | Planned | Choose a short five-card round without changing timed challenge rewards. |
-| 13 | Planned | Explain that authenticity cannot be determined from text alone; every ordinary card includes verification advice. |
-| 14 | Planned | New fictional QR-code safety cases, no real QR or external URL. |
-| 15 | Planned | New fake-support cases with safe prevention and trusted-adult guidance. |
+| 10 | Proposed | Group practice cards by explicit warning-sign taxonomy, with locale-parity test. |
+| 11 | Proposed | Filter lab by phishing, account protection, privacy and source verification; round sizes and progress agree. |
+| 12 | Proposed | Choose a short five-card round without changing timed challenge rewards. |
+| 13 | Proposed | Explain that authenticity cannot be determined from text alone; every ordinary card includes verification advice. |
+| 14 | Proposed | New fictional QR-code safety cases, no real QR or external URL. |
+| 15 | Proposed | New fake-support cases with safe prevention and trusted-adult guidance. |
 | 16 | Planned | New app-permission scenarios, age-appropriate and mapped to Permission Port. |
 | 17 | Planned | New privacy settings scenarios, never collecting actual accounts or identifiers. |
 | 18 | Planned | New synthetic AI/deepfake warning-sign cases and source-checking actions. |
