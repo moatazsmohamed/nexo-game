@@ -471,5 +471,13 @@
   "quiz.practicePrompt": "Want more practice? Open the Safety Lab from the map after this quiz. It is untimed and does not change XP.",
   "guide.journey": "Your learning journey",
   "guide.journeyTotals": "{done} of {total} lessons completed · {stars} of {max} stars earned",
-  "guide.journeyStatus": "{state} · {stars}/3 stars"
+  "guide.journeyStatus": "{state} · {stars}/3 stars",
+  "guide.reference": "Island reference cards",
+  "guide.referenceNote": "Open any island to look up words and read its lesson tips. Golden letters are game collectibles; tips are available even if you have not collected them.",
+  "guide.glossary": "Words to know",
+  "guide.letterAppendix": "Golden letters and lesson tips",
+  "guide.letterProgress": "Letters found: {found} of {total}",
+  "guide.scoreLimits": "Stars, XP and scores show progress in this game only. They are not a security qualification, certificate or proof that a real message is safe. If unsure, stop and ask a trusted adult.",
+  "island.checklist": "Can I explain these safety habits?",
+  "island.checklistNote": "Think through each tip and tick it if you can explain what to do. This is optional practice, not a score or saved task."
 }

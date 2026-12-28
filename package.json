@@ -18,7 +18,8 @@
     "test:world-navigation": "node scripts/world-navigation-check.mjs",
     "test:quiz-review": "node scripts/quiz-review-check.mjs",
     "test:safety-lab": "node scripts/safety-lab-check.mjs",
-    "test:map-review": "node scripts/map-review-check.mjs"
+    "test:map-review": "node scripts/map-review-check.mjs",
+    "test:island-reference": "node scripts/island-reference-check.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

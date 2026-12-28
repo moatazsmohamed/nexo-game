@@ -557,6 +557,8 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   body.print-report-only .screen-guide .modal-title,
   body.print-report-only .screen-guide .guide-intro,
   body.print-report-only .screen-guide .rule,
+  body.print-report-only .screen-guide .guide-learning,
+  body.print-report-only .screen-guide .guide-reference,
   body.print-report-only .screen-guide .guide-lessons,
   body.print-report-only .screen-guide .guide-tips,
   /* the headings that belong to those two lists (the report keeps its own one) */
@@ -664,7 +666,7 @@ html[dir='ltr'] .account-body .d-note { text-align: left; }
    A short "what you learned" list under the stars, so a finished island ends on
    the lesson instead of only on a score. */
 .learn-box { margin: 4px 0 2px; padding: 10px 14px; border-radius: 14px; border: 3px solid var(--line); background: var(--panel); background-image: var(--paper); color: var(--panel-text); }
-.learn-box > b { display: block; margin-bottom: 4px; font: 800 0.95rem var(--display); color: var(--accent-2); }
+.learn-box > b, .learn-box > h3 { display: block; margin-bottom: 4px; font: 800 0.95rem var(--display); color: var(--accent-2); }
 .learn-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .learn-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 0.9rem; line-height: 1.5; font-weight: 700; }
 .learn-list li svg { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 3px; color: #2f8f5b; }
@@ -719,3 +721,23 @@ html[dir='ltr'] .learn-list li { text-align: left; }
 .map-review-actions:empty { display:none; }
 .map-review-actions .btn { min-height:44px; white-space:normal; }
 .map-review-note,.quiz-practice-prompt,.guide-journey-totals,.guide-island-state { font-size:.88em; font-weight:700; }
+
+/* Reader reference cards and deliberately ephemeral self-reflection checklist. */
+.guide-island-reference { display: grid; gap: 9px; }
+.guide-island-reference details { min-width: 0; border: 2px solid var(--line); border-radius: 12px; padding: 10px; }
+.guide-island-reference summary { cursor: pointer; font-weight: 800; min-height: 44px; align-content: center; overflow-wrap: anywhere; }
+.guide-island-reference summary:focus-visible, .learn-list input:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+.guide-island-reference h4 { margin-block: 10px 4px; }
+.island-glossary, .guide-letter-tips { margin-block: 5px 10px; line-height: 1.6; overflow-wrap: anywhere; }
+.island-glossary dt { font-weight: 800; }
+.island-glossary dd { margin-inline-start: 0; margin-block-end: 8px; }
+.guide-letter-tips { padding-inline-start: 1.3em; }
+.guide-letter-count, .score-limits { overflow-wrap: anywhere; }
+.learn-box > h3 { margin-block-start: 0; }
+.learn-list label { display: flex; align-items: flex-start; gap: 9px; min-height: 44px; padding-block: 6px; cursor: pointer; }
+.learn-list input { width: 20px; height: 20px; flex: 0 0 auto; accent-color: var(--accent-2); margin: 2px 0 0; }
+.learn-list span { min-width: 0; overflow-wrap: anywhere; }
+@media print {
+  .guide-island-reference details { break-inside: avoid; }
+  .guide-island-reference details > :not(summary) { display: block !important; }
+}
