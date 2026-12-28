@@ -28,7 +28,10 @@ const practiceSource = async locale => {
   assert(metadata && extras, 'practice catalog fixtures missing')
   const parse = raw => runInNewContext(raw, Object.create(null), {timeout:1000, codeGeneration:{strings:false,wasm:false}})
   const attrs = parse(metadata[1])
-  return [...base.map((card,index)=>({...card,...attrs[index]})), ...parse(extras[1])]
+  const actions = file.match(/export const PRACTICE_ACTIONS:[^=]+ = (\{[\s\S]*?\n\})/)
+  assert(actions,'practice actions missing')
+  const actionMap = parse('('+actions[1]+')')
+  return [...base.map((card,index)=>({...card,...attrs[index]})), ...parse(extras[1])].map(card=>({...card,action:actionMap[card.id][locale]}))
 }
 const snapshot = page => page.evaluate(() => {
   const d = window.__game.save.data
@@ -60,6 +63,11 @@ async function choose(page,cards,wrong=false) {
   const feedback = page.locator(`.d-feedback .fb-${wrong?'wrong':'right'} p`).first()
   await feedback.waitFor()
   assert(await feedback.innerText()===item.lesson,'scenario feedback did not match visible message')
+  if(item.action){
+    assert(await page.locator('.practice-explanation').innerText()===item.lesson,'why explanation missing')
+    assert((await page.locator('.practice-next-action').innerText()).includes(item.action),'safe action missing')
+    assert((await page.locator('.practice-assessment').innerText()).includes(item.fake ? (item.action.match(/[\u0600-\u06ff]/)?'مش دليل إن الرسالة مزيفة':'not proof of fraud') : (item.action.match(/[\u0600-\u06ff]/)?'مش دليل على الأمان':'not proof of safety')),'uncertainty missing')
+  }
   assert(await page.locator('[data-challenge]:disabled').count()===2,'answered options must be disabled')
   const card = page.locator('.dialog-card')
   assert(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2),'dialog overflowed horizontally')
@@ -76,6 +84,12 @@ try {
     await click(page,'[data-screen="title"] [data-action="map"]')
     await active(page,'map')
     const before=await snapshot(page)
+    assert(await page.locator('[data-map-island]').count()===9,'map missing islands')
+    assert(await page.locator('.map-recommendation').innerText() !== '', 'next recommendation missing')
+    assert((await page.locator('.map-recommendation').innerText()).includes(await page.locator('[data-map-island="0"] .map-info b').innerText()),'first recommendation mismatch')
+    assert(await page.locator('[data-map-prerequisite="0"]').count()===8,'locked prerequisites not aligned')
+    assert(await page.locator('[data-map-island="0"] [data-star-requirement]').count()===3,'star requirements missing')
+    await page.screenshot({path:`${out}/${name}-map.png`})
     await click(page,'[data-action="practice-challenge"]')
     await active(page,'dialog')
     await page.locator('[data-action="practice-begin"]').waitFor()
@@ -121,7 +135,7 @@ try {
     assert(await page.locator('.practice-review-item').count()===2,'missed review should show two distinct cards')
     for(const item of missed){
       const review=page.locator('.practice-review-item').filter({hasText:item.text})
-      assert(await review.count()===1 && (await review.innerText()).includes(item.lesson),'recap lacks scenario lesson')
+      assert(await review.count()===1 && (await review.innerText()).includes(item.lesson) && (await review.innerText()).includes(item.action),'recap lacks scenario lesson or action')
     }
     await page.screenshot({path:`${out}/${name}-result.png`})
     await click(page,'[data-action="practice-missed"]')

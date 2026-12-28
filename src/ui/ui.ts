@@ -5,7 +5,8 @@ import type { I18n } from '../engine/i18n'
 import type { Input } from '../engine/input'
 import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
 import { HERO_IDS, isHero } from '../engine/heroes'
-import { PRACTICE_CARDS, PRACTICE_TOPICS, isPracticeTopic, practiceTopicIndices, practiceRoundSize, type PracticeTopic } from '../game/practice-catalog'
+import { PRACTICE_CARDS, PRACTICE_TOPICS, isPracticeTopic, practiceTopicIndices, practiceRoundSize, practiceAction, type PracticeTopic } from '../game/practice-catalog'
+import { nextIsland, missingPrerequisite, starRequirements } from '../game/map-guidance'
 import { practiceSelection, recordPracticeMiss, type PracticeMiss } from '../game/practice-review'
 import { quizReview, type QuizReview } from '../game/quiz-review'
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
@@ -866,6 +867,7 @@ export class Ui {
         const lesson = document.createElement('p')
         lesson.textContent = item.lesson
         row.append(heading, selected, correct, lesson)
+        this.appendPracticeGuidance(row, item.id, item.fake)
         list?.append(row)
       }
     }
@@ -949,11 +951,34 @@ export class Ui {
       const choice = document.createElement('p')
       choice.className = 'practice-classification'
       choice.textContent = this.t('quiz.review.correct', {answer: this.practiceChoice(item.fake)})
-      fb.querySelector('.fb')?.append(choice)
+      const panel = fb.querySelector('.fb')
+      panel?.append(choice)
+      if (panel) this.appendPracticeGuidance(panel, PRACTICE_CARDS[f.order[f.at]].id, item.fake)
     }
     this.speak(item.lesson)
     this.renderChallengeButtons()
     requestAnimationFrame(() => this.q<HTMLElement>('.d-feedback .btn')?.focus({ preventScroll: true }))
+  }
+
+  private appendPracticeGuidance(panel: Element, id: string, needsCaution: boolean): void {
+    const assessment = document.createElement('p')
+    assessment.className = 'practice-assessment'
+    assessment.textContent = this.t(needsCaution ? 'challenge.practice.cautionAssessment' : 'challenge.practice.ordinaryAssessment')
+    const next = document.createElement('p')
+    next.className = 'practice-next-action'
+    const label = document.createElement('strong')
+    label.textContent = this.t('challenge.practice.action') + ': '
+    next.append(label, document.createTextNode(practiceAction(id, this.i18n.locale)))
+    panel.append(assessment, next)
+    const lesson = panel.querySelector('p:not(.quiz-review-correct):not(.practice-assessment)')
+    // The selected response is first in recap, so locate the authored lesson specifically there.
+    const why = panel.classList.contains('practice-review-item') ? panel.querySelector('p:nth-of-type(3)') : lesson
+    if (why) {
+      const title = document.createElement('strong')
+      title.textContent = this.t('challenge.practice.why') + ' '
+      why.before(title)
+      why.classList.add('practice-explanation')
+    }
   }
 
   private renderOptions(picked: number): void {
@@ -1218,6 +1243,8 @@ export class Ui {
 
   private renderMap(): void {
     const d = this.save.data
+    const recommended = nextIsland(d)
+    this.q('.map-recommendation').textContent = recommended >= 0 ? this.t('map.recommended', {island: ISLANDS[recommended].name}) : this.t('map.allCompleted')
     const rows = ISLANDS.map((spec, i) => {
       const p = this.progress.island(i)
       const open = this.progress.unlocked(i)
@@ -1225,12 +1252,20 @@ export class Ui {
       const state = p.done ? this.t('map.done') : open ? this.t('map.open') : this.t('map.locked')
       const selected = open && this.trackedIndex === i
       const track = open ? `<button data-nav class="map-track" data-track-island="${i}" aria-pressed="${selected}" aria-label="${this.t(selected ? 'map.tracked' : 'map.track')} — ${spec.name}"><span>${this.t(selected ? 'map.tracked' : 'map.track')}</span></button>` : ''
+      const prerequisite = missingPrerequisite(i,d)
+      const req = starRequirements(p,spec.decisions.length,spec.quiz.length)
+      const earned = this.t('map.star.earned')
+      const pending = this.t('map.star.pending')
+      const state1 = req.complete ? earned : this.t('map.star.moments', {n: this.i18n.n(req.remainingDecisions),quiz:this.t(req.quizTaken ? 'map.star.quizTaken' : 'map.star.quizNeeded')})
+      const state2 = req.perfect ? earned : (req.remainingQuiz ? this.t('map.star.quizRemaining',{n:this.i18n.n(req.remainingQuiz)}) : pending)
+      const state3 = req.letters ? earned : (req.remainingLetters ? this.t('map.star.letterRemaining',{n:this.i18n.n(req.remainingLetters)}) : pending)
+      const guidance = `<div class="map-guidance">${!open && prerequisite>=0 ? `<p data-map-prerequisite="${prerequisite}">${this.t('map.prerequisite',{island:ISLANDS[prerequisite].name})}</p>` : ''}<ul class="map-star-requirements">${[state1,state2,state3].map((state,k)=>`<li data-star-requirement="${k+1}">${this.t(['map.star.complete','map.star.perfect','map.star.letters'][k],{state})}</li>`).join('')}</ul></div>`
       const keeper = guardianFor(i) ? `${guardianFor(i)!.name[this.i18n.locale]} · ` : ''
-      return `<li class="map-node ${p.done ? 'is-done' : open ? 'is-open' : 'is-locked'}" style="--c:${spec.color}">
+      return `<li data-map-island="${i}" class="map-node ${p.done ? 'is-done' : open ? 'is-open' : 'is-locked'}" style="--c:${spec.color}">
         <span class="map-emoji">${open ? spec.emoji : ICON.lock}</span>
         <div class="map-info"><b>${this.guardianFace(i)}${spec.name}</b><small>${keeper}${spec.topic} · ${state}</small>
           <div class="map-stats"><span>${ICON.shield} ${this.i18n.n(p.shields.length)}/${this.i18n.n(SHIELDS_PER_ISLAND)}</span><span>${ICON.letter} ${this.i18n.n(p.letters.length)}/${this.i18n.n(LETTERS_PER_ISLAND)}</span><span>✉️ ${this.i18n.n(p.decisions.length)}/${this.i18n.n(spec.decisions.length)} ${this.t('map.decisions')}</span><span>❓ ${p.quizBest >= 0 ? `${this.i18n.n(p.quizBest)}/${this.i18n.n(spec.quiz.length)}` : '—'}</span></div></div>
-        <div class="map-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}">${ICON.star}</i>`).join('')}</div>${track}</li>`
+        <div class="map-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}">${ICON.star}</i>`).join('')}</div>${track}${guidance}</li>`
     }).join('')
     const activityRows = ACTIVITIES.map(a => `<li class="map-node map-activity ${d.activities.includes(a.id) ? 'is-done' : 'is-open'}"><span class="map-emoji">${a.emoji}</span><div class="map-info"><b>${this.t(`station.${a.id}`)}</b><small>${d.activities.includes(a.id) ? this.t('map.done') : this.t('map.open')}</small></div></li>`).join('')
     const boss = d.bossDone ? this.t('map.bossDone') : this.progress.bossOpen ? this.t('map.bossOpen') : this.t('map.bossLocked')
@@ -1965,7 +2000,7 @@ export class Ui {
   <div class="modal modal-wide">
     <h2 class="modal-title" data-i18n="map.title"></h2>
     <div class="map-guidance"><button data-nav class="btn btn-small" data-action="track-auto"><span data-i18n="map.trackAuto"></span></button></div>
-    <p class="map-count" aria-live="polite"></p>
+    <p class="map-count" aria-live="polite"></p><p class="map-recommendation" aria-live="polite"></p>
     <ol class="map-list"></ol>
     <h3 class="sub-title" data-i18n="map.badges"></h3>
     <ul class="badge-grid"></ul>

@@ -67,6 +67,42 @@ export function practiceCatalog(timed: readonly ChallengeMessage[], locale: Loca
   if (timed.length !== TIMED_CARD_METADATA.length) throw new Error('Update practice metadata when the timed card set changes')
   return [...timed.map((card, index) => ({...card, ...TIMED_CARD_METADATA[index]})), ...(locale === 'ar' ? EXTRA_PRACTICE_AR : EXTRA_PRACTICE_EN)]
 }
+/** Separate actions are authored by stable card ID; timed lessons remain unchanged. */
+export const PRACTICE_ACTIONS: Record<string, Record<Locale, string>> = {
+  "free-gems": {"en": "Open the game's rewards page yourself.", "ar": "افتح صفحة الجوايز جوه اللعبة بنفسك."},
+  "class-meeting": {"en": "Confirm with your teacher or the known class channel.", "ar": "اتأكد من المدرّس أو قناة الفصل المعروفة."},
+  "account-closure": {"en": "Open the official service yourself and check notices.", "ar": "افتح الخدمة الرسمية بنفسك وراجع الإشعارات."},
+  "save-notice": {"en": "Check the save status inside the game; don't follow links.", "ar": "راجع حالة الحفظ جوه اللعبة وماتفتحش روابط."},
+  "verification-code": {"en": "Keep the code private, even from someone claiming to be support.", "ar": "خلي الكود سرّ حتى لو حد قال إنه من الدعم."},
+  "sports-plan": {"en": "Confirm with someone you know before going.", "ar": "اتأكد من حد تعرفه قبل ما تروح."},
+  "promise-fame": {"en": "Leave the link alone and talk to a trusted adult.", "ar": "ماتفتحش اللينك وكلم حد كبير بتثق فيه."},
+  "parent-message": {"en": "Contact your parent using a number you already know.", "ar": "كلم ولي أمرك على رقم تعرفه من قبل."},
+  "friend-prize": {"en": "Ask your friend through a different known channel.", "ar": "اسأل صاحبك بطريقة تانية تعرفها."},
+  "game-update": {"en": "Use official settings or the official app store.", "ar": "استخدم إعدادات اللعبة أو متجر التطبيقات الرسمي."},
+  "family-details": {"en": "Keep family details private and ask a trusted adult.", "ar": "خلي بيانات أهلك خاصة واسأل حد كبير بتثق فيه."},
+  "rafiq-reminder": {"en": "Wait, think, check the source and ask when unsure.", "ar": "استنى وفكّر واتأكد من المصدر واسأل لو مش متأكد."},
+  "qr-free-gift": {"en": "Don't scan; check official rewards with a trusted adult.", "ar": "ماتمسحش الكود واتأكد من الجوايز الرسمية مع حد كبير."},
+  "qr-photo-permission": {"en": "Decline unnecessary photo access; ask a trusted adult.", "ar": "ارفض الوصول للصور لو مش ضروري واسأل حد كبير."},
+  "qr-class-poster": {"en": "Ask your teacher before scanning; keep private details private.", "ar": "اسأل المدرّس قبل مسح الكود وماتبعتش بيانات خاصة."},
+  "support-recovery": {"en": "Never share your password; open official help yourself.", "ar": "ماتبعتش كلمة سرك وافتح الدعم الرسمي بنفسك."},
+  "support-device-control": {"en": "Don't give control of your device; ask a trusted adult to contact support.", "ar": "ماتديش حد تحكم في جهازك وخلي حد كبير يتواصل مع الدعم."},
+  "support-official-reply": {"en": "Check official settings without sharing passwords or codes.", "ar": "راجع الإعدادات الرسمية من غير ما تبعت كلمة سر أو كود."},
+  "permission-mic": {"en": "Decline microphone permission and ask a trusted adult.", "ar": "ارفض صلاحية الميكروفون واسأل حد كبير بتثق فيه."},
+  "permission-camera": {"en": "Allow only the permission needed for the photo you chose.", "ar": "اسمح بس بالصلاحية اللازمة للتصوير اللي اخترته."},
+  "privacy-public-school": {"en": "Leave private details out of the profile; review privacy settings.", "ar": "ماتكتبش بياناتك الخاصة وراجع إعدادات الخصوصية."},
+  "privacy-friends-audience": {"en": "Check the audience with a trusted adult; keep private details offline.", "ar": "راجع مين هيشوف المنشور مع حد كبير وماتنشرش بيانات خاصة."},
+  "ai-familiar-voice": {"en": "Don't send the code; contact the person another known way.", "ar": "ماتبعتش الكود وكلم الشخص بطريقة تانية تعرفها."},
+  "ai-image-class-check": {"en": "Check where the image came from with your teacher.", "ar": "اتأكد من مصدر الصورة مع المدرّس."},
+  "purchase-surprise-gift": {"en": "Don't pay or share payment details; ask a trusted adult.", "ar": "ماتدفعش وماتبعتش بيانات الدفع واسأل حد كبير."},
+  "purchase-approval-setting": {"en": "Ask your parent or guardian before buying anything.", "ar": "اسأل ولي أمرك قبل أي شراء."},
+  "kindness-forward-mockery": {"en": "Don't forward it; report or block and tell a trusted adult.", "ar": "ماتبعتش الرسالة واعمل بلاغ أو حظر وكلم حد كبير."},
+  "kindness-teacher-help": {"en": "Talk privately to a trusted adult; use official reporting tools.", "ar": "كلم حد كبير بتثق فيه على جنب واستخدم أدوات الإبلاغ الرسمية."},
+  "recovery-unrequested-reset": {"en": "Ignore the link; review security inside the official app with an adult.", "ar": "سيب اللينك وراجع الأمان جوه التطبيق الرسمي مع حد كبير."},
+  "recovery-requested-twofactor": {"en": "Keep verification codes private and stay in the official app.", "ar": "خلي أكواد التحقق سرية وكمل جوه التطبيق الرسمي بس."},
+}
+export function practiceAction(id: string, locale: Locale): string {
+  return PRACTICE_ACTIONS[id]?.[locale] ?? ''
+}
 export const PRACTICE_CARDS = practiceCatalog(CHALLENGE, readStoredLocale())
 export function isPracticeTopic(value: string | undefined): value is PracticeTopic {
   return PRACTICE_TOPICS.includes(value as PracticeTopic)

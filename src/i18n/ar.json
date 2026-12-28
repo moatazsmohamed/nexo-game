@@ -434,5 +434,22 @@
   "emote.group": "حركات",
   "emote.wave": "سلّم",
   "emote.cheer": "مبروك",
-  "emote.spin": "لفة"
+  "emote.spin": "لفة",
+  "challenge.practice.why": "ليه الاختيار ده؟",
+  "challenge.practice.action": "تعمل إيه بعد كده؟",
+  "challenge.practice.cautionAssessment": "علامة خطر في الموقف الخيالي، مش دليل إن الرسالة مزيفة.",
+  "challenge.practice.ordinaryAssessment": "مفيش علامة خطر واضحة في الموقف الخيالي، مش دليل على الأمان.",
+  "map.recommended": "الجزيرة المقترحة دلوقتي: {island}",
+  "map.allCompleted": "خلصت دروس كل الجزر. ارجع لأي درس عشان تحسّن نجومك.",
+  "map.prerequisite": "خلّص {island} الأول.",
+  "map.star.complete": "إكمال الدرس: {state}",
+  "map.star.perfect": "اختبار كامل: {state}",
+  "map.star.letters": "الخطابات الذهبية: {state}",
+  "map.star.earned": "اتحققت",
+  "map.star.pending": "بعد إكمال الدرس",
+  "map.star.moments": "فاضل {n} موقف · {quiz}",
+  "map.star.quizTaken": "عملت الاختبار",
+  "map.star.quizNeeded": "اعمل الاختبار",
+  "map.star.quizRemaining": "فاضل {n} إجابة صح عشان نتيجة كاملة",
+  "map.star.letterRemaining": "فاضل {n} خطاب"
 }
