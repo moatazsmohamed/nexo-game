@@ -170,3 +170,40 @@ body[data-theme='paper'] .modal { clip-path: none; }
 @media screen {
   #ui[data-menu-width='narrow'] .opts-pair .opt { flex: 0 0 auto; }
 }
+
+/* Use physical safe-area edges regardless of reading direction. Keep short
+   landscape dialogs entirely inside the safe viewport, with one scroll region. */
+.screen-dialog {
+  padding: calc(8px + var(--safe-t)) calc(12px + var(--safe-r)) calc(8px + var(--safe-b)) calc(12px + var(--safe-l));
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.screen-dialog .dialog-card {
+  width: min(680px, 100%); max-block-size: 100%; min-block-size: 0;
+  scroll-padding-block: 12px; overscroll-behavior: contain;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .screen-dialog .dialog-card { padding: 12px; }
+  .screen-dialog .d-question, .screen-dialog .d-setup { margin-block: 6px; }
+  .screen-dialog .d-actions { margin-block: 8px; }
+}
+.d-narration { display: flex; flex-wrap: wrap; gap: 6px; flex: 0 1 auto !important; align-items: center; }
+.d-narration .d-speak, .d-narration .d-stop {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  width: auto; min-block-size: 44px; height: auto; padding: 6px 9px;
+  border-radius: 12px; border: 2px solid var(--line); background: var(--panel-2);
+  color: var(--panel-text); font: 700 .85rem/1.4 var(--body); cursor: pointer;
+}
+.d-narration svg, .answer-state-icon svg, .map-status svg { width: 1.2em; height: 1.2em; flex: none; }
+.d-narration-status { flex-basis: 100%; color: var(--panel-text); font-size: .8rem; }
+.d-narration-status:empty { display: none; }
+.d-stop:focus-visible { outline: 3px dashed var(--accent-2); outline-offset: 3px; }
+.answer-state, .map-status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25em; }
+.answer-state-icon { display: inline-flex; vertical-align: middle; }
+.opt:has(.opt-state) { flex-wrap: wrap; }
+.opt-state { flex-basis: 100%; font-weight: 800; text-align: start; color: inherit; }
+@media screen and (max-width: 360px) {
+  .d-head > .d-narration { flex-basis: 100% !important; order: 3; }
+}
+@media screen {
+  #ui[data-menu-width='narrow'] .d-head > .d-narration { flex-basis: 100% !important; order: 3; }
+}

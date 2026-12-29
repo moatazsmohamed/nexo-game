@@ -500,5 +500,12 @@
   "controls.bind.jump": "Jump",
   "controls.bind.sprint": "Run",
   "controls.bind.dash": "Dash",
-  "controls.bind.interact": "Talk / open"
+  "controls.bind.interact": "Talk / open",
+  "quiz.correctAnswer": "Correct",
+  "quiz.incorrectAnswer": "Incorrect",
+  "quiz.stopReading": "Stop reading",
+  "quiz.narrationStopped": "Reading stopped. Tap Read aloud to replay.",
+  "quiz.narrationReading": "Reading aloud…",
+  "quiz.narrationUnavailable": "No local voice for this language. All text is available on screen.",
+  "quiz.narrationMuted": "Sound is muted. The text is still available on screen."
 }
