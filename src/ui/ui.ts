@@ -98,6 +98,7 @@ export class Ui {
   screen: Screen = 'boot'
   private readonly root: HTMLElement
   private readonly stack: Screen[] = []
+  private narrationUtterance: SpeechSynthesisUtterance | null = null
   private readonly returnFocus: ReturnFocus[] = []
   private screenRevision = 0
   private hudCache = new Map<string, string>()
@@ -153,6 +154,7 @@ export class Ui {
     window.addEventListener('keydown', e => this.onKey(e))
     progress.on(e => this.onProgress(e))
     this.translate()
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.stopNarration() })
     this.refreshSettings()
     this.heroPick = save.data.hero
   }
@@ -186,6 +188,7 @@ export class Ui {
   }
 
   private setScreen(screen: Screen, restore?: ReturnFocus): void {
+    this.stopNarration()
     const revision = ++this.screenRevision
     if (this.screen === 'hud' && screen !== 'hud') this.input.reset()
     this.screen = screen
@@ -790,12 +793,13 @@ export class Ui {
   }
 
   private renderFlow(): void {
+    this.stopNarration()
     const f = this.flow
     const body = this.q('.dialog-body')
     const card = this.q('.dialog-card')
     card.dataset.kind = f?.kind ?? ''
     if (!f) return
-    const head = (kicker: string, title: string, emoji = '') => `<div class="d-head">${emoji ? `<span class="d-emoji">${emoji}</span>` : ''}<div><small>${kicker}</small><h2 id="dialog-title" tabindex="-1">${title}</h2></div><button data-nav class="d-speak" data-action="speak" aria-label="${this.t('quiz.readAloud')}">${ICON.speaker}</button></div>`
+    const head = (kicker: string, title: string, emoji = '') => `<div class="d-head">${emoji ? `<span class="d-emoji">${emoji}</span>` : ''}<div><small>${kicker}</small><h2 id="dialog-title" tabindex="-1">${title}</h2></div>${this.narrationControls()}</div>`
     const dots = (n: number, at: number, states: string[] = []) => `<div class="d-dots">${Array.from({ length: n }, (_, k) => `<i class="${k === at ? 'is-now' : ''} ${states[k] ?? ''}"></i>`).join('')}</div>`
     let html = ''
     const texts: string[] = []
@@ -1039,7 +1043,7 @@ export class Ui {
     this.audio.play(right ? 'correct' : 'wrong')
     const last = f.at >= f.order.length - 1
     const fb = this.q('.d-feedback')
-    fb.innerHTML = `<div class="fb ${right ? 'fb-right' : 'fb-wrong'}"><b>${right ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t('quiz.result') : this.t('quiz.next')}</span></button></div>`
+    fb.innerHTML = `<div class="fb ${right ? 'fb-right' : 'fb-wrong'}"><b>${this.answerState(right)} ${right ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t('quiz.result') : this.t('quiz.next')}</span></button></div>`
     fb.querySelector('p')!.textContent = item.lesson
     if (f.practice) {
       const choice = document.createElement('p')
@@ -1085,7 +1089,7 @@ export class Ui {
     slot.innerHTML = `<div class="opts">${list.map((o, k) => {
       const state = answered ? (o.correct ? 'is-right' : k === picked ? 'is-wrong' : 'is-dim') : ''
       const mark = answered && (o.correct || k === picked) ? `<i>${o.correct ? ICON.check : ICON.cross}</i>` : `<i class="opt-n">${this.optLetter(k)}</i>`
-      return `<button data-nav class="opt ${state}" data-opt="${k}" ${answered ? 'disabled' : ''}>${mark}<span></span></button>`
+      return `<button data-nav class="opt ${state}" data-opt="${k}" ${answered ? 'disabled' : ''}>${mark}<span></span>${answered && (o.correct || k === picked) ? `<small class="opt-state">${this.t(o.correct ? 'quiz.correctAnswer' : 'quiz.incorrectAnswer')}</small>` : ''}</button>`
     }).join('')}</div>`
     slot.querySelectorAll('.opt span').forEach((el, k) => (el.textContent = list[k].text))
   }
@@ -1108,7 +1112,7 @@ export class Ui {
       actions = o.correct
         ? `<button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t(this.mapReview ? 'map.reviewReturn' : 'menu.resume') : this.t('decision.next')}</span></button>`
         : `<button data-nav class="btn btn-primary" data-action="flow-retry"><span>${this.t('decision.retry')}</span></button>`
-      fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}"><b>${o.correct ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p>${o.correct ? `<p class="fb-tip">🦉 </p>` : ''}</div><div class="d-actions">${actions}</div>`
+      fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}"><b>${this.answerState(o.correct)} ${o.correct ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p>${o.correct ? `<p class="fb-tip">🦉 </p>` : ''}</div><div class="d-actions">${actions}</div>`
       fb.querySelector('p')!.textContent = o.feedback
       const tip = fb.querySelector('.fb-tip')
       if (tip) tip.textContent = `🦉 ${d.tip}`
@@ -1125,7 +1129,7 @@ export class Ui {
         if(!this.mapReview) this.progress.addXp(pts.xp, 'quiz')
       }
       const last = f.at >= f.qs.length - 1
-      fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}"><b>${o.correct ? `${this.t('decision.right')} ${pts.speed ? this.t('quiz.bonus', { n: this.i18n.n(pts.speed) }) : ''}` : this.t('decision.wrong')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t('quiz.result') : this.t('quiz.next')}</span></button></div>`
+      fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}"><b>${this.answerState(o.correct)} ${o.correct ? `${this.t('decision.right')} ${pts.speed ? this.t('quiz.bonus', { n: this.i18n.n(pts.speed) }) : ''}` : this.t('decision.wrong')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t('quiz.result') : this.t('quiz.next')}</span></button></div>`
       fb.querySelector('p')!.textContent = o.feedback
     } else if (f.kind === 'bonus') {
       // The "get it right once" hint has done its job; the answer card takes over.
@@ -1139,14 +1143,14 @@ export class Ui {
         this.audio.play('win')
       }
       const note = o.correct && first ? this.t('xp.gain', { n: this.i18n.n(BONUS_XP) }) : o.correct ? this.t('bonus.done') : ''
-      fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}"><b>${o.correct ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p>${note ? `<p class="fb-tip"></p>` : ''}</div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${this.t('menu.resume')}</span></button></div>`
+      fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}"><b>${this.answerState(o.correct)} ${o.correct ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p>${note ? `<p class="fb-tip"></p>` : ''}</div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${this.t('menu.resume')}</span></button></div>`
       fb.querySelector('p')!.textContent = o.feedback
       const tip = fb.querySelector('.fb-tip')
       if (tip) tip.textContent = note
     } else if (f.kind === 'boss-quiz') {
       f.ok = o.correct
       this.progress.answer(o.correct, -1)
-      fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}"><b>${o.correct ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="${o.correct ? 'flow-next' : 'flow-retry'}"><span>${o.correct ? (f.at >= 2 ? this.t('boss.phase3') : this.t('quiz.next')) : this.t('decision.retry')}</span></button></div>`
+      fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}"><b>${this.answerState(o.correct)} ${o.correct ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="${o.correct ? 'flow-next' : 'flow-retry'}"><span>${o.correct ? (f.at >= 2 ? this.t('boss.phase3') : this.t('quiz.next')) : this.t('decision.retry')}</span></button></div>`
       fb.querySelector('p')!.textContent = o.feedback
     }
     this.renderOptions(k)
@@ -1236,6 +1240,7 @@ export class Ui {
   }
 
   private showQuizResult(f: Extract<Flow, { kind: 'quiz' }>): void {
+    this.stopNarration()
     const n = f.qs.length
     const perfect = f.correct >= n
     const wasDone = this.progress.island(f.island).done
@@ -1244,7 +1249,7 @@ export class Ui {
     if(!reviewOnly) this.progress.finishQuiz(f.island, f.correct)
     const beatBest = bestBefore >= 0 && this.progress.island(f.island).quizBest > bestBefore
     const body = this.q('.dialog-body')
-    body.innerHTML = `<div class="d-head"><span class="d-emoji">${perfect ? '🏅' : '💪'}</span><div><small>${ISLANDS[f.island].name}</small><h2 id="dialog-title" tabindex="-1">${this.t(reviewOnly ? 'map.reviewScore' : 'quiz.score', { c: this.i18n.n(f.correct), n: this.i18n.n(n) })}</h2></div></div>`
+    body.innerHTML = `<div class="d-head"><span class="d-emoji">${perfect ? '🏅' : '💪'}</span><div><small>${ISLANDS[f.island].name}</small><h2 id="dialog-title" tabindex="-1">${this.t(reviewOnly ? 'map.reviewScore' : 'quiz.score', { c: this.i18n.n(f.correct), n: this.i18n.n(n) })}</h2></div>${this.narrationControls()}</div>`
       + `<div class="big-stars">${Array.from({ length: n }, (_, k) => `<i class="${k < f.correct ? 'is-on' : ''}" style="animation-delay:${0.1 + k * 0.12}s">${ICON.shield}</i>`).join('')}</div>`
       + `<p class="d-setup">${reviewOnly ? this.t('map.reviewNote') : perfect ? this.t('quiz.perfect') : this.t('quiz.good')}</p><p class="d-note score-limits">${this.t('guide.scoreLimits')}</p>`
       + (!reviewOnly && !perfect ? `<p class="d-note quiz-practice-prompt">${this.t('quiz.practicePrompt')}</p>` : '')
@@ -1301,7 +1306,7 @@ export class Ui {
         this.audio.play('oops')
         const fb = this.q('.d-feedback')
         const last = f.at >= f.order.length - 1
-        fb.innerHTML = `<div class="fb fb-wrong"><b>${this.t('challenge.miss')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t('quiz.result') : this.t('quiz.next')}</span></button></div>`
+        fb.innerHTML = `<div class="fb fb-wrong"><b><i class="answer-state-icon">${ICON.cross}</i> ${this.t('challenge.miss')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="flow-next"><span>${last ? this.t('quiz.result') : this.t('quiz.next')}</span></button></div>`
         fb.querySelector('p')!.textContent = CHALLENGE[f.order[f.at]].lesson
         this.speak(CHALLENGE[f.order[f.at]].lesson)
         this.renderChallengeButtons()
@@ -1366,7 +1371,7 @@ export class Ui {
       const keeper = guardianFor(i) ? `${guardianFor(i)!.name[this.i18n.locale]} · ` : ''
       return `<li data-map-island="${i}" class="map-node ${p.done ? 'is-done' : open ? 'is-open' : 'is-locked'}" style="--c:${spec.color}">
         <span class="map-emoji">${open ? spec.emoji : ICON.lock}</span>
-        <div class="map-info"><b>${this.guardianFace(i)}${spec.name}</b><small>${keeper}${spec.topic} · ${state}</small>
+        <div class="map-info"><b>${this.guardianFace(i)}${spec.name}</b><small>${keeper}${spec.topic} · <span class="map-status">${open ? ICON.check : ICON.lock} ${state}</span></small>
           <div class="map-stats"><span>${ICON.shield} ${this.i18n.n(p.shields.length)}/${this.i18n.n(SHIELDS_PER_ISLAND)}</span><span>${ICON.letter} ${this.i18n.n(p.letters.length)}/${this.i18n.n(LETTERS_PER_ISLAND)}</span><span>✉️ ${this.i18n.n(p.decisions.length)}/${this.i18n.n(spec.decisions.length)} ${this.t('map.decisions')}</span><span>❓ ${p.quizBest >= 0 ? `${this.i18n.n(p.quizBest)}/${this.i18n.n(spec.quiz.length)}` : '—'}</span></div></div>
         <div class="map-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}">${ICON.star}</i>`).join('')}</div>${track}${guidance}${reviewButtons}</li>`
     }).join('')
@@ -1576,6 +1581,7 @@ export class Ui {
 
   refreshSettings(): void {
     const d = this.save.data
+    if (d.muted || !d.narration) this.stopNarration()
     this.q<HTMLInputElement>('[name="musicVolume"]').value = String(d.musicVolume)
     this.q<HTMLInputElement>('[name="sfxVolume"]').value = String(d.sfxVolume)
     this.q<HTMLInputElement>('[name="sensitivity"]').value = String(d.sensitivity)
@@ -1599,19 +1605,61 @@ export class Ui {
 
   // ─── narration ──────────────────────────────────────────────────────────
 
-  private speak(text: string): void {
-    if (!this.save.data.narration || this.save.data.muted || !('speechSynthesis' in window) || !text) return
+  private answerState(correct: boolean): string {
+    return `<span class="answer-state"><i class="answer-state-icon">${correct ? ICON.check : ICON.cross}</i> ${this.t(correct ? 'quiz.correctAnswer' : 'quiz.incorrectAnswer')}</span>`
+  }
+
+  private narrationControls(): string {
+    return `<div class="d-narration"><button data-nav class="d-speak" data-action="speak" aria-label="${this.t('quiz.readAloud')}">${ICON.speaker}<span>${this.t('quiz.readAloud')}</span></button><button data-nav class="d-stop" data-action="speak-stop"><span>${this.t('quiz.stopReading')}</span></button><span class="d-narration-status" role="status"></span></div>`
+  }
+
+  private narrationStatus(key: string): void {
+    const status = this.root.querySelector('.d-narration-status')
+    if (status) status.textContent = key ? this.t(key) : ''
+  }
+
+  private stopNarration(report = false): void {
+    const utterance = this.narrationUtterance
+    this.narrationUtterance = null
+    if (utterance) {
+      try { window.speechSynthesis.cancel() } catch { /* optional device API */ }
+    }
+    if (report || utterance) this.narrationStatus(report ? 'quiz.narrationStopped' : '')
+  }
+
+  private speak(text: string, explicit = false): void {
+    this.stopNarration()
+    if ((!explicit && !this.save.data.narration) || !text.trim()) return
+    if (this.save.data.muted) {
+      if (explicit) this.narrationStatus('quiz.narrationMuted')
+      return
+    }
     try {
-      speechSynthesis.cancel()
-      const u = new SpeechSynthesisUtterance(text.replace(/[«»]/g, ''))
+      const synth = window.speechSynthesis
       const lang = this.i18n.locale === 'en' ? 'en-GB' : 'ar-EG'
-      u.lang = lang
-      const voice = speechSynthesis.getVoices().find(v => v.lang.startsWith(lang.slice(0, 2)))
-      if (voice) u.voice = voice
-      u.rate = 0.95
-      speechSynthesis.speak(u)
+      // Only installed, local voices: never require or send text to a remote speech service.
+      const voice = synth?.getVoices().find(v => v.localService && v.lang.toLowerCase().startsWith(lang.slice(0, 2)))
+      if (!voice || typeof SpeechSynthesisUtterance === 'undefined') {
+        if (explicit) this.narrationStatus('quiz.narrationUnavailable')
+        return
+      }
+      const utterance = new SpeechSynthesisUtterance(text.replace(/[«»]/g, ''))
+      utterance.lang = lang
+      utterance.voice = voice
+      utterance.rate = 0.95
+      this.narrationUtterance = utterance
+      const finish = (key: string) => {
+        if (this.narrationUtterance !== utterance) return
+        this.narrationUtterance = null
+        this.narrationStatus(key)
+      }
+      utterance.onend = () => finish('')
+      utterance.onerror = () => finish('quiz.narrationUnavailable')
+      this.narrationStatus('quiz.narrationReading')
+      synth.speak(utterance)
     } catch {
-      // Narration is optional; the text stays on screen.
+      this.narrationUtterance = null
+      if (explicit) this.narrationStatus('quiz.narrationUnavailable')
     }
   }
 
@@ -1828,21 +1876,18 @@ export class Ui {
         break
       case 'open-heroes': this.endFlow(); this.push('heroes',target); break
       case 'speak': {
-        this.speakForce(this.q('.dialog-body').innerText)
+        // Read the current question/feedback, not stale speech or control text.
+        const body = this.q<HTMLElement>('.dialog-body')
+        const controls = body.querySelector<HTMLElement>('.d-narration')
+        this.speak(controls ? body.innerText.replace(controls.innerText, '') : body.innerText, true)
         break
       }
+      case 'speak-stop': this.stopNarration(true); break
       case 'reset':
         if (window.confirm(this.t('settings.resetConfirm'))) this.actions.resetProgress()
         break
       case 'retry-boot': location.reload(); break
     }
-  }
-
-  private speakForce(text: string): void {
-    const was = this.save.data.narration
-    this.save.data.narration = true
-    this.speak(text)
-    this.save.data.narration = was
   }
 
   private onInput(e: Event): void {

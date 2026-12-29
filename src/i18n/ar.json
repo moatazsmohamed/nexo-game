@@ -500,5 +500,12 @@
   "controls.bind.jump": "نط",
   "controls.bind.sprint": "اجري",
   "controls.bind.dash": "اندفاع",
-  "controls.bind.interact": "اتكلم / افتح"
+  "controls.bind.interact": "اتكلم / افتح",
+  "quiz.correctAnswer": "إجابة صحيحة",
+  "quiz.incorrectAnswer": "إجابة غير صحيحة",
+  "quiz.stopReading": "إيقاف القراءة",
+  "quiz.narrationStopped": "القراءة وقفت. اضغط اقرأ بصوت عشان تعيدها.",
+  "quiz.narrationReading": "جاري القراءة…",
+  "quiz.narrationUnavailable": "مفيش صوت محلي للغة دي. النص كله موجود على الشاشة.",
+  "quiz.narrationMuted": "الصوت مكتوم. النص موجود على الشاشة."
 }

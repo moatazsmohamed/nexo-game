@@ -1,6 +1,6 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–45 were merged into main; 46–48 are verified locally pending integration; 49–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–48 were merged into main; 49–51 are verified locally pending integration; 52–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
@@ -128,12 +128,12 @@ Application content tree `b5281fcb7378ce09cdbe6a4014da258f1a11dc40` on applicati
 | 43 | Merged | Eight configurable physical primary keys, conflict prevention, safe defaults and retained fixed alternates, native labelled selects, focus/keyboard hints, reset; save migration and reload tested. |
 | 44 | Merged | Static reduced-motion DOM transitions/animations and visible timed banner/popup cleanup; shared scenery cloud/spinner/barrier motion suppressed across all five actual worlds, system preference honored; player and gameplay movement unchanged. |
 | 45 | Merged | Selectable island quizzes without speed bonus, countdown/ticks suppressed, normal correct-answer base XP/completion unchanged, score/retry semantics clear. Timed Haku and separate reward-free lab unchanged. |
-| 46 | Verified draft | Separate readable text colors from decorative accents; solid text surfaces for neon, readable semantic feedback and meter labels; measured 4.5:1 minimum in all five theme palettes. |
-| 47 | Verified draft | 44×44 CSS-pixel minimum primary action targets; wrapping labels and reflowing controls/rows; actual AR/EN 320px workflows at 1.5 font scale, including HUD, hero and pause. |
-| 48 | Verified draft | Permit browser zoom; use visual viewport dimensions for menu reflow, allow pinch without capturing menu gestures; verify actual pinch and desktop zoom-equivalent layout. |
-| 49 | Planned | Responsive handling for landscape phones and safe areas in lab/quiz screens. |
-| 50 | Planned | Color-independent icons and text for correct/wrong/locked states. |
-| 51 | Planned | Improve narration controls with stop/replay and no external speech dependency requirement. |
+| 46 | Merged | Separate readable text colors from decorative accents; solid text surfaces for neon, readable semantic feedback and meter labels; measured 4.5:1 minimum in all five theme palettes. |
+| 47 | Merged | 44×44 CSS-pixel minimum primary action targets; wrapping labels and reflowing controls/rows; actual AR/EN 320px workflows at 1.5 font scale, including HUD, hero and pause. |
+| 48 | Merged | Permit browser zoom; use visual viewport dimensions for menu reflow, allow pinch without capturing menu gestures; verify actual pinch and desktop zoom-equivalent layout. |
+| 49 | Verified draft | Short landscape dialogs use a single bounded scroll region and asymmetric physical safe-area padding in both directions; actual AR/EN mobile-emulated QA. |
+| 50 | Verified draft | Explicit bilingual correct/incorrect labels and icons in assessment and lab feedback, labels on reviewed answers, lock/status icon plus text on island map. |
+| 51 | Verified draft | Explicit Read aloud/Stop controls, replay current text, cancellation on transitions, local installed voice only; fallback text for unavailable/muted voices. |
 | 52 | Planned | Provide repeatable text instruction for all audio-only cues. |
 | 53 | Planned | Add optional camera sensitivity presets with accessible names. |
 | 54 | Planned | Input disconnect/reconnect recovery for gamepad and pointer lock. |
@@ -166,6 +166,14 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 - **Zoom (#48):** both locales passed actual Chromium `Emulation.setPageScaleFactor(2)` (640×720 layout viewport, 320px visual viewport), plus desktop 200%-zoom-equivalent viewport (640×360 CSS px at deviceScaleFactor 2); 146 measured action instances per locale/configuration, same menu paths including pause/first-run hero but not the HUD while zoomed. Real input operated each major menu, expanded reference and practice answer. Desktop test emulates zoom-equivalent layout, not browser chrome zoom.
 - All 318 existing unit tests in 48 files passed alongside TypeScript and production/PWA build. EN 390×844 actual keyboard regression retained focus and scroll restoration including review launcher, native controls and unchanged synthetic save. Existing timed Haku challenge real five-second miss, specific lesson, 11/12 score, exactly 110 XP and achievement retained. No physical devices, native AT, account creation, live data, manual deployment, or license changes.
 - Re-run `npm run test:readability` with local Chromium; `READ_CASE=tap|reflow|pinch`, `READ_LOCALE=ar|en`, and `READ_THEMES_ONLY=1` support focused reruns. Browser state is synthetic and isolated.
+
+### Batch 49–51 acceptance evidence
+
+- Both Arabic and English actual Chromium landscape mobile emulation at 844×390, 1.5 text scale, with asymmetric simulated safe areas (44px left, 28px right, 12px top, 24px bottom). Real configuration, practice choice/feedback and map-quiz answer/feedback controls stayed inside safe bounds, no horizontal overflow, scrollable dialogs, primary controls at least 44×44 CSS px (rounding tolerance 0.5px).
+- Explicit icon + text feedback, reviewed correct/incorrect options, locked map status. Practice and map-review preserved complete synthetic save.
+- Deterministic browser API double proves local matching-language voice selected rather than remote, current on-screen question and feedback replay, explicit stop, transition cancellation, translated remote-only failure text. No real speech synthesis/acoustic or physical-notch/device verification claimed; no network speech required.
+- 318 unit tests and TypeScript/production/PWA build locally passed. No new runtime dependencies, real data, live deployment, or license changes.
+- Re-run with `npm run test:landscape-narration` and an available Chromium (`LANDSCAPE_LOCALE=ar|en` narrows scope).
 
 ## Exploration and game quality (56–68)
 
