@@ -1,6 +1,6 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–42 were merged into main; 43–45 are verified locally pending integration; 46–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–45 were merged into main; 46–48 are in the current accessibility batch; 49–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
@@ -125,12 +125,12 @@ Application content tree `b5281fcb7378ce09cdbe6a4014da258f1a11dc40` on applicati
 | 40 | Merged | Return focus to the exact practice/map-review launcher (even when island rows are rebuilt), preserve the map modal/list scroll offsets, and restore nested menu launchers. |
 | 41 | Merged | Name the top dialog by its visible heading, give dynamic learning/assessment/notice flows focusable headings, include read-aloud in keyboard navigation, scope live feedback and avoid inactive dialog exposure. |
 | 42 | Merged | Explicit Egypt Arabic/English directional touch and controller instructions (both sticks/D-pad and action buttons), settings/guide text and labelled touch control group; gamepad Back returns from reward-free practice/review. |
-| 43 | Verified draft | Eight configurable physical primary keys, conflict prevention, safe defaults and retained fixed alternates, native labelled selects, focus/keyboard hints, reset; save migration and reload tested. |
-| 44 | Verified draft | Static reduced-motion DOM transitions/animations and visible timed banner/popup cleanup; shared scenery cloud/spinner/barrier motion suppressed across all five actual worlds, system preference honored; player and gameplay movement unchanged. |
-| 45 | Verified draft | Selectable island quizzes without speed bonus, countdown/ticks suppressed, normal correct-answer base XP/completion unchanged, score/retry semantics clear. Timed Haku and separate reward-free lab unchanged. |
-| 46 | Planned | Text contrast audit across all five themes, minimum target documented and measured. |
-| 47 | Planned | Confirm all primary action tap targets at 320px and 1.5 font scale. |
-| 48 | Planned | Prevent text overlap at 200% browser zoom in all major menus. |
+| 43 | Merged | Eight configurable physical primary keys, conflict prevention, safe defaults and retained fixed alternates, native labelled selects, focus/keyboard hints, reset; save migration and reload tested. |
+| 44 | Merged | Static reduced-motion DOM transitions/animations and visible timed banner/popup cleanup; shared scenery cloud/spinner/barrier motion suppressed across all five actual worlds, system preference honored; player and gameplay movement unchanged. |
+| 45 | Merged | Selectable island quizzes without speed bonus, countdown/ticks suppressed, normal correct-answer base XP/completion unchanged, score/retry semantics clear. Timed Haku and separate reward-free lab unchanged. |
+| 46 | Verified draft | Separate readable text colors from decorative accents; solid text surfaces for neon, readable semantic feedback and meter labels; measured 4.5:1 minimum in all five theme palettes. |
+| 47 | Verified draft | 44×44 CSS-pixel minimum primary action targets; wrapping labels and reflowing controls/rows; actual AR/EN 320px workflows at 1.5 font scale, including HUD, hero and pause. |
+| 48 | In verification | Permit browser zoom; use visual viewport dimensions for menu reflow, allow pinch without capturing menu gestures; verify actual pinch and desktop zoom-equivalent layout. |
 | 49 | Planned | Responsive handling for landscape phones and safe areas in lab/quiz screens. |
 | 50 | Planned | Color-independent icons and text for correct/wrong/locked states. |
 | 51 | Planned | Improve narration controls with stop/replay and no external speech dependency requirement. |
@@ -150,6 +150,8 @@ PR #69 merged normally to main `15454e81e52c9f326c60b2cac0bd0385cf8805dd`; [post
 - Re-run via `npm run test:keyboard` with a local Chromium and `npm run test:safety-lab` (use `SAFETY_LAB_TIMED_ONLY=1` for the timed regression). Browser fixture is entirely synthetic.
 
 ### Batch 43–45 acceptance evidence
+
+PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [postmerge CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52423287876) passed.
 
 - TypeScript, production/PWA build, **318 unit tests in 48 files**, including new binding validation/save migration, real input mapping and world-motion invariants. Locked dependencies; no new runtime dependencies.
 - Actual local Chromium AR/EN at 1280×720 desktop and 390×844 emulated mobile: legacy defaults, conflict-disabled remap, reload persistence, new and old physical keyboard events, fixed arrow movement, settings reset preserving progress and other preferences; a correct untimed quiz answer earned exactly 60 XP (base) and zero speed bonus. Station entry uses existing UI with synthetic completed decisions, not a complete world traversal.

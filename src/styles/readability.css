@@ -1,0 +1,172 @@
+/* Text tokens are separate from artwork accents. All audited text/surface
+   pairs target 4.5:1 even at normal size; saturated world art is unchanged. */
+:root, body[data-theme='story'] {
+  --accent-text: #873616;
+  --accent-2-ink: #1f1b45;
+  --good-text: #17653d;
+  --bad-text: #a12126;
+  --good-ink: #102e1e;
+  --bad-ink: #19090c;
+  --boss-text: #573297;
+}
+body[data-theme='robots'] {
+  --ink-soft: #455b69;
+  --accent-text: #225e75;
+  --accent-2-ink: #1f2f3a;
+  --good-text: #125d40;
+  --bad-text: #902b20;
+  --good-ink: #071f15;
+  --bad-ink: #130604;
+  --boss-text: #573297;
+}
+body[data-theme='ocean'] {
+  --ink-soft: #365c6a;
+  --accent-text: #175d4e;
+  --accent-2-ink: #092e25;
+  --good-text: #125d40;
+  --bad-text: #902b20;
+  --good-ink: #071f15;
+  --bad-ink: #130604;
+  --boss-text: #573297;
+}
+body[data-theme='paper'] {
+  --accent-text: #882e24;
+  --accent-2-ink: #fff;
+  --good-text: #14563a;
+  --bad-text: #882e24;
+  --good-ink: #06170d;
+  --bad-ink: #fff;
+  --boss-text: #573297;
+}
+body[data-theme='neon'] {
+  /* Solid text surfaces make contrast stable over a moving 3D backdrop. */
+  --panel: #100e34;
+  --panel-2: #241e60;
+  --hud-bg: #100e34;
+  --accent-text: #ff9ee9;
+  --accent-2-ink: #0a0730;
+  --good-text: #3dffa8;
+  --bad-text: #ff9cbe;
+  --good-ink: #0a0730;
+  --bad-ink: #0a0730;
+  --boss-text: #d2b7ff;
+}
+:is(.sub-title, legend, .boot-tip b, .board li em, .d-note, .owl-bubble b,
+    .learn-box > b, .learn-box > h3, .journey-card small) { color: var(--accent-text); }
+:is(.nick-error, .account-error, .btn-danger) { color: var(--bad-text); }
+.boss-quote { color: var(--boss-text); }
+.btn-primary:is(:hover,:focus-visible), .toast-badge { color: var(--accent-2-ink); }
+.opt:is(:hover,:focus-visible) i { background: var(--panel); color: var(--panel-text); }
+.opt.is-right, .pick-check { color: var(--good-ink); }
+.opt.is-wrong { color: var(--bad-ink); }
+.opt.is-right i { color: var(--good-text); background: var(--panel); }
+.opt.is-wrong i { color: var(--bad-text); background: var(--panel); }
+.opts-pair .opt:not(.is-right, .is-wrong) i { color: #1f1b45; }
+.opt.is-dim, .star-list li, .card-pick small, .map-info small, .badge-grid small,
+.board-head, .map-count, .report-grid dt, .d-head small { opacity: 1; }
+.btn-ghost { background: var(--panel); }
+.btn-ghost:is(:hover,:focus-visible) { color: var(--accent-ink); background: var(--accent); }
+.title-worlds h3, .bottom-bar, .touch-look-label {
+  color: var(--panel-text); background: var(--panel); text-shadow: none;
+  -webkit-text-stroke: 0; border-radius: 8px; padding: 4px 8px;
+}
+.title-worlds h3 { width: fit-content; }
+.boot-pct, .quiz-timer small {
+  /* The label stays readable on both filled and empty portions of the meter. */
+  margin-inline: auto; width: max-content; max-width: 100%; padding-inline: 8px;
+  background: var(--panel); color: var(--panel-text); border-radius: 8px;
+}
+.boot-pct { inset-inline: 0; }
+.quiz-timer { height: auto; min-height: 26px; }
+.quiz-timer small { line-height: 1.3; }
+.touch-dash::after { background: var(--panel); }
+.touch-dash > span { color: var(--panel-text); }
+.touch-dash.is-recharging { opacity: 1; }
+body[data-theme='paper'] .modal { clip-path: none; }
+.map-list.is-more, .screen-map .modal.is-more { mask-image: none; -webkit-mask-image: none; }
+
+/* Menu actions must remain comfortably selectable and wrap rather than clip. */
+@media screen {
+  #ui:not([data-active-screen='hud']) {
+    width: var(--view-w, 100vw); left: var(--view-left, 0px); right: auto;
+  }
+  html:has(#ui:not([data-active-screen='hud'])), body:has(#ui:not([data-active-screen='hud'])),
+  #ui:not([data-active-screen='hud']),
+  #ui:not([data-active-screen='hud']) :is(.screen, .modal, button, input, fieldset, summary) {
+    touch-action: pan-y pinch-zoom;
+  }
+  .screen-title, .screen-modal { max-width: 100%; min-height: 0; }
+  .modal, .dialog-card { max-width: 100%; max-height: 100%; min-width: 0; }
+  .modal > * { flex-shrink: 0; min-width: 0; max-width: 100%; }
+  .screen:not(.screen-hud) :is(button, select, input:not([type='checkbox']), summary) {
+    min-height: 44px; min-width: 44px; max-width: 100%;
+  }
+  .screen:not(.screen-hud) :is(button, summary, legend, label, .btn span, .card-pick b, .card-pick small) {
+    overflow-wrap: anywhere; white-space: normal;
+  }
+  .btn span { flex-wrap: wrap; max-width: 100%; }
+  .modal .btn, .d-actions .btn { min-width: min(100%, 44px); }
+  .guide-island-reference summary { align-content: center; }
+  .modal .menu-row > .btn, .d-actions > .btn { flex: 1 1 min(100%,12rem); }
+  .seg button { text-overflow: clip; overflow: visible; }
+  .keyboard-grid label { flex-wrap: wrap; }
+  .keyboard-grid select { flex: 0 1 auto; }
+  .d-dots { flex-wrap: wrap; }
+  .opts-pair .opt > span { min-width: 0; overflow-wrap: anywhere; }
+  .board-name { white-space: normal; overflow-wrap: anywhere; }
+  .map-list { min-width: 0; }
+}
+@media screen and (max-width: 760px) {
+  .screen-title { padding-inline: 12px; }
+  .screen-title .title-block, html[dir='ltr'] .screen-title .title-block,
+  .screen-title .title-worlds, html[dir='ltr'] .screen-title .title-worlds { width: 100%; min-width: 0; }
+  .screen-title { flex-direction: column; align-items: stretch; justify-content: flex-start; }
+  .screen-title .title-block, .screen-title .title-worlds { flex: 0 0 auto; margin: 0 auto; align-self: center; }
+  .bottom-bar { display: none; }
+  .map-node { grid-template-columns: 40px minmax(0,1fr); grid-template-areas: none; }
+  .map-node .map-emoji { grid-column: 1; grid-row: 1; width: 40px; height: 40px; }
+  .map-node .map-info { display: block; grid-column: 2; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
+  .map-node > :is(.map-stars,.map-track,.map-review-actions) { grid-area: auto; }
+  .map-node > :is(.map-stars,.map-track,.map-review-actions) { grid-column: 1 / -1; justify-self: start; max-width: 100%; }
+  .map-stars, .big-stars { flex-wrap: wrap; }
+  .map-track { width: max-content; }
+  .report-grid, .badge-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr)); }
+}
+@media screen and (max-width: 360px) {
+  .title-block .menu, .practice-config-options, .companion-grid, .screen-settings .theme-picker { grid-template-columns: minmax(0,1fr); }
+  .opts-pair { flex-direction: column; }
+  .screen-title .title-block .btn { min-height: 50px; }
+  .map-node { gap: 8px; padding: 8px; }
+  .guardian-strip { flex-wrap: wrap; }
+  .d-head { flex-wrap: wrap; }
+  .d-head > div { flex-basis: 100%; order: 2; }
+}
+
+/* Pinching on a phone may leave the CSS layout viewport wide. Use the
+   measured visual width for final menu reflow, without changing game controls. */
+@media screen {
+  #ui[data-menu-width='narrow'] :is(.title-block .menu,.practice-config-options,.companion-grid,.screen-settings .theme-picker) { grid-template-columns: minmax(0,1fr); }
+  #ui[data-menu-width='narrow'] .opts-pair { flex-direction: column; }
+  #ui[data-menu-width='narrow'] .guardian-strip { flex-wrap: wrap; }
+  #ui[data-menu-width='narrow'] .d-head { flex-wrap: wrap; }
+  #ui[data-menu-width='narrow'] .d-head > div { flex-basis: 100%; order: 2; }
+  #ui[data-menu-width='narrow'] .screen-title { padding-inline: 12px; }
+  #ui[data-menu-width='narrow'] .modal { padding-inline: 10px; }
+  .map-node.is-locked { opacity: 1; filter: none; }
+}
+@media screen {
+  /* Focus outlines remain; scale/translation would clip the button at a
+     narrow container edge and visually crowd the adjacent action. */
+  #ui:is([data-menu-width='narrow'],[data-menu-width='compact']) :is(.btn,.card-pick,.opt):is(:hover,:focus-visible) {
+    transform: none;
+  }
+}
+
+@media screen {
+  #ui[data-menu-width='narrow'] .report-table { font-size: .7rem; table-layout: fixed; }
+  #ui[data-menu-width='narrow'] .report-table :is(th,td) { padding: 5px 3px; overflow-wrap: anywhere; }
+  #ui[data-menu-width='narrow'] .guide-report { min-width: 0; }
+}
+@media screen {
+  #ui[data-menu-width='narrow'] .opts-pair .opt { flex: 0 0 auto; }
+}
