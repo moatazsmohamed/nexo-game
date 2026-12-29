@@ -1,6 +1,6 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–42 were merged into main; 43–45 are verified locally pending integration; 46–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–45 were merged into main; 46–48 are verified locally pending integration; 49–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
@@ -125,12 +125,12 @@ Application content tree `b5281fcb7378ce09cdbe6a4014da258f1a11dc40` on applicati
 | 40 | Merged | Return focus to the exact practice/map-review launcher (even when island rows are rebuilt), preserve the map modal/list scroll offsets, and restore nested menu launchers. |
 | 41 | Merged | Name the top dialog by its visible heading, give dynamic learning/assessment/notice flows focusable headings, include read-aloud in keyboard navigation, scope live feedback and avoid inactive dialog exposure. |
 | 42 | Merged | Explicit Egypt Arabic/English directional touch and controller instructions (both sticks/D-pad and action buttons), settings/guide text and labelled touch control group; gamepad Back returns from reward-free practice/review. |
-| 43 | Verified draft | Eight configurable physical primary keys, conflict prevention, safe defaults and retained fixed alternates, native labelled selects, focus/keyboard hints, reset; save migration and reload tested. |
-| 44 | Verified draft | Static reduced-motion DOM transitions/animations and visible timed banner/popup cleanup; shared scenery cloud/spinner/barrier motion suppressed across all five actual worlds, system preference honored; player and gameplay movement unchanged. |
-| 45 | Verified draft | Selectable island quizzes without speed bonus, countdown/ticks suppressed, normal correct-answer base XP/completion unchanged, score/retry semantics clear. Timed Haku and separate reward-free lab unchanged. |
-| 46 | Planned | Text contrast audit across all five themes, minimum target documented and measured. |
-| 47 | Planned | Confirm all primary action tap targets at 320px and 1.5 font scale. |
-| 48 | Planned | Prevent text overlap at 200% browser zoom in all major menus. |
+| 43 | Merged | Eight configurable physical primary keys, conflict prevention, safe defaults and retained fixed alternates, native labelled selects, focus/keyboard hints, reset; save migration and reload tested. |
+| 44 | Merged | Static reduced-motion DOM transitions/animations and visible timed banner/popup cleanup; shared scenery cloud/spinner/barrier motion suppressed across all five actual worlds, system preference honored; player and gameplay movement unchanged. |
+| 45 | Merged | Selectable island quizzes without speed bonus, countdown/ticks suppressed, normal correct-answer base XP/completion unchanged, score/retry semantics clear. Timed Haku and separate reward-free lab unchanged. |
+| 46 | Verified draft | Separate readable text colors from decorative accents; solid text surfaces for neon, readable semantic feedback and meter labels; measured 4.5:1 minimum in all five theme palettes. |
+| 47 | Verified draft | 44×44 CSS-pixel minimum primary action targets; wrapping labels and reflowing controls/rows; actual AR/EN 320px workflows at 1.5 font scale, including HUD, hero and pause. |
+| 48 | Verified draft | Permit browser zoom; use visual viewport dimensions for menu reflow, allow pinch without capturing menu gestures; verify actual pinch and desktop zoom-equivalent layout. |
 | 49 | Planned | Responsive handling for landscape phones and safe areas in lab/quiz screens. |
 | 50 | Planned | Color-independent icons and text for correct/wrong/locked states. |
 | 51 | Planned | Improve narration controls with stop/replay and no external speech dependency requirement. |
@@ -151,11 +151,21 @@ PR #69 merged normally to main `15454e81e52c9f326c60b2cac0bd0385cf8805dd`; [post
 
 ### Batch 43–45 acceptance evidence
 
+PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [postmerge CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52423287876) passed.
+
 - TypeScript, production/PWA build, **318 unit tests in 48 files**, including new binding validation/save migration, real input mapping and world-motion invariants. Locked dependencies; no new runtime dependencies.
 - Actual local Chromium AR/EN at 1280×720 desktop and 390×844 emulated mobile: legacy defaults, conflict-disabled remap, reload persistence, new and old physical keyboard events, fixed arrow movement, settings reset preserving progress and other preferences; a correct untimed quiz answer earned exactly 60 XP (base) and zero speed bonus. Station entry uses existing UI with synthetic completed decisions, not a complete world traversal.
 - Static success feedback and popup/banner remain visible and independently clean up; all five actual worlds (story, neon, robots, paper, ocean) with OS-emulated reduced motion retained static cloud/spinner/visible barrier states over time, settings animations/transitions off, no runtime errors. Essential motion for world navigation/combat remains; no claim of full vestibular/physical device validation.
 - Existing keyboard regression passed all four actual AR/EN desktop/mobile emulated cases: practice, return focus, map scroll, modal labels, summary/range native keys and unchanged synthetic save. Original Haku timed challenge real 5-second timeout, specific lesson, 11 correct, 110 XP and achievement preserved. No live data, payments, manual production deployment or license changes. Native accessibility technology and physical controller/touch hardware not verified.
 - Run `npm run test:accessibility-preferences` with Chromium; `PREF_THEMES_ONLY=1` limits to five theme cases. No additional tests claimed until measured.
+
+### Batch 46–48 acceptance evidence
+
+- **Contrast (#46):** real Chromium, all five rendered themes; 16 measured text/surface pairs per theme (80 total), using computed CSS colors and WCAG relative luminance, target ≥4.5:1 for normal text. Minimum ratios: story 5.22, neon 5.73, robots 4.89, paper 4.53, ocean 4.71. This is a scoped semantic color audit, not a full WCAG-conformance or canvas-art audit.
+- **Targets (#47):** both AR and EN at 320×568 with 1.5 font scale, 155 measured primary action/control instances per locale across title, settings, map, guide (including expanded reference), heroes, companions, app, account, lab configure/answer/feedback, gameplay HUD, pause and first-run hero selection. All measured ≥44×44 CSS px (0.5 CSS px rounding tolerance), no overlapping controls, clipped action text or horizontal overflow in the observed layouts.
+- **Zoom (#48):** both locales passed actual Chromium `Emulation.setPageScaleFactor(2)` (640×720 layout viewport, 320px visual viewport), plus desktop 200%-zoom-equivalent viewport (640×360 CSS px at deviceScaleFactor 2); 146 measured action instances per locale/configuration, same menu paths including pause/first-run hero but not the HUD while zoomed. Real input operated each major menu, expanded reference and practice answer. Desktop test emulates zoom-equivalent layout, not browser chrome zoom.
+- All 318 existing unit tests in 48 files passed alongside TypeScript and production/PWA build. EN 390×844 actual keyboard regression retained focus and scroll restoration including review launcher, native controls and unchanged synthetic save. Existing timed Haku challenge real five-second miss, specific lesson, 11/12 score, exactly 110 XP and achievement retained. No physical devices, native AT, account creation, live data, manual deployment, or license changes.
+- Re-run `npm run test:readability` with local Chromium; `READ_CASE=tap|reflow|pinch`, `READ_LOCALE=ar|en`, and `READ_THEMES_ONLY=1` support focused reruns. Browser state is synthetic and isolated.
 
 ## Exploration and game quality (56–68)
 

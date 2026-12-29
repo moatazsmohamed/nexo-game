@@ -4,6 +4,7 @@ import './styles/journey.css'
 import './styles/heroRoster.css'
 import './styles/accessories.css'
 import './styles/emotes.css'
+import './styles/readability.css'
 import { Audio } from './engine/audio'
 import { Accounts } from './engine/accounts'
 import { I18n } from './engine/i18n'
@@ -42,6 +43,10 @@ async function boot(): Promise<void> {
   const input = new Input(canvas)
   const updateViewport = () => {
     const viewport = window.visualViewport
+    const menuWidth = viewport?.width ?? window.innerWidth
+    document.querySelector('#ui')?.setAttribute('data-menu-width', menuWidth <= 360 ? 'narrow' : menuWidth <= 760 ? 'compact' : 'wide')
+    document.documentElement.style.setProperty('--view-w', `${viewport?.width ?? window.innerWidth}px`)
+    document.documentElement.style.setProperty('--view-left', `${viewport?.offsetLeft ?? 0}px`)
     document.documentElement.style.setProperty('--view-h', `${viewport?.height ?? window.innerHeight}px`)
     document.documentElement.style.setProperty('--view-top', `${viewport?.offsetTop ?? 0}px`)
   }
