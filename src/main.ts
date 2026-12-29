@@ -59,7 +59,7 @@ async function boot(): Promise<void> {
   let game: Game | undefined
   let loop: GameLoop | undefined
   /** A play tap that arrived while the 3D bundle was still downloading. */
-  let pendingStart = false
+  let pendingStart: 'run' | 'practice' | null = null
   let gameLoading: Promise<void> | undefined
   const governor = new QualityGovernor()
   /** Resolution multiplier on top of the preset; the governor lowers it before dropping a preset. */
@@ -131,11 +131,32 @@ async function boot(): Promise<void> {
     audio.startMusic(save.data.theme)
     applySettings(save.data)
     game.start(!save.data.tutorialDone)
+    ui.setMovementPractice(null)
     ui.show('hud')
     ui.welcome()
     loop?.resetAccumulator()
     input.lockPointer()
     governor.reset()
+  }
+  const startPractice = () => {
+    if (!game) return
+    audio.unlock()
+    audio.startMusic(save.data.theme)
+    applySettings(save.data)
+    game.startMovementPractice()
+    ui.setMovementPractice(game.movementPractice)
+    ui.show('hud')
+    loop?.resetAccumulator()
+    // Practice needs only jump/dash and movement. Don't trap keyboard focus behind pointer lock.
+    input.unlockPointer()
+    governor.reset()
+  }
+  const resumePractice = () => {
+    if (!game?.movementPractice || !game.restartMovementPractice()) return
+    ui.recoveryNotice(null)
+    ui.setMovementPractice(game.movementPractice)
+    ui.show('hud')
+    loop?.resetAccumulator()
   }
   const pause = () => {
     if (game?.mode !== 'playing') return
@@ -150,7 +171,7 @@ async function boot(): Promise<void> {
     game.resume()
     ui.show('hud')
     loop?.resetAccumulator()
-    input.lockPointer()
+    if (!game.movementPractice) input.lockPointer()
   }
 
   const ui = new Ui(i18n, save, progress, audio, input, {
@@ -160,13 +181,21 @@ async function boot(): Promise<void> {
         startRun()
         return
       }
-      pendingStart = true
+      pendingStart = 'run'
       ui.show('boot')
       void loadGame().catch(() => undefined)
     },
+    movementPractice: () => {
+      if (game) { startPractice(); return }
+      pendingStart = 'practice'
+      ui.show('boot')
+      void loadGame().catch(() => undefined)
+    },
+    restartMovementPractice: resumePractice,
     resume,
     quit: () => {
       game?.toTitle()
+      ui.setMovementPractice(null)
       ui.showBossHud(false)
       ui.show('title')
       input.unlockPointer()
@@ -314,11 +343,12 @@ async function boot(): Promise<void> {
             // Nothing to draw for a tab nobody is looking at; save the battery.
             if (document.hidden) return
             g.render(alpha, frameSeconds)
-            if (g.mode === 'playing' && save.data.autoQuality) {
+            if (g.mode === 'playing' && !g.movementPractice && save.data.autoQuality) {
               const step = governor.sample(frameSeconds)
               if (step) stepQuality(step)
             }
-            if (g.mode === 'playing') {
+            if (g.mode === 'playing' && g.movementPractice) ui.setMovementPractice(g.movementPractice)
+            else if (g.mode === 'playing') {
               ui.updateHud(g.compass(), g.world.islandAt(g.playerPosition), frameSeconds, g.journeyHud())
               playAcc += frameSeconds
               if (playAcc >= 10) {
@@ -351,11 +381,12 @@ async function boot(): Promise<void> {
         })
         window.addEventListener('game:pause', pause)
         window.addEventListener('game:map', () => {
+          if (g.movementPractice) return
           pause()
           if (g.mode === 'paused') ui.push('map')
         })
         canvas.addEventListener('click', () => {
-          if (g.mode === 'playing') input.lockPointer()
+          if (g.mode === 'playing' && !g.movementPractice) input.lockPointer()
         })
         new TouchControls(document.getElementById('ui')!, input, () => g.mode === 'playing')
 
@@ -363,8 +394,10 @@ async function boot(): Promise<void> {
         ;(window as unknown as { __game: unknown }).__game = { game: g, ui, input, save, progress }
         ui.setBootProgress(1)
         if (pendingStart) {
-          pendingStart = false
-          startRun()
+          const start = pendingStart
+          pendingStart = null
+          if (start === 'practice') startPractice()
+          else startRun()
         }
       } catch (error) {
         console.error(error)

@@ -18,7 +18,7 @@ import { COMPANIONS, getCompanion, isCompanionId, type CompanionId } from '../ga
 import { GLASSES_IDS, HAT_CHOICES, isGlasses, isHatChoice } from '../game/accessories'
 import { EMOTE_IDS, isEmoteId, type EmoteId } from '../game/emotes'
 import { guardianFor } from '../game/guardians'
-import type { Compass, Hint } from '../game/game'
+import type { Compass, Hint, MovementPracticeStatus } from '../game/game'
 import type { JourneyHud } from '../game/navigation'
 import type { Progress, ProgressEvent } from '../game/progress'
 import { challengeUnlocked, challengeXp, formatClock, islandStars, levelInfo, quizPoints, shuffled, totalStars } from '../game/rules'
@@ -31,6 +31,8 @@ export type UiActions = {
   /** Play a short emote on the hero (wave, cheer, spin). */
   emote: (id: EmoteId) => void
   play(): void
+  movementPractice(): void
+  restartMovementPractice(): void
   resume(): void
   quit(): void
   settings(patch: Partial<SaveData>): void
@@ -489,6 +491,21 @@ export class Ui {
     }
   }
 
+  setMovementPractice(status: MovementPracticeStatus | null): void {
+    const active = status !== null
+    this.root.toggleAttribute('data-movement-practice', active)
+    const panel = this.q<HTMLElement>('.movement-practice')
+    panel.classList.toggle('is-hidden', !active)
+    if (!status) return
+    const hint = status.stage === 'jump' ? this.t('movementPractice.jump', { key: keyLabel(this.save.data.keyboardBindings.jump) })
+      : status.stage === 'dash' ? this.t('movementPractice.dash', { key: keyLabel(this.save.data.keyboardBindings.dash) })
+      : this.t('movementPractice.complete')
+    const feedback = status.recovered ? this.t('movementPractice.recovered') + ' ' + hint : hint
+    const live = this.q('.movement-practice-status')
+    if (live.textContent !== feedback) live.textContent = feedback
+    this.updateDashReadiness(status.dashReady)
+  }
+
   private updateJourneyHud(status?: JourneyHud): void {
     const card = this.q<HTMLElement>('.journey-card')
     const meter = this.q<HTMLElement>('.hud-dash-meter')
@@ -533,7 +550,13 @@ export class Ui {
       this.set('journey-quiz', status.quizBest >= 0 ? this.t('journey.quizDone') : this.t('journey.quizNotYet'))
     }
 
-    const ready = Number.isFinite(status.dashReady) ? Math.max(0, Math.min(1, status.dashReady)) : 0
+    this.updateDashReadiness(status.dashReady)
+  }
+
+  private updateDashReadiness(value: number): void {
+    const meter = this.q<HTMLElement>('.hud-dash-meter')
+    const dash = this.q<HTMLButtonElement>('.touch-dash')
+    const ready = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0
     const readyState = ready >= 1 ? 'ready' : 'recharging'
     const readyText = this.t(readyState === 'ready' ? 'journey.dashReady' : 'journey.dashRecharging')
     meter.classList.remove('is-hidden')
@@ -1814,6 +1837,8 @@ export class Ui {
         if (this.save.data.started && this.save.data.playerName) this.actions.play()
         else this.push('hero',target)
         break
+      case 'movement-practice': this.actions.movementPractice(); break
+      case 'movement-practice-restart': this.actions.restartMovementPractice(); break
       case 'hero-go': this.confirmHero(); break
       case 'suggest': {
         const input = this.q<HTMLInputElement>('.nick-input')
@@ -2148,6 +2173,7 @@ export class Ui {
     <nav class="menu">
       <button data-nav class="btn btn-primary" data-action="play"><span></span><small data-i18n="map.modeExplore"></small></button>
       <button data-nav class="btn" data-action="practice-title"><span><span data-i18n="challenge.practice.open"></span><br><small data-i18n="map.modePractice"></small></span></button>
+      <button data-nav class="btn" data-action="movement-practice"><span data-i18n="movementPractice.title"></span></button>
       <button data-nav class="btn" data-action="companions"><span data-i18n="companions.menu"></span></button>
       <button data-nav class="btn" data-action="map"><span data-i18n="menu.map"></span></button>
       <button data-nav class="btn" data-action="heroes"><span data-i18n="menu.heroes"></span></button>
@@ -2200,6 +2226,15 @@ export class Ui {
     <div class="hud-stars">${ICON.star}<b data-slot="stars"></b></div>
     <div class="hud-dash-meter is-hidden" role="img"><span data-i18n="journey.dash"></span><i><b class="hud-dash-meter-fill"></b></i></div>
   </div>
+  <section class="movement-practice panel is-hidden" aria-labelledby="movement-practice-title">
+    <h2 id="movement-practice-title" data-i18n="movementPractice.title"></h2>
+    <p data-i18n="movementPractice.rule"></p>
+    <p class="movement-practice-status" role="status" aria-live="polite" aria-atomic="true"></p>
+    <div class="movement-practice-actions">
+      <button class="btn btn-small" data-action="movement-practice-restart"><span data-i18n="movementPractice.restart"></span></button>
+      <button class="btn btn-small" data-action="quit"><span data-i18n="movementPractice.exit"></span></button>
+    </div>
+  </section>
   <div class="hud-emotes" role="group" data-i18n-label="emote.group">${EMOTE_IDS.map(id => `<button class="hud-btn" data-action="emote-${id}" data-i18n-label="emote.${id}">${ACC_ICON[id]}</button>`).join('')}</div>
   <div class="hud-prompt"></div>
   <div class="owl-bubble" role="status"><span data-companion-face></span><div><b data-i18n="owl.name"></b><p class="owl-text"></p></div></div>
@@ -2227,6 +2262,7 @@ export class Ui {
     <p class="input-recovery d-note is-hidden" role="status"></p>
     <nav class="menu">
       <button data-nav class="btn btn-primary" data-action="resume"><span data-i18n="menu.resume"></span></button>
+      <button data-nav class="btn movement-practice-pause" data-action="movement-practice-restart"><span data-i18n="movementPractice.restart"></span></button>
       <button data-nav class="btn" data-action="companions"><span data-i18n="companions.menu"></span></button>
       <button data-nav class="btn" data-action="map"><span data-i18n="menu.map"></span></button>
       <button data-nav class="btn" data-action="settings"><span data-i18n="menu.settings"></span></button>

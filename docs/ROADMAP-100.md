@@ -185,12 +185,12 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
-| 56 | Candidate | Every named physical station is listed with eligibility and its real world route; optional tracking does not alter progress. |
-| 57 | Candidate | All bridge approaches retain the return marker until the solid hub; synthetic position fixtures and real rendered beacon checks, distinct from full traversal #66. |
-| 58 | Candidate | Localized static-friendly recovery notice naming the checkpoint area, route hint, stale input cleared; no scoring changes. |
-| 59 | Planned | Add recoverable practice-only tutorial for jump and dash without changing campaign rewards. |
-| 60 | Planned | Improve camera obstacle tests at edge cases in Ocean and Robot worlds. |
-| 61 | Planned | Validate all hero hitboxes against matching physics sizes. |
+| 56 | Merged (PR #75; main 18993d40, CI 52572939651) | Every named physical station is listed with eligibility and its real world route; optional tracking does not alter progress. |
+| 57 | Merged (PR #75; main 18993d40, CI 52572939651) | All bridge approaches retain the return marker until the solid hub; synthetic position fixtures and real rendered beacon checks, distinct from full traversal #66. |
+| 58 | Merged (PR #75; main 18993d40, CI 52572939651) | Localized static-friendly recovery notice naming the checkpoint area, route hint, stale input cleared; no scoring changes. |
+| 59 | Candidate | Optional title-screen jump/dash rehearsal observes actual player events, with localized restart/exit and safe reset; isolated from all progression, play-time and auto-quality save writes. |
+| 60 | Candidate | Real Ocean/Dolphin and Robot/Helper Bot colliders tested at four grazing angles each in portrait and landscape; center rays miss, sweep rays shorten the camera, including pending shake. |
+| 61 | Candidate | All five heroes and all ten outfits keep the same Rapier capsule; neutral feet/core geometry, grounded wall contact and accepted jump tested. Cosmetic hair, sleeves and accessories intentionally overhang. |
 | 62 | Planned | Verify companion animation transitions at every quality level. |
 | 63 | Planned | Add gamepad reconnection and interrupted-input journey regression. |
 | 64 | Planned | Add optional stationary hub interaction help for new players. |
@@ -198,6 +198,12 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 | 66 | Planned | Test every island traversal and return route using real movement, no teleport fixture. |
 | 67 | Planned | Verify collectable totals and bounds for each world layout. |
 | 68 | Planned | Expand boss scenario feedback and retry guidance while preserving existing phase gates. |
+
+### Batch 59–61 acceptance commands
+
+- `npm run test:movement-practice` uses a built local application and genuine Chromium keyboard/touch input for the Arabic and English drill. The opt-in mode does not award XP, mutate islands/tutorial completion, update expedition time, auto-quality settings or send score changes. Restart and fall reset only temporary motion and clear pending input; exiting returns to title. Synthetic fall position is explicitly a recovery fixture, not true island traversal (#66).
+- `npm test -- --reporter=dot` includes the real themed camera obstacle regressions and all five avatar-model / Rapier collider parity cases. Camera tests use the actual themed scene and collider, including eight grazing orientations/aspect combinations in each world; avatar tests use real floor/wall contact and jump, validating the neutral core rather than claiming all animated ornaments fit the collision shape.
+- `npm run build` covers TypeScript, production and PWA. `SAFETY_LAB_TIMED_ONLY=1 npm run test:safety-lab` preserves the original timed challenge regression. These are browser emulation/synthetic fixtures, not physical device, native assistive technology, production, real account or deployment validation. No new project dependency or license change.
 
 ## Privacy, save integrity, offline (69–80)
 

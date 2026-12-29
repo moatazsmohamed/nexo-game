@@ -222,6 +222,18 @@ export class Player {
     this.physics.snap(this.body)
   }
 
+  /** Fresh drill/campaign entry, unlike ordinary checkpoints which preserve dash cooldown. */
+  resetMovement(to: THREE.Vector3): void {
+    this.teleport(to)
+    this.safe.copy(to)
+    this.grounded = false
+    this.coyote = this.jumpBuffer = this.dashCooldown = this.safeTimer = 0
+    this.jumping = false
+    this.emoteId = null
+    this.emoteT = 0
+    this.facing = 0
+  }
+
   /** Knock the player away from a hazard. */
   knockback(from: THREE.Vector3): void {
     const away = this.position.sub(from).setY(0)

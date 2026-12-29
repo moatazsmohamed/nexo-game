@@ -28,6 +28,8 @@ import { stationDestination } from './station-routes'
 
 export type Mode = 'attract' | 'playing' | 'paused' | 'dialog'
 export type Hint = 'move' | 'look' | 'jump' | 'explore'
+export type MovementPracticeStage = 'jump' | 'dash' | 'complete'
+export type MovementPracticeStatus = { stage: MovementPracticeStage; recovered: boolean; dashReady: number }
 export type TargetKind = NavigationTarget['kind']
 export type Compass = { angle: number; distance: number; rise: number; kind: TargetKind; island: number; labelKey?: string }
 
@@ -68,6 +70,8 @@ export class Game {
   private trackedStation: string | null = null
   private simTime = 0
   private time = 0
+  private practiceStage: MovementPracticeStage | null = null
+  private practiceRecovered = false
   private tutorial: Hint | null = null
   private tutorialLook = 0
   private tutorialStart = new THREE.Vector3()
@@ -147,6 +151,8 @@ export class Game {
     this.trackedIsland = null
     this.restore()
     this.fx.clear()
+    this.practiceStage = null
+    this.practiceRecovered = false
     this.player.teleport(this.world.spawn)
     this.player.facing = 0
     this.cam.pitch = 0.35
@@ -165,6 +171,35 @@ export class Game {
     this.hooks.hint(this.tutorial)
   }
 
+  /** Opt-in rehearsal from the title, never a campaign session or saved accomplishment. */
+  startMovementPractice(): void {
+    this.start(false)
+    this.player.setOutfit(outfitFor(null))
+    this.practiceStage = 'jump'
+    this.resetPracticePosition(false)
+  }
+
+  get movementPractice(): MovementPracticeStatus | null {
+    return this.practiceStage ? { stage: this.practiceStage, recovered: this.practiceRecovered, dashReady: this.player.dashReadiness } : null
+  }
+
+  restartMovementPractice(): boolean {
+    if (!this.practiceStage) return false
+    this.practiceStage = 'jump'
+    this.resetPracticePosition(false)
+    this.mode = 'playing'
+    return true
+  }
+
+  private resetPracticePosition(recovered: boolean): void {
+    this.player.resetMovement(this.world.spawn)
+    this.cam.reset(this.world.spawn, 0)
+    this.snapOwl(this.world.spawn)
+    this.input.reset()
+    this.fx.clear()
+    this.practiceRecovered = recovered
+  }
+
   pause(): void {
     if (this.mode === 'playing') this.mode = 'paused'
     this.owl.setAttention(null)
@@ -179,7 +214,10 @@ export class Game {
   }
 
   toTitle(): void {
+    if (this.practiceStage) this.resetPracticePosition(false)
     this.mode = 'attract'
+    this.practiceStage = null
+    this.practiceRecovered = false
     this.trackedStation = null
     this.endBoss()
     this.owl.setAttention(null)
@@ -248,6 +286,25 @@ export class Game {
     if (!playing) return
 
     const pos = this.player.position
+    // A bounded, no-rewards rehearsal. Exit before every collection, progression, station,
+    // boss, outfit and campaign tutorial path, even if an interaction key was pressed.
+    if (this.practiceStage) {
+      if (pos.y < CONFIG.run.killY || Math.hypot(pos.x - this.world.spawn.x, pos.z - this.world.spawn.z) > 4) {
+        this.resetPracticePosition(true)
+        return
+      }
+      for (const e of events) {
+        this.onPlayerEvent(e, pos)
+        if (e.type === 'jump' && this.practiceStage === 'jump') {
+          this.practiceStage = 'dash'
+          this.practiceRecovered = false
+        } else if (e.type === 'dash' && this.practiceStage === 'dash') {
+          this.practiceStage = 'complete'
+          this.practiceRecovered = false
+        }
+      }
+      return
+    }
     for (const e of events) this.onPlayerEvent(e, pos)
 
     this.footsteps(dt)
@@ -370,7 +427,7 @@ export class Game {
     for (const s of this.world.stations) s.mesh.visible = (s.kind !== 'boss' || this.progress.bossOpen) && (!s.theme || s.theme === this.themeId)
     this.fx.update(frameSeconds)
     this.world.update(frameSeconds, target, this.reducedMotion)
-    this.beacon.update(this.mode === 'playing' ? this.target(target) : null, this.cam.camera, frameSeconds, this.reducedMotion)
+    this.beacon.update(this.mode === 'playing' && !this.practiceStage ? this.target(target) : null, this.cam.camera, frameSeconds, this.reducedMotion)
     this.renderer.render(this.world.scene, this.cam.camera)
   }
 
