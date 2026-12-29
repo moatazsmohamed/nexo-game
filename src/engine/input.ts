@@ -1,3 +1,4 @@
+import { DEFAULT_KEYS, parseBindings, type KeyBindings } from './key-bindings'
 /**
  * Unified input: keyboard + mouse (pointer lock), gamepad and touch all feed one action state.
  * Gameplay reads `move`, `look` and `pressed()/held()`; it never checks raw keys.
@@ -7,17 +8,17 @@
 export type Action = 'jump' | 'sprint' | 'dash' | 'pause' | 'confirm' | 'back' | 'interact'
 export type InputMethod = 'keyboard' | 'gamepad' | 'touch'
 
-const KEY_BINDINGS: Record<Action, string[]> = {
-  jump: ['Space'],
-  sprint: ['ShiftLeft', 'ShiftRight'],
-  dash: ['KeyF', 'KeyJ'],
+const actionKeys = (b: KeyBindings): Record<Action, string[]> => ({
+  jump: [b.jump],
+  sprint: [b.sprint, 'ShiftRight'],
+  dash: [b.dash, 'KeyJ'],
   pause: ['Escape', 'KeyP'],
   confirm: ['Enter', 'NumpadEnter'],
   // Menus handle Escape/Backspace themselves via DOM keydown; `back` is the gamepad B button.
   back: [],
-  interact: ['KeyE'],
-}
-const MOVE_KEYS = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'] }
+  interact: [b.interact],
+})
+const moveKeys = (b: KeyBindings) => ({ up: [b.up, 'ArrowUp'], down: [b.down, 'ArrowDown'], left: [b.left, 'ArrowLeft'], right: [b.right, 'ArrowRight'] })
 // Standard gamepad mapping: A=0, B=1, X=2, Y=3, LB=4, RB=5, RT=7, Start=9, L3=10.
 const PAD_BINDINGS: Record<Action, number[]> = { jump: [0], sprint: [4, 10], dash: [2, 5, 7], pause: [9], confirm: [0], back: [1], interact: [3] }
 
@@ -31,6 +32,9 @@ export class Input {
   sensitivity = 1
   invertY = false
 
+  private binding: KeyBindings = { ...DEFAULT_KEYS }
+  private actions = actionKeys(this.binding)
+  private movement = moveKeys(this.binding)
   private keys = new Set<string>()
   private held_ = new Set<Action>()
   private pressed_ = new Set<Action>()
@@ -47,19 +51,19 @@ export class Input {
       this.listeners.push(() => target.removeEventListener(type, fn as EventListener, opts))
     }
     on(window, 'keydown', e => {
-      if (e.repeat) return
-      const typing = (e.target as HTMLElement | null)?.matches?.('input, textarea, [contenteditable="true"]')
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return
+      const typing = (e.target as HTMLElement | null)?.matches?.('input, textarea, select, [contenteditable="true"]')
       if (typing) return
       this.method = 'keyboard'
       // Menu controls must receive their native Space/Enter/arrow behaviour. Only the
       // pause shortcut on the pause screen still belongs to the game's frame loop.
       const screen = document.getElementById?.('ui')?.dataset.activeScreen
       if (screen && screen !== 'hud' && screen !== 'boot') {
-        if (screen === 'pause' && KEY_BINDINGS.pause.includes(e.code)) this.pressed_.add('pause')
+        if (screen === 'pause' && this.actions.pause.includes(e.code)) this.pressed_.add('pause')
         return
       }
       this.keys.add(e.code)
-      for (const [action, codes] of Object.entries(KEY_BINDINGS) as [Action, string[]][]) {
+      for (const [action, codes] of Object.entries(this.actions) as [Action, string[]][]) {
         if (codes.includes(e.code)) this.pressed_.add(action)
       }
       // Keep the page from scrolling, but never block typing in text fields (leaderboard name).
@@ -79,6 +83,15 @@ export class Input {
       this.look.x += e.movementX * 0.0022
       this.look.y += e.movementY * 0.0022
     })
+  }
+
+  setBindings(raw: unknown): void {
+    const next = parseBindings(raw)
+    if (Object.keys(next).every(key => next[key as keyof KeyBindings] === this.binding[key as keyof KeyBindings])) return
+    this.binding = next
+    this.actions = actionKeys(next)
+    this.movement = moveKeys(next)
+    this.reset()
   }
 
   /** Request pointer lock for mouse look (must be called from a user gesture). */
@@ -147,10 +160,10 @@ export class Input {
   /** Sample once per rendered frame; elapsed time scales continuous stick look only. */
   update(frameSeconds = 1 / 60): void {
     const k = (codes: string[]) => codes.some(code => this.keys.has(code))
-    let x = (k(MOVE_KEYS.right) ? 1 : 0) - (k(MOVE_KEYS.left) ? 1 : 0)
-    let y = (k(MOVE_KEYS.up) ? 1 : 0) - (k(MOVE_KEYS.down) ? 1 : 0)
+    let x = (k(this.movement.right) ? 1 : 0) - (k(this.movement.left) ? 1 : 0)
+    let y = (k(this.movement.up) ? 1 : 0) - (k(this.movement.down) ? 1 : 0)
     this.held_.clear()
-    for (const [action, codes] of Object.entries(KEY_BINDINGS) as [Action, string[]][]) {
+    for (const [action, codes] of Object.entries(this.actions) as [Action, string[]][]) {
       if (k(codes)) this.held_.add(action)
     }
     for (const action of this.touchButtons) this.held_.add(action)

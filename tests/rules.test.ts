@@ -56,6 +56,8 @@ describe('progression rules', () => {
     expect(quizPoints(true, 0).xp).toBe(XP.quizCorrect + XP.quizSpeed)
     expect(quizPoints(true, 30)).toEqual({ xp: XP.quizCorrect, speed: 0 })
     expect(quizPoints(true, 5).speed).toBeGreaterThan(0)
+    expect(quizPoints(true, Infinity)).toEqual({ xp: XP.quizCorrect, speed: 0 })
+    expect(quizPoints(false, Infinity)).toEqual({ xp: 0, speed: 0 })
   })
 
   it('awards each badge once', () => {

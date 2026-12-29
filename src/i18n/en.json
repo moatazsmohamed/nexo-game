@@ -484,5 +484,21 @@
   "guide.letterProgress": "Letters found: {found} of {total}",
   "guide.scoreLimits": "Stars, XP and scores show progress in this game only. They are not a security qualification, certificate or proof that a real message is safe. If unsure, stop and ask a trusted adult.",
   "island.checklist": "Can I explain these safety habits?",
-  "island.checklistNote": "Think through each tip and tick it if you can explain what to do. This is optional practice, not a score or saved task."
+  "island.checklistNote": "Think through each tip and tick it if you can explain what to do. This is optional practice, not a score or saved task.",
+  "controls.keyboard": "Keyboard bindings",
+  "controls.keyboardNote": "Choose physical keys. Arrow movement, right Shift, J dash and Esc/P pause stay available. Menu navigation is unchanged.",
+  "controls.keysSaved": "Keyboard bindings saved.",
+  "controls.keysConflict": "That key is already assigned or unavailable.",
+  "controls.keysReset": "Default keyboard bindings restored.",
+  "controls.resetKeys": "Reset keyboard bindings",
+  "settings.untimedQuiz": "Island quizzes without speed bonus",
+  "quiz.untimedNote": "Answer at your own pace: correct answers still earn normal base XP and completion, but no speed bonus. The timed Haku challenge remains unchanged; use the Digital Safety Lab for untimed practice.",
+  "controls.bind.up": "Forward",
+  "controls.bind.down": "Backward",
+  "controls.bind.left": "Left",
+  "controls.bind.right": "Right",
+  "controls.bind.jump": "Jump",
+  "controls.bind.sprint": "Run",
+  "controls.bind.dash": "Dash",
+  "controls.bind.interact": "Talk / open"
 }

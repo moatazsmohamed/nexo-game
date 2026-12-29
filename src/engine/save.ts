@@ -2,6 +2,7 @@
  * Versioned local save. Everything the player keeps between sessions lives in one JSON record so
  * it is easy to migrate. Corrupt or foreign data falls back to defaults instead of crashing.
  */
+import { DEFAULT_KEYS, parseBindings, type KeyBindings } from './key-bindings'
 import { isCompanionId, type CompanionId } from '../game/companions'
 import { DEFAULT_ACCESSORIES, parseAccessories, type Accessories } from '../game/accessories'
 
@@ -30,6 +31,8 @@ export type SaveData = {
   muted: boolean
   sensitivity: number
   invertY: boolean
+  keyboardBindings: KeyBindings
+  untimedQuiz: boolean
   quality: Quality
   /** Let the game step quality down/up by itself when frames are slow. */
   autoQuality: boolean
@@ -81,6 +84,8 @@ export function defaultSave(): SaveData {
     muted: false,
     sensitivity: 1,
     invertY: false,
+    keyboardBindings: { ...DEFAULT_KEYS },
+    untimedQuiz: false,
     quality: 'high',
     autoQuality: true,
     reducedMotion: false,
@@ -152,6 +157,8 @@ export function parseSave(raw: string | null): SaveData {
     muted: data.muted === true,
     sensitivity: typeof data.sensitivity === 'number' && data.sensitivity >= 0.2 && data.sensitivity <= 3 ? data.sensitivity : base.sensitivity,
     invertY: data.invertY === true,
+    keyboardBindings: parseBindings(data.keyboardBindings),
+    untimedQuiz: data.untimedQuiz === true,
     quality: data.quality === 'low' || data.quality === 'medium' || data.quality === 'high' ? data.quality : base.quality,
     autoQuality: data.autoQuality !== false,
     reducedMotion: data.reducedMotion === true,
@@ -237,7 +244,7 @@ export class SaveStore {
   }
 
   update(patch: Partial<SaveData>): void {
-    this.data = { ...this.data, ...patch }
+    this.data = { ...this.data, ...patch, ...(patch.keyboardBindings !== undefined ? { keyboardBindings: parseBindings(patch.keyboardBindings) } : {}) }
     this.write()
     this.onChange?.()
   }
@@ -245,7 +252,7 @@ export class SaveStore {
   /** Replace the whole save, for a cloud save pulled from an account. */
   replace(data: SaveData): void {
     // Companion is this device's cosmetic preference, not a progress reward to overwrite on sync.
-    this.data = { ...data, companion: this.data.companion }
+    this.data = { ...data, companion: this.data.companion, keyboardBindings: this.data.keyboardBindings, untimedQuiz: this.data.untimedQuiz }
     this.write()
     this.onChange?.()
   }
@@ -266,6 +273,6 @@ export class SaveStore {
   resetProgress(): void {
     const d = defaultSave()
     const s = this.data
-    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, quality: s.quality, autoQuality: s.autoQuality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, accessories: s.accessories, companion: s.companion, theme: s.theme, leaderboard: s.leaderboard })
+    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, keyboardBindings: s.keyboardBindings, untimedQuiz: s.untimedQuiz, quality: s.quality, autoQuality: s.autoQuality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, accessories: s.accessories, companion: s.companion, theme: s.theme, leaderboard: s.leaderboard })
   }
 }

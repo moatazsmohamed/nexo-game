@@ -135,13 +135,16 @@ export class World {
   }
 
   update(dt: number, focus: THREE.Vector3, reducedMotion: boolean): void {
-    this.time += dt
-    for (const c of this.clouds) {
-      c.position.x += dt * (c.userData.speed as number)
-      if (c.position.x > 140) c.position.x = -140
+    if (!reducedMotion) {
+      this.time += dt
+      for (const c of this.clouds) {
+        c.position.x += dt * (c.userData.speed as number)
+        if (c.position.x > 140) c.position.x = -140
+      }
+      for (const s of this.spinners) s.rotation.y += dt * (s.userData.spin as number)
     }
-    if (!reducedMotion) for (const s of this.spinners) s.rotation.y += dt * (s.userData.spin as number)
-    for (const b of this.barriers) if (b.mesh.visible) b.mesh.children[0].scale.y = 1 + Math.sin(this.time * 3) * 0.03
+    // Colliders and player motion are unchanged; only decorative scenery is suppressed.
+    for (const b of this.barriers) if (b.mesh.visible) b.mesh.children[0].scale.y = reducedMotion ? 1 : 1 + Math.sin(this.time * 3) * 0.03
     this.sun.position.set(focus.x + 20, focus.y + 36, focus.z + 14)
     this.sun.target.position.copy(focus)
   }

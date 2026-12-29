@@ -532,13 +532,12 @@ body.can-talk .touch-talk { opacity: 1; animation: pulse 1.2s ease-in-out infini
   .map-stars { grid-area: stars; }
   .map-stars i { width: 20px; }
 }
+/* Do not compress infinite animation into rapid flashes or make timed feedback disappear. */
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+body.reduce-motion .banner.show { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0s !important; }
-}
-body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration: 0.01ms !important; transition-duration: 0s !important; }
-/* The same, for a device whose system setting asks for less motion. */
-@media (prefers-reduced-motion: reduce) {
-  body *, body *::before, body *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
+  body *, body *::before, body *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .banner.show { opacity: 1; }
 }
 
 /* The report sheet: a date line on screen, and a signature line once it is on paper. */
@@ -749,3 +748,8 @@ html[dir='ltr'] .learn-list li { text-align: left; }
 .control-instructions p { margin: 0.35rem 0; font-size: 0.9em; }
 .control-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .d-speak:focus-visible { outline: 3px dashed var(--accent-2); outline-offset: 3px; }
+
+.keyboard-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: 8px; }
+.keyboard-grid label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
+.keyboard-grid select { min-height: 44px; min-width: 78px; max-width: 100%; font: inherit; color: var(--panel-text); background: var(--panel-2); border: 2px solid var(--line); border-radius: 8px; }
+.keyboard-grid select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
