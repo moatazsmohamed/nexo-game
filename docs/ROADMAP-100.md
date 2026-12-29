@@ -1,6 +1,6 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–33 were merged into main; 34–38 are implemented and verified locally in PR #68 pending integration; 39–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–42 were merged into main; 43–45 are verified locally pending integration; 46–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
@@ -121,13 +121,13 @@ Application content tree `b5281fcb7378ce09cdbe6a4014da258f1a11dc40` on applicati
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
-| 39 | Verified draft | Keyboard-only title → practice configuration → answers/feedback/result → retry/exit. Native Space/Enter, summary disclosure, range arrows, and modal-only Tab/Shift+Tab retained; no accidental gameplay input in menus. |
-| 40 | Verified draft | Return focus to the exact practice/map-review launcher (even when island rows are rebuilt), preserve the map modal/list scroll offsets, and restore nested menu launchers. |
-| 41 | Verified draft | Name the top dialog by its visible heading, give dynamic learning/assessment/notice flows focusable headings, include read-aloud in keyboard navigation, scope live feedback and avoid inactive dialog exposure. |
-| 42 | Verified draft | Explicit Egypt Arabic/English directional touch and controller instructions (both sticks/D-pad and action buttons), settings/guide text and labelled touch control group; gamepad Back returns from reward-free practice/review. |
-| 43 | Planned | Add configurable keyboard bindings, default mapping and validation; save migration tested. |
-| 44 | Planned | Reduced-motion audit for every animated dialog, success effect and world theme. |
-| 45 | Planned | User-selectable untimed accessibility alternative for speed-only quizzes, reward semantics documented. |
+| 39 | Merged | Keyboard-only title → practice configuration → answers/feedback/result → retry/exit. Native Space/Enter, summary disclosure, range arrows, and modal-only Tab/Shift+Tab retained; no accidental gameplay input in menus. |
+| 40 | Merged | Return focus to the exact practice/map-review launcher (even when island rows are rebuilt), preserve the map modal/list scroll offsets, and restore nested menu launchers. |
+| 41 | Merged | Name the top dialog by its visible heading, give dynamic learning/assessment/notice flows focusable headings, include read-aloud in keyboard navigation, scope live feedback and avoid inactive dialog exposure. |
+| 42 | Merged | Explicit Egypt Arabic/English directional touch and controller instructions (both sticks/D-pad and action buttons), settings/guide text and labelled touch control group; gamepad Back returns from reward-free practice/review. |
+| 43 | Verified draft | Eight configurable physical primary keys, conflict prevention, safe defaults and retained fixed alternates, native labelled selects, focus/keyboard hints, reset; save migration and reload tested. |
+| 44 | Verified draft | Static reduced-motion DOM transitions/animations and visible timed banner/popup cleanup; shared scenery cloud/spinner/barrier motion suppressed across all five actual worlds, system preference honored; player and gameplay movement unchanged. |
+| 45 | Verified draft | Selectable island quizzes without speed bonus, countdown/ticks suppressed, normal correct-answer base XP/completion unchanged, score/retry semantics clear. Timed Haku and separate reward-free lab unchanged. |
 | 46 | Planned | Text contrast audit across all five themes, minimum target documented and measured. |
 | 47 | Planned | Confirm all primary action tap targets at 320px and 1.5 font scale. |
 | 48 | Planned | Prevent text overlap at 200% browser zoom in all major menus. |
@@ -141,11 +141,21 @@ Application content tree `b5281fcb7378ce09cdbe6a4014da258f1a11dc40` on applicati
 
 ### Batch 39–42 acceptance evidence
 
+PR #69 merged normally to main `15454e81e52c9f326c60b2cac0bd0385cf8805dd`; [postmerge CI](https://github.com/moatazsmohamed/nexo-game/actions/runs/52387788258) passed; identical tree to tested head `e1ed273801874f21f08c28e1c4acb9b7ae0f6bd2`.
+
 - Unit tests: **314 in 46 files**, including three additional tests for native controls in HTML menus, original gameplay jump/movement and pause/resume. TypeScript and production/PWA build passed.
 - Real local Chromium keyboard-only checks passed for AR/EN at 1280×720 desktop and 390×844 emulated mobile with reduced motion: title-to-practice using native Space/Enter, two-card practice, feedback/retry/result, Tab/Shift+Tab wrap including read-aloud, heading and modal accessible name assertions, precise title/map/rebuilt review launcher focus after Escape and preservation of both map scroll offsets. Native guide summary and settings range keyboard interaction also passed. No local synthetic save mutations or page errors. Additional EN desktop normal-motion case passed on the final build.
 - Restored original gameplay map → practice return and actual 5-second timed miss, 11/12 correct, exactly 110 XP and existing achievement.
 - Input labels describe the existing standard mapping. No physical controller/device, native screen reader, or native speech verification. No actual accounts, production data or deployment touched. Configurable remapping (43) remains planned.
 - Re-run via `npm run test:keyboard` with a local Chromium and `npm run test:safety-lab` (use `SAFETY_LAB_TIMED_ONLY=1` for the timed regression). Browser fixture is entirely synthetic.
+
+### Batch 43–45 acceptance evidence
+
+- TypeScript, production/PWA build, **318 unit tests in 48 files**, including new binding validation/save migration, real input mapping and world-motion invariants. Locked dependencies; no new runtime dependencies.
+- Actual local Chromium AR/EN at 1280×720 desktop and 390×844 emulated mobile: legacy defaults, conflict-disabled remap, reload persistence, new and old physical keyboard events, fixed arrow movement, settings reset preserving progress and other preferences; a correct untimed quiz answer earned exactly 60 XP (base) and zero speed bonus. Station entry uses existing UI with synthetic completed decisions, not a complete world traversal.
+- Static success feedback and popup/banner remain visible and independently clean up; all five actual worlds (story, neon, robots, paper, ocean) with OS-emulated reduced motion retained static cloud/spinner/visible barrier states over time, settings animations/transitions off, no runtime errors. Essential motion for world navigation/combat remains; no claim of full vestibular/physical device validation.
+- Existing keyboard regression passed all four actual AR/EN desktop/mobile emulated cases: practice, return focus, map scroll, modal labels, summary/range native keys and unchanged synthetic save. Original Haku timed challenge real 5-second timeout, specific lesson, 11 correct, 110 XP and achievement preserved. No live data, payments, manual production deployment or license changes. Native accessibility technology and physical controller/touch hardware not verified.
+- Run `npm run test:accessibility-preferences` with Chromium; `PREF_THEMES_ONLY=1` limits to five theme cases. No additional tests claimed until measured.
 
 ## Exploration and game quality (56–68)
 

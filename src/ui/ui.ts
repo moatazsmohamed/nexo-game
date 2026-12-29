@@ -2,6 +2,7 @@ import type { Accounts } from '../engine/accounts'
 import { accountsReady } from '../engine/accounts'
 import type { Audio } from '../engine/audio'
 import type { I18n } from '../engine/i18n'
+import { AVAILABLE_KEYS, BINDINGS, DEFAULT_KEYS, changeBinding, keyLabel, type Binding } from '../engine/key-bindings'
 import type { Input } from '../engine/input'
 import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
 import { HERO_IDS, isHero } from '../engine/heroes'
@@ -70,7 +71,6 @@ const ICON = {
 
 
 const GLYPH = {
-  keyboard: { keys: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>', jump: '<kbd class="wide">Space</kbd>', talk: '<kbd>E</kbd>' },
   gamepad: { keys: '<kbd class="round">L</kbd>', stickR: '<kbd class="round">R</kbd>', jump: '<kbd class="round a">A</kbd>', talk: '<kbd class="round y">Y</kbd>' },
 }
 
@@ -78,7 +78,7 @@ type ReturnFocus = { launcher: HTMLElement | null; action: string | undefined; i
 
 type Flow =
   | { kind: 'decision'; island: number; order: number[]; seed: number; at: number; answered: boolean; review: boolean }
-  | { kind: 'quiz'; island: number; qs: { q: Question; opts: Option[] }[]; at: number; correct: number; shownAt: number; answered: boolean; speed: number; missed: QuizReview[] }
+  | { kind: 'quiz'; island: number; qs: { q: Question; opts: Option[] }[]; at: number; correct: number; shownAt: number; answered: boolean; speed: number; untimed: boolean; missed: QuizReview[] }
   | { kind: 'boss-intro' }
   | { kind: 'boss-quiz'; at: number; opts: Option[]; answered: boolean; ok: boolean }
   | { kind: 'practice-config'; topic: PracticeTopic; short: boolean }
@@ -138,6 +138,7 @@ export class Ui {
     this.root.innerHTML = this.template()
     this.root.addEventListener('click', e => this.onClick(e))
     this.root.addEventListener('input', e => this.onInput(e))
+    this.root.addEventListener('change', e => this.changeKey(e))
     this.root.addEventListener('pointerover', e => {
       const el = (e.target as HTMLElement).closest<HTMLElement>('[data-nav]')
       if (el && el !== this.lastHover) {
@@ -271,6 +272,7 @@ export class Ui {
     sum.classList.toggle('is-hidden', !d.started)
     sum.innerHTML = d.started ? `<span class="chip">${ICON.star} ${this.i18n.n(totalStars(d))} / ${this.i18n.n(ISLANDS.length * 3)}</span><span class="chip">${this.t('hud.level', { n: this.i18n.n(lv) })}</span>` : ''
     this.renderThemes()
+    this.refreshKeyBindings()
   }
 
   /** Portraits follow the world the child picked (story / neon / paper / robots / ocean). */
@@ -552,7 +554,7 @@ export class Ui {
     document.body.classList.toggle('can-talk', !!station)
     if (!station) return
     const label = station.kind === 'activity' ? this.t(`station.${station.activity}`) : station.kind === 'decision' ? this.t('station.decision') : station.kind === 'quiz' ? this.t('station.quiz') : this.t('station.boss')
-    const g = this.input.method === 'gamepad' ? GLYPH.gamepad.talk : GLYPH.keyboard.talk
+    const g = this.input.method === 'gamepad' ? GLYPH.gamepad.talk : this.keyGlyph('interact')
     el.innerHTML = `${this.input.method === 'touch' ? '' : `<span>${this.t('prompt.key', { key: g })}</span>`}<b>${label}</b>`
     if (this.save.data.hints) this.owlSay(this.t(`owl.near.${station.kind === 'activity' ? station.activity : station.kind}`), 4)
   }
@@ -570,7 +572,8 @@ export class Ui {
     el.style.left = `${at.x}px`
     el.style.top = `${at.y}px`
     this.q('.popups').append(el)
-    el.addEventListener('animationend', () => el.remove())
+    // Static reduced-motion feedback must remain visible even when no animation runs.
+    window.setTimeout(() => el.remove(), 1400)
   }
 
   toast(text: string, kind: 'xp' | 'badge' | 'level' | 'info' = 'info'): void {
@@ -587,6 +590,32 @@ export class Ui {
     this.renderHint()
   }
 
+  private keyGlyph(action: Binding): string { return `<kbd>${keyLabel(this.save.data.keyboardBindings[action])}</kbd>` }
+  private moveGlyph(): string { return `${this.keyGlyph('up')}${this.keyGlyph('left')}${this.keyGlyph('down')}${this.keyGlyph('right')}` }
+  private refreshKeyBindings(): void {
+    const keys = this.save.data.keyboardBindings
+    for (const select of this.qa<HTMLSelectElement>('[data-binding]')) {
+      const action = select.dataset.binding as Binding
+      select.value = keys[action]
+      for (const opt of select.options) opt.disabled = BINDINGS.some(k => k !== action && keys[k] === opt.value)
+    }
+    for (const el of this.qa<HTMLElement>('[data-key-glyph]')) {
+      const key = el.dataset.keyGlyph as Binding | 'move'
+      el.innerHTML = key === 'move' ? this.moveGlyph() : this.keyGlyph(key)
+    }
+  }
+  private changeKey(e: Event): void {
+    const el = e.target as HTMLSelectElement
+    if (this.screen !== 'settings' || !el.matches('[data-binding]')) return
+    const key = el.dataset.binding as Binding
+    const next = changeBinding(this.save.data.keyboardBindings, key, el.value)
+    if (next) this.actions.settings({ keyboardBindings: next })
+    this.refreshKeyBindings()
+    this.renderHint()
+    if (this.prompt) this.setPrompt(this.prompt)
+    this.q('[data-key-status]').textContent = this.t(next ? 'controls.keysSaved' : 'controls.keysConflict')
+  }
+
   private renderHint(): void {
     const el = this.q('.hint')
     const hint = this.hintKey
@@ -595,12 +624,13 @@ export class Ui {
       return
     }
     const method = this.input.method
-    const glyph = method === 'gamepad' ? GLYPH.gamepad : GLYPH.keyboard
+    const jump = method === 'gamepad' ? GLYPH.gamepad.jump : this.keyGlyph('jump')
     const key = hint === 'explore' ? 'hint.explore' : `hint.${hint}.${method}`
-    el.querySelector('span')!.innerHTML = this.t(key, { keys: GLYPH.keyboard.keys, stick: hint === 'look' ? GLYPH.gamepad.stickR : GLYPH.gamepad.keys, key: glyph.jump })
+    el.querySelector('span')!.innerHTML = this.t(key, { keys: this.moveGlyph(), stick: hint === 'look' ? GLYPH.gamepad.stickR : GLYPH.gamepad.keys, key: jump })
     el.classList.add('is-active')
   }
 
+  private bannerTimer = 0
   private banner(text: string, sub = ''): void {
     const el = this.q('.banner')
     el.innerHTML = `<b></b><small></small>`
@@ -609,6 +639,8 @@ export class Ui {
     el.classList.remove('show')
     void (el as HTMLElement).offsetWidth
     el.classList.add('show')
+    window.clearTimeout(this.bannerTimer)
+    this.bannerTimer = window.setTimeout(() => el.classList.remove('show'), 3000)
   }
 
   bossLetter(fake: boolean, left: number, total: number, text: string): void {
@@ -650,7 +682,7 @@ export class Ui {
         return
       }
       const seed = Date.now() & 0xffff
-      this.startFlow({ kind: 'quiz', island: i, qs: spec.quiz.map((q, k) => ({ q, opts: shuffled(q.options, seed + k * 31) })), at: 0, correct: 0, shownAt: performance.now(), answered: false, speed: 0, missed: [] })
+      this.startFlow({ kind: 'quiz', island: i, qs: spec.quiz.map((q, k) => ({ q, opts: shuffled(q.options, seed + k * 31) })), at: 0, correct: 0, shownAt: performance.now(), answered: false, speed: 0, untimed: this.save.data.untimedQuiz, missed: [] })
     }
   }
 
@@ -725,7 +757,7 @@ export class Ui {
     this.mapReview = { island, kind }
     const seed = Date.now() & 0xffff
     if (kind === 'decision') this.startFlow({kind:'decision', island, order:access.decisions, seed, at:0, answered:false, review:true})
-    else this.startFlow({kind:'quiz', island, qs:spec.quiz.map((q,k)=>({q,opts:shuffled(q.options,seed+k*31)})),at:0,correct:0,shownAt:performance.now(),answered:false,speed:0,missed:[]})
+    else this.startFlow({kind:'quiz', island, qs:spec.quiz.map((q,k)=>({q,opts:shuffled(q.options,seed+k*31)})),at:0,correct:0,shownAt:performance.now(),answered:false,speed:0,untimed:true,missed:[]})
   }
   private renderMapHint(): void {
     this.q('.map-help').classList.toggle('is-hidden',this.mapHintDismissed)
@@ -784,7 +816,7 @@ export class Ui {
       const spec = ISLANDS[f.island]
       const item = f.qs[f.at]
       html = head(`${spec.emoji} ${this.t(this.mapReview ? 'map.modePractice' : 'map.modeAssessment')} · ${this.t('quiz.of', { i: this.i18n.n(f.at + 1), n: this.i18n.n(f.qs.length) })}`, spec.topic, '❓')
-        + (this.mapReview ? `<p class="map-review-note">${this.t('map.reviewNote')}</p>` : `<div class="quiz-timer"><i></i><small>${this.t('quiz.speed')}</small></div>`) + `<p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback" aria-live="polite"></div>`
+        + (this.mapReview ? `<p class="map-review-note">${this.t('map.reviewNote')}</p>` : f.untimed ? `<p class="d-note untimed-quiz-note">${this.t('quiz.untimedNote')}</p>` : `<div class="quiz-timer"><i></i><small>${this.t('quiz.speed')}</small></div>`) + `<p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback" aria-live="polite"></div>`
         + dots(f.qs.length, f.at)
       if(this.mapReview) html += `<div class="d-actions"><button data-nav class="btn" data-action="flow-close"><span>${this.t('map.reviewReturn')}</span></button></div>`
       texts.push(item.q.q)
@@ -1082,7 +1114,7 @@ export class Ui {
       if (tip) tip.textContent = `🦉 ${d.tip}`
     } else if (f.kind === 'quiz') {
       const secs = (performance.now() - f.shownAt) / 1000
-      const pts = this.mapReview ? {xp:0,speed:0} : quizPoints(o.correct, secs)
+      const pts = this.mapReview ? {xp:0,speed:0} : quizPoints(o.correct, f.untimed ? Infinity : secs)
       const review = quizReview(f.qs[f.at].q, o, f.at + 1)
       if (review) f.missed.push(review)
       if(!this.mapReview) this.progress.answer(o.correct, f.island)
@@ -1216,6 +1248,7 @@ export class Ui {
       + `<div class="big-stars">${Array.from({ length: n }, (_, k) => `<i class="${k < f.correct ? 'is-on' : ''}" style="animation-delay:${0.1 + k * 0.12}s">${ICON.shield}</i>`).join('')}</div>`
       + `<p class="d-setup">${reviewOnly ? this.t('map.reviewNote') : perfect ? this.t('quiz.perfect') : this.t('quiz.good')}</p><p class="d-note score-limits">${this.t('guide.scoreLimits')}</p>`
       + (!reviewOnly && !perfect ? `<p class="d-note quiz-practice-prompt">${this.t('quiz.practicePrompt')}</p>` : '')
+      + (!reviewOnly && f.untimed ? `<p class="d-note untimed-quiz-note">${this.t('quiz.untimedNote')}</p>` : '')
       + (f.speed ? `<p class="d-note">${this.t('quiz.bonus', { n: this.i18n.n(f.speed) })}</p>` : '')
       + (f.missed.length ? `<section class="quiz-review" aria-labelledby="quiz-review-title"><h3 id="quiz-review-title">${this.t('quiz.review.title')}</h3><p>${this.t('quiz.review.intro')}</p><ol class="quiz-review-list"></ol></section>` : '')
       + (reviewOnly ? `<div class="d-actions"><button data-nav class="btn" data-action="map-review-retry"><span>${this.t('map.reviewRetry')}</span></button><button data-nav class="btn btn-primary" data-action="flow-close"><span>${this.t('map.reviewReturn')}</span></button></div>` : `<div class="d-actions">${perfect ? `<button data-nav class="btn btn-primary" data-action="bonus"><span>${this.t('bonus.offer', { n: this.i18n.n(BONUS_XP) })}</span></button>` : `<button data-nav class="btn" data-action="quiz-retake"><span>${this.t('quiz.retake')}</span></button>`}<button data-nav class="btn" data-action="flow-close"><span>${this.t('menu.resume')}</span></button></div>`)
@@ -1276,7 +1309,7 @@ export class Ui {
       }
       return
     }
-    if (f?.kind !== 'quiz' || this.mapReview || f.answered || this.screen !== 'dialog') return
+    if (f?.kind !== 'quiz' || this.mapReview || f.untimed || f.answered || this.screen !== 'dialog') return
     if (++this.quizTick % 3) return
     const secs = (performance.now() - f.shownAt) / 1000
     const bar = this.root.querySelector<HTMLElement>('.quiz-timer i')
@@ -1561,6 +1594,7 @@ export class Ui {
     this.refreshAccountStatus()
     for (const r of this.qa<HTMLInputElement>('input[type="range"]')) r.style.setProperty('--fill', `${((Number(r.value) - Number(r.min)) / (Number(r.max) - Number(r.min))) * 100}%`)
     this.renderThemes()
+    this.refreshKeyBindings()
   }
 
   // ─── narration ──────────────────────────────────────────────────────────
@@ -1646,7 +1680,7 @@ export class Ui {
       return
     }
     if (target.matches('.toggle')) {
-      const key = target.dataset.setting as 'muted' | 'invertY' | 'reducedMotion' | 'hints' | 'narration' | 'autoQuality'
+      const key = target.dataset.setting as 'muted' | 'invertY' | 'reducedMotion' | 'hints' | 'narration' | 'autoQuality' | 'untimedQuiz'
       this.actions.settings({ [key]: !this.save.data[key] })
       this.refreshSettings()
       this.audio.play('ui')
@@ -1681,6 +1715,9 @@ export class Ui {
       case 'resume': this.actions.resume(); break
       case 'quit': this.actions.quit(); break
       case 'settings': this.push('settings',target); break
+      case 'reset-keys':
+        if (this.screen === 'settings') { this.actions.settings({ keyboardBindings: { ...DEFAULT_KEYS } }); this.refreshKeyBindings(); this.renderHint(); if (this.prompt) this.setPrompt(this.prompt); this.q('[data-key-status]').textContent = this.t('controls.keysReset') }
+        break
       case 'heroes': this.push('heroes',target); break
       case 'map': this.push('map',target); break
       case 'map-help-dismiss': this.mapHintDismissed=true;this.renderMapHint();this.q<HTMLElement>('[data-action="map-help-show"]').focus();break
@@ -1780,7 +1817,7 @@ export class Ui {
         this.queue = this.queue.filter(x => x.kind !== 'island-done')
         const spec = ISLANDS[this.lastQuizIsland]
         const seed = Date.now() & 0xffff
-        this.startFlow({ kind: 'quiz', island: this.lastQuizIsland, qs: spec.quiz.map((q, k) => ({ q, opts: shuffled(q.options, seed + k * 31) })), at: 0, correct: 0, shownAt: performance.now(), answered: false, speed: 0, missed: [] })
+        this.startFlow({ kind: 'quiz', island: this.lastQuizIsland, qs: spec.quiz.map((q, k) => ({ q, opts: shuffled(q.options, seed + k * 31) })), at: 0, correct: 0, shownAt: performance.now(), answered: false, speed: 0, untimed: this.save.data.untimedQuiz, missed: [] })
         break
       }
       case 'boss-go':
@@ -1955,7 +1992,7 @@ export class Ui {
     const range = (name: string, label: string, min: number, max: number, step: number) =>
       `<label class="row"><span data-i18n="${label}"></span><input data-nav type="range" name="${name}" min="${min}" max="${max}" step="${step}"></label>`
     const toggle = (setting: string, label: string) =>
-      `<div class="row"><span data-i18n="${label}"></span><button data-nav class="toggle" data-setting="${setting}" aria-pressed="false"><i></i><span></span></button></div>`
+      `<div class="row"><span data-i18n="${label}"></span><button data-nav class="toggle" data-setting="${setting}" data-i18n-label="${label}" aria-pressed="false"><i></i><span></span></button></div>`
     const roster = (mode: 'initial' | 'settings') => `<div class="hero-roster" data-hero-roster="${mode}">
       <div class="hero-cards" role="group" data-i18n-label="hero.roster">
         ${HERO_IDS.map(id => `<button type="button" data-nav class="card-pick hero-card" ${mode === 'initial' ? 'data-hero' : 'data-settings-hero'}="${id}" data-i18n-label="hero.${id}" aria-pressed="false">
@@ -2029,7 +2066,7 @@ export class Ui {
     </div>
     <p class="note">🔒 <span data-i18n="hero.tip"></span></p>
     <p class="note touch-help" data-i18n="controls.touchHelp"></p>
-    <div class="controls-help"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <b data-i18n="controls.move"></b></span><span><kbd class="wide">Space</kbd> <b data-i18n="controls.jump"></b></span><span><kbd>Shift</kbd> <b data-i18n="controls.run"></b></span><span><kbd>E</kbd> <b data-i18n="controls.talk"></b></span><span><kbd>Esc</kbd> <b data-i18n="controls.pause"></b></span><span>🖱️ <b data-i18n="controls.look"></b></span></div>
+    <div class="controls-help"><span><span data-key-glyph="move"></span> <b data-i18n="controls.move"></b></span><span><span data-key-glyph="jump"></span> <b data-i18n="controls.jump"></b></span><span><span data-key-glyph="sprint"></span> <b data-i18n="controls.run"></b></span><span><span data-key-glyph="interact"></span> <b data-i18n="controls.talk"></b></span><span><kbd>Esc</kbd> <b data-i18n="controls.pause"></b></span><span>🖱️ <b data-i18n="controls.look"></b></span></div>
     <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="hero-go"><span data-i18n="hero.go"></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
   </div>
 </section>
@@ -2093,6 +2130,7 @@ export class Ui {
     <fieldset class="fs-accessories"><legend data-i18n="acc.title"></legend>${accPicker()}</fieldset>
     <fieldset class="fs-world"><legend data-i18n="settings.world"></legend><div class="theme-picker"></div></fieldset>
     <section class="control-instructions" aria-labelledby="settings-input-instructions"><h3 id="settings-input-instructions" data-i18n="controls.instructions"></h3><p data-i18n="controls.touchDirections"></p><p data-i18n="controls.padDirections"></p><p data-i18n="controls.padActions"></p></section>
+    <fieldset class="keyboard-settings"><legend data-i18n="controls.keyboard"></legend><p class="d-note" data-i18n="controls.keyboardNote"></p><div class="keyboard-grid">${BINDINGS.map(action => `<label><span data-i18n="controls.bind.${action}"></span><select data-binding="${action}" data-nav dir="ltr">${AVAILABLE_KEYS.map(code => `<option value="${code}">${keyLabel(code)}</option>`).join('')}</select></label>`).join('')}</div><p class="d-note" data-key-status role="status"></p><button type="button" class="btn btn-small" data-nav data-action="reset-keys"><span data-i18n="controls.resetKeys"></span></button></fieldset>
     <div class="settings-shortcuts"><button data-nav class="btn btn-small" data-action="companions"><span data-i18n="companions.menu"></span></button><button data-nav class="btn btn-small" data-action="app"><span data-i18n="app.menu"></span></button></div>
     <div class="settings-grid">
       <fieldset><legend data-i18n="settings.audio"></legend>
@@ -2119,6 +2157,8 @@ export class Ui {
         </div></div>
         ${toggle('autoQuality', 'settings.autoQuality')}
         ${toggle('reducedMotion', 'settings.reducedMotion')}
+        ${toggle('untimedQuiz', 'settings.untimedQuiz')}
+        <p class="d-note" data-i18n="quiz.untimedNote"></p>
       </fieldset>
     </div>
     <nav class="menu menu-row"><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button><button data-nav class="btn btn-danger" data-action="reset"><span data-i18n="settings.reset"></span></button></nav>

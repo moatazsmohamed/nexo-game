@@ -63,27 +63,32 @@ async function boot(): Promise<void> {
   let lockLostAt = 0
   let playAcc = 0
 
+  const systemMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
   const applySettings = (d: SaveData) => {
+    const reduceMotion = d.reducedMotion || !!systemMotion?.matches
+    input.setBindings(d.keyboardBindings)
     input.sensitivity = d.sensitivity
     input.invertY = d.invertY
     audio.setVolumes(d.musicVolume, d.sfxVolume, d.muted)
     document.documentElement.style.setProperty('--fs', String(d.fontScale))
     document.body.dataset.theme = d.theme
     audio.setMusicTheme(d.theme)
-    document.body.classList.toggle('reduce-motion', d.reducedMotion)
+    document.body.classList.toggle('reduce-motion', reduceMotion)
     // Each world has its own map, built once: a world with another map means a fresh start of the page.
     if (game && layoutOf(d.theme) !== game.world.layoutId) {
       window.location.reload()
       return
     }
     if (game) {
-      game.reducedMotion = d.reducedMotion
+      game.reducedMotion = reduceMotion
       game.setTheme(d.theme)
       game.setHero(d.hero)
       game.setAccessories(d.accessories)
       game.setCompanion(d.companion)
     }
   }
+
+  systemMotion?.addEventListener('change', () => applySettings(save.data))
 
   /** Step quality down (or back up) without touching the player's saved choice unless it sticks. */
   const stepQuality = (dir: 'down' | 'up') => {

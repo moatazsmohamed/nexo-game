@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Input } from '../src/engine/input'
+import { DEFAULT_KEYS } from '../src/engine/key-bindings'
 
 let listeners: Map<string, Set<(event: any) => void>>
 let pads: Array<Gamepad | null>
@@ -208,5 +209,17 @@ describe('touch cancellation edge', () => {
     input.setTouchButton('jump', true)
     input.setTouchButton('jump', false)
     expect(input.consume('jump')).toBe(true)
+  })
+})
+
+describe('custom physical keys', () => {
+  it('replaces primary movement and jump, preserves keyboard alternates and ignores modifier chords', () => {
+    input.setBindings({ ...DEFAULT_KEYS, up: 'KeyT', jump: 'KeyQ' })
+    key('keydown', 'KeyW'); key('keydown','Space'); input.update(); expect(input.move.y).toBe(0); expect(input.consume('jump')).toBe(false)
+    key('keydown','KeyT'); key('keydown','KeyQ'); input.update(); expect(input.move.y).toBe(1); expect(input.consume('jump')).toBe(true)
+    key('keyup','KeyT'); key('keydown','ArrowUp'); input.update(); expect(input.move.y).toBe(1)
+    input.setBindings(DEFAULT_KEYS); input.update(); expect(input.move.y).toBe(0); expect(input.held('jump')).toBe(false)
+    emit('keydown',{code:'KeyW', ctrlKey:true, target:{matches:()=>false}}); input.update(); expect(input.move.y).toBe(0)
+    key('keydown','Space'); expect(input.consume('jump')).toBe(true)
   })
 })
