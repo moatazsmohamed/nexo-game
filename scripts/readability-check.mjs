@@ -51,7 +51,7 @@ try {
             }
           }
         }
-        for(const el of [root,...root.querySelectorAll('.modal,.title-block,.title-worlds,.map-list,.map-node,.settings-grid,.hero-roster,.practice-config-options,.opts,.d-head,.keyboard-grid,.row,.companion-grid,.board,.report-table')].filter(visible)){
+        for(const el of [root,...root.querySelectorAll('.modal,.title-block,.title-worlds,.map-list,.map-node,.settings-grid,.hero-roster,.cue-guide,.sensitivity-presets,.practice-config-options,.opts,.d-head,.keyboard-grid,.row,.companion-grid,.board,.report-table')].filter(visible)){
           if(el.scrollWidth>el.clientWidth+3)issues.push({label:el.className,kind:'overflow',w:el.clientWidth,scroll:el.scrollWidth})
         }
         return {issues,targets,count:nodes.length}
@@ -63,7 +63,31 @@ try {
     await audit('title')
     for(const s of ['settings','map','guide','heroes','companions','app']){
       await titleAction(p,s);await audit(s)
-      if(s==='guide'){await p.locator('.guide-island-reference summary').first().click();await audit(s)}
+      if(s==='guide'){
+        if(kind==='pinch'){
+          // Exercise real keyboard navigation with the zoomed visual viewport,
+          // both reading directions, an expanded long disclosure and contrast.
+          const summary=p.locator('.cue-guide summary')
+          await summary.focus();await p.keyboard.press('Space')
+          assert(await p.locator('.cue-guide').getAttribute('open')!==null,locale+' keyboard disclosure failed at 2x zoom')
+          const contrast=await p.locator('.cue-guide').evaluate(el=>{
+            const css=getComputedStyle(el),rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number)
+            const lum=c=>rgb(c).map(n=>n/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,n,i)=>a+n*[.2126,.7152,.0722][i],0)
+            const a=lum(css.color),b=lum(css.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)
+          })
+          assert(contrast>=4.5,locale+' cue contrast '+contrast)
+          const before=await p.locator('.screen-guide .modal').evaluate(el=>el.scrollTop)
+          await p.keyboard.press('Tab')
+          await p.waitForFunction(()=>document.activeElement?.matches('.guide-island-reference summary'))
+          await p.waitForFunction(top=>document.querySelector('.screen-guide .modal').scrollTop>top,before)
+          await audit(s)
+          await p.keyboard.press('Escape');await active(p,'title')
+          await p.waitForFunction(()=>document.activeElement?.dataset.action==='guide')
+          console.log(locale+': zoom 2× guide keyboard disclosure, focus/scroll/return, contrast '+contrast.toFixed(2)+':1')
+          continue
+        }
+        await p.locator('.guide-island-reference summary').first().click();await audit(s)
+      }
       // Back action is actually operated, not only measured.
       await p.locator(`[data-screen="${s}"] [data-action="back"]`).click();await active(p,'title')
     }

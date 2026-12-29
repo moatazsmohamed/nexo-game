@@ -1,6 +1,6 @@
 import type { Accounts } from '../engine/accounts'
 import { accountsReady } from '../engine/accounts'
-import type { Audio } from '../engine/audio'
+import { SFX_NAMES, type Audio } from '../engine/audio'
 import type { I18n } from '../engine/i18n'
 import { AVAILABLE_KEYS, BINDINGS, DEFAULT_KEYS, changeBinding, keyLabel, type Binding } from '../engine/key-bindings'
 import type { Input } from '../engine/input'
@@ -119,6 +119,8 @@ export class Ui {
   private heroCommitted: Hero | null = null
   private quizTick = 0
   private lastHover: HTMLElement | null = null
+  private recoveryKey: string | null = null
+  private pendingGateText = false
   private lastTickSecond = -1
   private portraits: Partial<Record<CompanionId, string>> = {}
   private portraitsLoading = false
@@ -138,6 +140,13 @@ export class Ui {
     this.root = document.getElementById('ui')!
     this.root.innerHTML = this.template()
     this.root.addEventListener('click', e => this.onClick(e))
+    // A gate-opening chime is important even when the device is muted.
+    // Other learning feedback already has text on the respective cards/HUD.
+    this.audio.onCue = cue => {
+      if (cue !== 'gate') return
+      if (this.screen === 'hud') this.toast(this.t('cue.gate'), 'info')
+      else if (this.screen === 'dialog') this.pendingGateText = true
+    }
     this.root.addEventListener('input', e => this.onInput(e))
     this.root.addEventListener('change', e => this.changeKey(e))
     this.root.addEventListener('pointerover', e => {
@@ -214,8 +223,12 @@ export class Ui {
       }
     }
     this.root.dataset.activeScreen = screen
+    if (screen === 'hud' && this.pendingGateText) {
+      this.pendingGateText = false
+      this.toast(this.t('cue.gate'), 'info')
+    } else if (screen === 'title') this.pendingGateText = false
     window.dispatchEvent(new CustomEvent('nexo:screenchange'))
-    if (screen === 'title') this.renderTitle()
+    if (screen === 'title') { this.recoveryNotice(null); this.renderTitle() }
     if (screen === 'hero') this.renderHero()
     if (screen === 'heroes') this.renderHeroes()
     if (screen === 'map') this.renderMap()
@@ -1252,6 +1265,7 @@ export class Ui {
     body.innerHTML = `<div class="d-head"><span class="d-emoji">${perfect ? '🏅' : '💪'}</span><div><small>${ISLANDS[f.island].name}</small><h2 id="dialog-title" tabindex="-1">${this.t(reviewOnly ? 'map.reviewScore' : 'quiz.score', { c: this.i18n.n(f.correct), n: this.i18n.n(n) })}</h2></div>${this.narrationControls()}</div>`
       + `<div class="big-stars">${Array.from({ length: n }, (_, k) => `<i class="${k < f.correct ? 'is-on' : ''}" style="animation-delay:${0.1 + k * 0.12}s">${ICON.shield}</i>`).join('')}</div>`
       + `<p class="d-setup">${reviewOnly ? this.t('map.reviewNote') : perfect ? this.t('quiz.perfect') : this.t('quiz.good')}</p><p class="d-note score-limits">${this.t('guide.scoreLimits')}</p>`
+      + (!reviewOnly && this.pendingGateText ? `<p class="d-note gate-cue">${this.t('cue.gate')}</p>` : '')
       + (!reviewOnly && !perfect ? `<p class="d-note quiz-practice-prompt">${this.t('quiz.practicePrompt')}</p>` : '')
       + (!reviewOnly && f.untimed ? `<p class="d-note untimed-quiz-note">${this.t('quiz.untimedNote')}</p>` : '')
       + (f.speed ? `<p class="d-note">${this.t('quiz.bonus', { n: this.i18n.n(f.speed) })}</p>` : '')
@@ -1577,6 +1591,15 @@ export class Ui {
     list.querySelectorAll('.board-name').forEach((el, i) => (el.textContent = board[i].name))
   }
 
+  recoveryNotice(key: string | null): void {
+    if (this.recoveryKey === key) return
+    this.recoveryKey = key
+    const notice = this.q<HTMLElement>('.input-recovery')
+    notice.textContent = key ? this.t(key) : ''
+    notice.classList.toggle('is-hidden', !key)
+    if (key && this.screen === 'hud') this.toast(this.t(key), 'info')
+  }
+
   // ─── settings ───────────────────────────────────────────────────────────
 
   refreshSettings(): void {
@@ -1591,10 +1614,11 @@ export class Ui {
       t.querySelector('span')!.textContent = on ? this.t('settings.on') : this.t('settings.off')
     }
     for (const b of this.qa<HTMLButtonElement>('.seg button')) {
-      const key = b.parentElement!.dataset.setting as 'quality' | 'fontScale' | 'locale'
+      const key = b.parentElement!.dataset.setting as 'quality' | 'fontScale' | 'locale' | 'sensitivity'
       const current = String(d[key])
       b.setAttribute('aria-pressed', String(b.dataset.value === current))
     }
+    this.q('[data-sensitivity-status]').textContent = this.t('settings.sensitivityValue', {n:this.i18n.n(d.sensitivity)})
     for (const chip of this.qa<HTMLButtonElement>('[data-acc-glasses]')) chip.setAttribute('aria-pressed', String(chip.dataset.accGlasses === d.accessories.glasses))
     for (const chip of this.qa<HTMLButtonElement>('[data-acc-hat]')) chip.setAttribute('aria-pressed', String(chip.dataset.accHat === d.accessories.hat))
     this.refreshAccountStatus()
@@ -1738,6 +1762,7 @@ export class Ui {
       const key = target.parentElement!.dataset.setting
       if (key === 'quality') this.actions.settings({ quality: target.dataset.value as Quality })
       if (key === 'fontScale') this.actions.settings({ fontScale: Number(target.dataset.value) })
+      if (key === 'sensitivity') this.actions.settings({ sensitivity: Number(target.dataset.value) })
       if (key === 'locale' && target.dataset.value !== this.i18n.locale) {
         // Content and layout are built once per language, so switch by reloading.
         this.actions.settings({ locale: target.dataset.value as Locale })
@@ -1899,6 +1924,11 @@ export class Ui {
     if (el.type !== 'range') return
     el.style.setProperty('--fill', `${((Number(el.value) - Number(el.min)) / (Number(el.max) - Number(el.min))) * 100}%`)
     this.actions.settings({ [el.name]: Number(el.value) } as Partial<SaveData>)
+    if (el.name === 'sensitivity') {
+      this.q('[data-sensitivity-status]').textContent = this.t('settings.sensitivityValue', {n:this.i18n.n(Number(el.value))})
+      for (const button of this.qa<HTMLButtonElement>('[data-setting="sensitivity"] button'))
+        button.setAttribute('aria-pressed', String(Number(button.dataset.value) === Number(el.value)))
+    }
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -2157,11 +2187,13 @@ export class Ui {
 <section class="screen screen-pause screen-modal" data-screen="pause">
   <div class="modal">
     <h2 class="modal-title" data-i18n="hud.pause"></h2>
+    <p class="input-recovery d-note is-hidden" role="status"></p>
     <nav class="menu">
       <button data-nav class="btn btn-primary" data-action="resume"><span data-i18n="menu.resume"></span></button>
       <button data-nav class="btn" data-action="companions"><span data-i18n="companions.menu"></span></button>
       <button data-nav class="btn" data-action="map"><span data-i18n="menu.map"></span></button>
       <button data-nav class="btn" data-action="settings"><span data-i18n="menu.settings"></span></button>
+      <button data-nav class="btn" data-action="guide"><span data-i18n="menu.guide"></span></button>
       <button data-nav class="btn btn-small" data-action="app"><span data-i18n="app.menu"></span></button>
       <button data-nav class="btn" data-action="quit"><span data-i18n="menu.quit"></span></button>
     </nav>
@@ -2185,6 +2217,15 @@ export class Ui {
         ${toggle('narration', 'settings.narration')}
       </fieldset>
       <fieldset><legend data-i18n="settings.controls"></legend>
+        <div class="sensitivity-presets">
+          <p id="sensitivity-presets-title" data-i18n="settings.sensitivityPresets"></p>
+          <div class="seg" data-setting="sensitivity" role="group" aria-labelledby="sensitivity-presets-title">
+            <button type="button" data-nav data-value="0.5" data-i18n="settings.sensitivitySlow"></button>
+            <button type="button" data-nav data-value="1" data-i18n="settings.sensitivityNormal"></button>
+            <button type="button" data-nav data-value="1.8" data-i18n="settings.sensitivityFast"></button>
+          </div>
+          <p class="d-note" data-sensitivity-status></p>
+        </div>
         ${range('sensitivity', 'settings.sensitivity', 0.2, 3, 0.1)}
         ${toggle('invertY', 'settings.invertY')}
         ${toggle('hints', 'settings.hints')}
@@ -2269,6 +2310,7 @@ export class Ui {
     <p class="guide-intro" data-i18n="guide.intro"></p>
     <p class="rule" data-i18n="guide.rule"></p>
     <section class="control-instructions" aria-labelledby="guide-input-instructions"><h3 id="guide-input-instructions" data-i18n="controls.instructions"></h3><p data-i18n="controls.touchDirections"></p><p data-i18n="controls.padDirections"></p><p data-i18n="controls.padActions"></p></section>
+    <details class="cue-guide control-instructions"><summary data-nav data-i18n="cue.title"></summary><p data-i18n="cue.intro"></p><ul>${SFX_NAMES.map(name => `<li data-i18n="cue.${name}"></li>`).join('')}</ul></details>
     <section class="guide-learning"><h3 class="sub-title" data-i18n="guide.journey"></h3><p class="guide-journey-totals"></p><ol class="guide-lessons"></ol></section>
     <section class="guide-reference" aria-labelledby="guide-reference-heading"><h3 class="sub-title" id="guide-reference-heading" data-i18n="guide.reference"></h3><p class="note" data-i18n="guide.referenceNote"></p><div class="guide-island-reference"></div></section>
     <h3 class="sub-title" data-i18n="guide.tips"></h3>

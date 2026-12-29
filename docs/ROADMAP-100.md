@@ -1,6 +1,6 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–48 were merged into main; 49–51 are verified locally pending integration; 52–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–51 were merged into main; 52–55 are implemented pending final acceptance and integration; 56–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
@@ -131,13 +131,13 @@ Application content tree `b5281fcb7378ce09cdbe6a4014da258f1a11dc40` on applicati
 | 46 | Merged | Separate readable text colors from decorative accents; solid text surfaces for neon, readable semantic feedback and meter labels; measured 4.5:1 minimum in all five theme palettes. |
 | 47 | Merged | 44×44 CSS-pixel minimum primary action targets; wrapping labels and reflowing controls/rows; actual AR/EN 320px workflows at 1.5 font scale, including HUD, hero and pause. |
 | 48 | Merged | Permit browser zoom; use visual viewport dimensions for menu reflow, allow pinch without capturing menu gestures; verify actual pinch and desktop zoom-equivalent layout. |
-| 49 | Verified draft | Short landscape dialogs use a single bounded scroll region and asymmetric physical safe-area padding in both directions; actual AR/EN mobile-emulated QA. |
-| 50 | Verified draft | Explicit bilingual correct/incorrect labels and icons in assessment and lab feedback, labels on reviewed answers, lock/status icon plus text on island map. |
-| 51 | Verified draft | Explicit Read aloud/Stop controls, replay current text, cancellation on transitions, local installed voice only; fallback text for unavailable/muted voices. |
-| 52 | Planned | Provide repeatable text instruction for all audio-only cues. |
-| 53 | Planned | Add optional camera sensitivity presets with accessible names. |
-| 54 | Planned | Input disconnect/reconnect recovery for gamepad and pointer lock. |
-| 55 | Planned | Regression test focus, zoom, scrolling, and contrast keyboard/RTL/LTR combinations. |
+| 49 | Merged | Short landscape dialogs use a single bounded scroll region and asymmetric physical safe-area padding in both directions; actual AR/EN mobile-emulated QA. |
+| 50 | Merged | Explicit bilingual correct/incorrect labels and icons in assessment and lab feedback, labels on reviewed answers, lock/status icon plus text on island map. |
+| 51 | Merged | Explicit Read aloud/Stop controls, replay current text, cancellation on transitions, local installed voice only; fallback text for unavailable/muted voices. |
+| 52 | Candidate | Repeatable bilingual guide for all 28 named sound cues and semantic gate text independent of audio availability. |
+| 53 | Candidate | Three named keyboard-operable camera presets, a synchronized custom range and localized current multiplier. |
+| 54 | Candidate | Active controller loss cancels input and pauses play; neutral gate before reconnect, explicit resume and pointer-capture failure/retry text. |
+| 55 | Candidate | Real browser AR/EN keyboard, focus, 2× zoom, scrolling and computed cue contrast regression; see PR acceptance evidence. |
 
 ### Batch 39–42 acceptance evidence
 
@@ -174,6 +174,12 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 - Deterministic browser API double proves local matching-language voice selected rather than remote, current on-screen question and feedback replay, explicit stop, transition cancellation, translated remote-only failure text. No real speech synthesis/acoustic or physical-notch/device verification claimed; no network speech required.
 - 318 unit tests and TypeScript/production/PWA build locally passed. No new runtime dependencies, real data, live deployment, or license changes.
 - Re-run with `npm run test:landscape-narration` and an available Chromium (`LANDSCAPE_LOCALE=ar|en` narrows scope).
+
+### Batch 52–55 acceptance commands
+
+- `npm run test:input-recovery` uses a genuine Chromium browser with an isolated synthetic save. Controller and pointer-capture browser APIs are deterministic doubles, not physical controller/device verification. Checks all translated cues, muted gate fallback, presets, custom range persistence, disconnected pause, held-input suppression, and explicit resumption.
+- `npm run test:readability` covers RTL/LTR narrow screens, desktop zoom-equivalent dimensions, mobile page zoom, reachable controls, focus/scroll restoration and computed contrast; the pinch variant combines keyboard-operated cue disclosure, scrolling, focus return and contrast. `npm run test:keyboard` covers separate existing menu keyboard workflows.
+- `SAFETY_LAB_TIMED_ONLY=1 npm run test:safety-lab` retains original timed scoring checks. No new runtime dependencies, production deployment, real data or license changes.
 
 ## Exploration and game quality (56–68)
 
