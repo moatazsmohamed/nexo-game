@@ -1,6 +1,6 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–51 were merged into main; 52–55 are implemented pending final acceptance and integration; 56–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–55 were merged into main; 56–58 are candidates pending final acceptance and integration; 59–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
@@ -134,10 +134,10 @@ Application content tree `b5281fcb7378ce09cdbe6a4014da258f1a11dc40` on applicati
 | 49 | Merged | Short landscape dialogs use a single bounded scroll region and asymmetric physical safe-area padding in both directions; actual AR/EN mobile-emulated QA. |
 | 50 | Merged | Explicit bilingual correct/incorrect labels and icons in assessment and lab feedback, labels on reviewed answers, lock/status icon plus text on island map. |
 | 51 | Merged | Explicit Read aloud/Stop controls, replay current text, cancellation on transitions, local installed voice only; fallback text for unavailable/muted voices. |
-| 52 | Candidate | Repeatable bilingual guide for all 28 named sound cues and semantic gate text independent of audio availability. |
-| 53 | Candidate | Three named keyboard-operable camera presets, a synchronized custom range and localized current multiplier. |
-| 54 | Candidate | Active controller loss cancels input and pauses play; neutral gate before reconnect, explicit resume and pointer-capture failure/retry text. |
-| 55 | Candidate | Real browser AR/EN keyboard, focus, 2× zoom, scrolling and computed cue contrast regression; see PR acceptance evidence. |
+| 52 | Merged | Repeatable bilingual guide for all 28 named sound cues and semantic gate text independent of audio availability. |
+| 53 | Merged | Three named keyboard-operable camera presets, a synchronized custom range and localized current multiplier. |
+| 54 | Merged | Active controller loss cancels input and pauses play; neutral gate before reconnect, explicit resume and pointer-capture failure/retry text. |
+| 55 | Merged | Real browser AR/EN keyboard, focus, 2× zoom, scrolling and computed cue contrast regression; see PR acceptance evidence. |
 
 ### Batch 39–42 acceptance evidence
 
@@ -185,9 +185,9 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
-| 56 | Planned | Ensure every named world station appears on the map and route graph. |
-| 57 | Planned | Check navigation beacons when a player moves backwards along every bridge. |
-| 58 | Planned | Add a safe visual orientation hint after falling and respawning. |
+| 56 | Candidate | Every named physical station is listed with eligibility and its real world route; optional tracking does not alter progress. |
+| 57 | Candidate | All bridge approaches retain the return marker until the solid hub; synthetic position fixtures and real rendered beacon checks, distinct from full traversal #66. |
+| 58 | Candidate | Localized static-friendly recovery notice naming the checkpoint area, route hint, stale input cleared; no scoring changes. |
 | 59 | Planned | Add recoverable practice-only tutorial for jump and dash without changing campaign rewards. |
 | 60 | Planned | Improve camera obstacle tests at edge cases in Ocean and Robot worlds. |
 | 61 | Planned | Validate all hero hitboxes against matching physics sizes. |

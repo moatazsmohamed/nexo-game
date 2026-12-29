@@ -14,7 +14,7 @@ beforeEach(() => {
   Object.assign(state, {
     mode: 'playing', simTime: 0, bossPhase: false, near: null, lastIsland: -2, tutorial: null,
     feet: new THREE.Vector3(), stepDist: 0,
-    input: { consume: () => false, move: { x: 0, y: 0 }, held: () => false, endFrame() {}, takeLook() {} },
+    input: { consume: () => false, move: { x: 0, y: 0 }, held: () => false, endFrame() {}, takeLook() {}, reset: vi.fn() },
     physics: { step() {} },
     player: { position: pos, root: { position: pos }, velocity: new THREE.Vector3(), grounded: false, safe: new THREE.Vector3(10, 2, 10), step() {}, setOutfit() {}, teleport: vi.fn() },
     owl: { react: vi.fn(), setAttention: vi.fn(), alert: false },
@@ -88,6 +88,7 @@ describe('owl gameplay reactions', () => {
     expect(state.owl.setAttention).toHaveBeenLastCalledWith(null)
     expect(state.hooks.prompt).toHaveBeenLastCalledWith(null)
     expect(state.owl.react).toHaveBeenCalledExactlyOnceWith('fall')
+    expect(state.input.reset).toHaveBeenCalledOnce()
     expect(state.snapOwl.mock.invocationCallOrder[0]).toBeLessThan(state.owl.react.mock.invocationCallOrder[0])
   })
 

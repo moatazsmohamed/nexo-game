@@ -4,8 +4,9 @@ import { bridgeEnds, HUB } from './world'
 
 export type NavigationTarget = {
   pos: THREE.Vector3
-  kind: 'bridge' | 'hub' | 'decision' | 'quiz' | 'boss' | 'shield' | 'letter' | 'letters-boss'
+  kind: 'bridge' | 'hub' | 'decision' | 'quiz' | 'boss' | 'shield' | 'letter' | 'letters-boss' | 'activity'
   island: number
+  labelKey?: string
 }
 
 export type JourneyHud = {
@@ -16,6 +17,7 @@ export type JourneyHud = {
   quizTotal: number
   dashReady: number
   trackedIsland: number | null
+  trackedStation?: string | null
 }
 
 type BridgeRoute = {
@@ -58,6 +60,7 @@ const VALID_KINDS = new Set<NavigationTarget['kind']>([
   'shield',
   'letter',
   'letters-boss',
+  'activity',
 ])
 
 /**
@@ -109,14 +112,18 @@ function routeFromBridge(
 
   if (destinationUsesThisBridge) {
     // Once the island-side endpoint is reached, the real objective is ahead.
-    if (islandAt(position, places) === bridge.index && t >= 1 - ENDPOINT_T) return target
+    if (islandAt(position, places) === bridge.index && t >= 1 - ENDPOINT_T &&
+      Math.hypot(position.x - places[bridge.index].x, position.z - places[bridge.index].z) <= places[bridge.index].r - 0.1) return target
     return bridgeTarget(bridge, 'to', 'bridge')
   }
 
   // A bridge that is not the destination bridge must be completed toward the
   // hub. This is what makes walking back along an old bridge keep moving on,
   // instead of sending the compass back to the island.
-  if (!nearEndpoint(position, bridge.from) && t > ENDPOINT_T) return bridgeTarget(bridge, 'from', 'hub')
+  // Near the gate is not the same as on solid plaza: do not turn sideways
+  // until we actually reach its walkable radius, even on the shortest bridge.
+  const onPlaza = Math.hypot(position.x - HUB.x, position.z - HUB.z) <= HUB.r - 0.1
+  if (!onPlaza) return bridgeTarget(bridge, 'from', 'hub')
   return routeFromHub(position, target, geometry)
 }
 

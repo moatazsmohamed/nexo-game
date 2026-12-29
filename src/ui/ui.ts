@@ -8,6 +8,7 @@ import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../eng
 import { HERO_IDS, isHero } from '../engine/heroes'
 import { PRACTICE_CARDS, PRACTICE_TOPICS, isPracticeTopic, practiceTopicIndices, practiceRoundSize, practiceAction, type PracticeTopic } from '../game/practice-catalog'
 import { nextIsland, missingPrerequisite, starRequirements, reviewAvailability } from '../game/map-guidance'
+import { ACTIVITY_THEME, activityStationId, islandStationId } from '../game/station-routes'
 import { practiceSelection, recordPracticeMiss, type PracticeMiss } from '../game/practice-review'
 import { quizReview, type QuizReview } from '../game/quiz-review'
 import { islandReference } from '../game/island-reference'
@@ -39,6 +40,7 @@ export type UiActions = {
   bossWon(): void
   resetProgress(): void
   trackIsland(index: number | null): boolean
+  trackStation(id: string): boolean
 }
 
 /** Accessory chip icons: each one draws the piece it stands for, in the theme's own colour. */
@@ -127,6 +129,7 @@ export class Ui {
   private guardianFaces: Record<string, string> = {}
   private guardianFacesLoading = false
   private trackedIndex: number | null = null
+  private trackedStation: string | null = null
 
   constructor(
     private readonly i18n: I18n,
@@ -466,7 +469,7 @@ export class Ui {
     c.classList.toggle('is-hidden', !compass)
     if (compass) {
       this.q<HTMLElement>('.hud-compass-arrow').style.transform = `rotate(${-compass.angle}rad)`
-      const label = compass.kind === 'bridge' ? this.t('target.bridge', { island: ISLANDS[compass.island].name }) : this.t(`target.${compass.kind}`)
+      const label = compass.kind === 'bridge' ? this.t('target.bridge', { island: ISLANDS[compass.island].name }) : this.t(compass.labelKey ?? `target.${compass.kind}`)
       this.set('target', `${label} · ${this.t('hud.meters', { n: this.i18n.n(Math.round(compass.distance)) })}`)
     }
     this.updateJourneyHud(status)
@@ -492,6 +495,7 @@ export class Ui {
     const dash = this.q<HTMLButtonElement>('.touch-dash')
     if (!status) {
       this.trackedIndex = null
+      this.trackedStation = null
       card.classList.add('is-hidden')
       card.setAttribute('aria-hidden', 'true')
       meter.classList.add('is-hidden')
@@ -512,6 +516,7 @@ export class Ui {
       ? status.trackedIsland
       : null
     this.trackedIndex = tracked
+    this.trackedStation = status.trackedStation ?? null
     const currentIsland = Number.isSafeInteger(status.island) && status.island >= 0 && status.island < ISLANDS.length ? status.island : null
 
     if (currentIsland === null) {
@@ -581,6 +586,12 @@ export class Ui {
     this.owlSay(spec.blurb, 6)
   }
 
+  /** Bilingual, static-in-reduced-motion orientation after recovery. */
+  rescued(island: number, onPlaza: boolean, hasTarget: boolean): void {
+    const place = island >= 0 ? ISLANDS[island].name : this.t(onPlaza ? 'hud.hub' : 'rescue.bridge')
+    this.toast(this.t('rescue.returned', { place }) + ' ' + this.t(hasTarget ? 'rescue.follow' : 'rescue.explore'), 'info', true)
+  }
+
   popup(text: string, at: { x: number; y: number }, kind: 'score' | 'hurt' | 'info'): void {
     const el = document.createElement('div')
     el.className = `popup popup-${kind}`
@@ -592,13 +603,14 @@ export class Ui {
     window.setTimeout(() => el.remove(), 1400)
   }
 
-  toast(text: string, kind: 'xp' | 'badge' | 'level' | 'info' = 'info'): void {
+  toast(text: string, kind: 'xp' | 'badge' | 'level' | 'info' = 'info', rescue = false): void {
     const el = document.createElement('div')
-    el.className = `toast toast-${kind}`
+    el.className = `toast toast-${kind}${rescue ? ' toast-rescue' : ''}`
     el.textContent = text
+    if (rescue) this.q('.toasts').querySelector('.toast-rescue')?.remove()
     this.q('.toasts').append(el)
-    window.setTimeout(() => el.classList.add('out'), 2600)
-    window.setTimeout(() => el.remove(), 3200)
+    window.setTimeout(() => el.classList.add('out'), rescue ? 4600 : 2600)
+    window.setTimeout(() => el.remove(), rescue ? 5200 : 3200)
   }
 
   hint(hint: Hint | null): void {
@@ -1360,6 +1372,11 @@ export class Ui {
 
   // ─── map / guide / heroes ───────────────────────────────────────────────
 
+  private mapStation(id: string, label: string, available: boolean, context = ''): string {
+    const selected = available && this.trackedStation === id
+    return `<li data-map-station="${id}"><span>${label}</span>${available ? `<button data-nav class="map-track" data-track-station="${id}" aria-pressed="${selected}" aria-label="${this.t(selected ? 'map.tracked' : 'map.track')} — ${label}${context ? ' — ' + context : ''}"><span>${this.t(selected ? 'map.tracked' : 'map.track')}</span></button>` : ''}</li>`
+  }
+
   private renderMap(): void {
     const d = this.save.data
     this.renderMapHint()
@@ -1370,7 +1387,7 @@ export class Ui {
       const open = this.progress.unlocked(i)
       const n = islandStars(p, spec.decisions.length, spec.quiz.length)
       const state = p.done ? this.t('map.done') : open ? this.t('map.open') : this.t('map.locked')
-      const selected = open && this.trackedIndex === i
+      const selected = open && this.trackedIndex === i && !this.trackedStation
       const track = open ? `<button data-nav class="map-track" data-track-island="${i}" aria-pressed="${selected}" aria-label="${this.t(selected ? 'map.tracked' : 'map.track')} — ${spec.name}"><span>${this.t(selected ? 'map.tracked' : 'map.track')}</span></button>` : ''
       const prerequisite = missingPrerequisite(i,d)
       const req = starRequirements(p,spec.decisions.length,spec.quiz.length)
@@ -1382,21 +1399,26 @@ export class Ui {
       const availability = reviewAvailability(p,spec.decisions.map(d=>d.id),spec.quiz.length)
       const reviewButtons = open ? `<div class="map-review-actions">${availability.decisions.length ? `<button data-nav class="btn btn-small" data-action="map-review-moments" data-island="${i}"><span>${this.t('map.reviewMoments')}</span></button>` : ''}${availability.quiz ? `<button data-nav class="btn btn-small" data-action="map-review-quiz" data-island="${i}"><span>${this.t('map.reviewQuiz')}</span></button>` : ''}</div>` : ''
       const guidance = `<div class="map-requirements">${!open && prerequisite>=0 ? `<p data-map-prerequisite="${prerequisite}">${this.t('map.prerequisite',{island:ISLANDS[prerequisite].name})}</p>` : ''}<ul class="map-star-requirements">${[state1,state2,state3].map((state,k)=>`<li data-star-requirement="${k+1}">${this.t(['map.star.complete','map.star.perfect','map.star.letters'][k],{state})}</li>`).join('')}</ul></div>`
+      const namedStations = `<ul class="map-station-list" aria-label="${this.t('map.stationList')}">${this.mapStation(islandStationId(i,'decision'), this.t('station.decision'), open, spec.name)}${this.mapStation(islandStationId(i,'quiz'), this.t('station.quiz'), open && p.decisions.length >= spec.decisions.length, spec.name)}</ul>`
       const keeper = guardianFor(i) ? `${guardianFor(i)!.name[this.i18n.locale]} · ` : ''
       return `<li data-map-island="${i}" class="map-node ${p.done ? 'is-done' : open ? 'is-open' : 'is-locked'}" style="--c:${spec.color}">
         <span class="map-emoji">${open ? spec.emoji : ICON.lock}</span>
         <div class="map-info"><b>${this.guardianFace(i)}${spec.name}</b><small>${keeper}${spec.topic} · <span class="map-status">${open ? ICON.check : ICON.lock} ${state}</span></small>
           <div class="map-stats"><span>${ICON.shield} ${this.i18n.n(p.shields.length)}/${this.i18n.n(SHIELDS_PER_ISLAND)}</span><span>${ICON.letter} ${this.i18n.n(p.letters.length)}/${this.i18n.n(LETTERS_PER_ISLAND)}</span><span>✉️ ${this.i18n.n(p.decisions.length)}/${this.i18n.n(spec.decisions.length)} ${this.t('map.decisions')}</span><span>❓ ${p.quizBest >= 0 ? `${this.i18n.n(p.quizBest)}/${this.i18n.n(spec.quiz.length)}` : '—'}</span></div></div>
-        <div class="map-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}">${ICON.star}</i>`).join('')}</div>${track}${guidance}${reviewButtons}</li>`
+        <div class="map-stars">${[0, 1, 2].map(k => `<i class="${k < n ? 'is-on' : ''}">${ICON.star}</i>`).join('')}</div>${track}${namedStations}${guidance}${reviewButtons}</li>`
     }).join('')
-    const activityRows = ACTIVITIES.map(a => `<li class="map-node map-activity ${d.activities.includes(a.id) ? 'is-done' : 'is-open'}"><span class="map-emoji">${a.emoji}</span><div class="map-info"><b>${this.t(`station.${a.id}`)}</b><small>${d.activities.includes(a.id) ? this.t('map.done') : this.t('map.open')}</small></div></li>`).join('')
+    const activityRows = ACTIVITIES.map(a => {
+      const theme = ACTIVITY_THEME[a.id]
+      const available = theme === d.theme
+      return `<li class="map-node map-activity ${d.activities.includes(a.id) ? 'is-done' : available ? 'is-open' : 'is-locked'}"><span class="map-emoji">${a.emoji}</span><div class="map-info"><b>${this.t(`station.${a.id}`)}</b><small>${d.activities.includes(a.id) ? this.t('map.done') : this.t(available ? 'map.open' : 'map.otherWorld')} · ${THEMES[theme].name}</small></div><ul class="map-station-list">${this.mapStation(activityStationId(a.id), this.t(`station.${a.id}`), available)}</ul></li>`
+    }).join('')
     const boss = d.bossDone ? this.t('map.bossDone') : this.progress.bossOpen ? this.t('map.bossOpen') : this.t('map.bossLocked')
     const challengeLine = d.challengeBest >= 0 ? this.t('challenge.best', { n: this.i18n.n(d.challengeBest), m: this.i18n.n(CHALLENGE.length) }) : this.t('challenge.locked')
     const challenge = `<li class="map-node map-challenge ${challengeUnlocked(d) ? 'is-open' : 'is-locked'}"><span class="map-emoji">${challengeUnlocked(d) ? '🕵️' : ICON.lock}</span><div class="map-info"><b>${this.t('challenge.title')}</b><small>${challengeLine}</small></div></li>`
     // How many islands exist and how many are open: counted from the content, never typed in.
     const openCount = ISLANDS.filter((_, i) => this.progress.unlocked(i)).length
     this.q('.map-count').textContent = this.t('map.count', { n: this.i18n.n(ISLANDS.length), open: this.i18n.n(openCount) })
-    this.q('.map-list').innerHTML = rows + challenge + activityRows + `<li class="map-node map-boss ${d.bossDone ? 'is-done' : this.progress.bossOpen ? 'is-open' : 'is-locked'}"><span class="map-emoji">${this.progress.bossOpen ? '😈' : ICON.lock}</span><div class="map-info"><b>${this.t('map.boss')}</b><small>${boss}</small></div></li>`
+    this.q('.map-list').innerHTML = rows + challenge + activityRows + `<li class="map-node map-boss ${d.bossDone ? 'is-done' : this.progress.bossOpen ? 'is-open' : 'is-locked'}"><span class="map-emoji">${this.progress.bossOpen ? '😈' : ICON.lock}</span><div class="map-info"><b>${this.t('map.boss')}</b><small>${boss}</small></div><ul class="map-station-list">${this.mapStation('boss', this.t('station.boss'), this.progress.bossOpen)}</ul></li>`
     this.ensureGuardianFaces()
     // The islands are taller than their box: fade the cut edge so a child knows to keep scrolling.
     // Which box scrolls depends on the screen, so follow whichever one actually does.
@@ -1690,9 +1712,22 @@ export class Ui {
   // ─── events ─────────────────────────────────────────────────────────────
 
   private onClick(e: MouseEvent): void {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], [data-track-island], .toggle, .seg button, [data-opt], [data-hero], [data-settings-hero], [data-theme-pick], [data-challenge], [data-act], [data-companion], [data-acc-glasses], [data-acc-hat]')
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action], [data-track-island], [data-track-station], .toggle, .seg button, [data-opt], [data-hero], [data-settings-hero], [data-theme-pick], [data-challenge], [data-act], [data-companion], [data-acc-glasses], [data-acc-hat]')
     if (!target) return
     this.audio.unlock()
+    if (target.dataset.trackStation !== undefined) {
+      const id = target.dataset.trackStation
+      if (this.screen === 'map' && /^island-\d+-(decision|quiz)$|^activity-(lantern|post|signal|robot|dolphin)$|^boss$/.test(id) && this.actions.trackStation(id)) {
+        this.trackedIndex = null
+        this.trackedStation = id
+        const modal = this.q<HTMLElement>('.screen-map .modal')
+        const scroll = modal.scrollTop
+        this.renderMap()
+        this.q<HTMLElement>(`[data-track-station="${id}"]`).focus({ preventScroll: true })
+        modal.scrollTop = scroll
+      }
+      return
+    }
     if (target.dataset.trackIsland !== undefined) {
       const raw = target.dataset.trackIsland
       if (!raw || !/^(?:0|[1-9]\d*)$/.test(raw)) return
@@ -1700,6 +1735,7 @@ export class Ui {
       if (!Number.isSafeInteger(index) || index >= ISLANDS.length || !this.progress.unlocked(index)) return
       if (this.actions.trackIsland(index)) {
         this.trackedIndex = index
+        this.trackedStation = null
         this.renderMap()
         this.q<HTMLElement>(`[data-track-island="${index}"]`)?.focus({ preventScroll: true })
       }
@@ -1786,7 +1822,7 @@ export class Ui {
         break
       }
       case 'resume': this.actions.resume(); break
-      case 'quit': this.actions.quit(); break
+      case 'quit': this.trackedStation = null; this.trackedIndex = null; this.actions.quit(); break
       case 'settings': this.push('settings',target); break
       case 'reset-keys':
         if (this.screen === 'settings') { this.actions.settings({ keyboardBindings: { ...DEFAULT_KEYS } }); this.refreshKeyBindings(); this.renderHint(); if (this.prompt) this.setPrompt(this.prompt); this.q('[data-key-status]').textContent = this.t('controls.keysReset') }
@@ -1801,6 +1837,7 @@ export class Ui {
       case 'track-auto':
         if (this.actions.trackIsland(null)) {
           this.trackedIndex = null
+          this.trackedStation = null
           this.renderMap()
         }
         break
@@ -1909,7 +1946,7 @@ export class Ui {
       }
       case 'speak-stop': this.stopNarration(true); break
       case 'reset':
-        if (window.confirm(this.t('settings.resetConfirm'))) this.actions.resetProgress()
+        if (window.confirm(this.t('settings.resetConfirm'))) { this.trackedStation = null; this.trackedIndex = null; this.actions.resetProgress() }
         break
       case 'retry-boot': location.reload(); break
     }

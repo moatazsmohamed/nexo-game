@@ -201,6 +201,7 @@ async function boot(): Promise<void> {
       progress.bossDefeated()
     },
     trackIsland: index => game?.trackIsland(index) ?? false,
+    trackStation: id => game?.trackStation(id) ?? false,
     emote: id => game?.playEmote(id),
     resetProgress: () => {
       save.resetProgress()
@@ -289,6 +290,7 @@ async function boot(): Promise<void> {
           hint: h => ui.hint(h),
           tutorialDone: () => save.update({ tutorialDone: true }),
           location: i => ui.location(i),
+          rescued: (island, onPlaza, hasTarget) => ui.rescued(island, onPlaza, hasTarget),
           bossLetter: (fake, left, total, text) => ui.bossLetter(fake, left, total, text),
           bossPhaseDone: () => {
             g.mode = 'dialog'
