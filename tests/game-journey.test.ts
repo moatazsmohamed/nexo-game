@@ -18,7 +18,7 @@ beforeEach(() => {
   game = Object.create(Game.prototype)
   state = game
   Object.assign(state, {
-    trackedIsland: null, bossPhase: false,
+    trackedIsland: null, trackedStation: null, themeId: 'story', bossPhase: false,
     progress,
     player: { root: { position: new THREE.Vector3(0, 1.2, 9) }, dashReadiness: 0.4 },
     cam: { yaw: 0 },
@@ -31,6 +31,8 @@ beforeEach(() => {
           { kind: 'quiz', island, pos: new THREE.Vector3(spec.x - 1, spec.top + 1, spec.z) },
         ]),
         { kind: 'boss', island: -1, pos: new THREE.Vector3(0, 1, -5) },
+        { kind: 'activity', island: -1, theme: 'story', activity: 'lantern', pos: new THREE.Vector3(0, 1, 2) },
+        { kind: 'activity', island: -1, theme: 'neon', activity: 'signal', pos: new THREE.Vector3(0, 1, 3) },
       ],
       setLocked: vi.fn(),
     },
@@ -139,5 +141,35 @@ describe('journey integration', () => {
     state.player.root.position.set(0, 1.2, 9)
     expect(state.target(state.player.root.position).kind).toBe('boss')
     expect(game.journeyHud().island).toBe(-1)
+  })
+})
+
+describe('named station routes', () => {
+  it('selects a real open mailbox by ID and denies locked/absent/inactive stations', () => {
+    const before = JSON.stringify(save.data)
+    const position = state.player.root.position.clone()
+    expect(game.trackStation('island-0-decision')).toBe(true)
+    expect(state.target(position).pos).toEqual(bridgeEnds(ISLANDS[0]).from)
+    for (const bad of ['island-0-quiz', 'island-1-decision', 'activity-signal', 'boss', 'unknown']) {
+      expect(game.trackStation(bad)).toBe(false)
+      expect(game.journeyHud().trackedStation).toBe('island-0-decision')
+    }
+    expect(game.trackStation('activity-lantern')).toBe(true)
+    expect(state.target(position)).toMatchObject({ kind: 'activity', island: -1, labelKey: 'station.lantern' })
+    expect(JSON.stringify(save.data)).toBe(before)
+    expect(state.player.root.position).toEqual(position)
+    expect(game.trackIsland(null)).toBe(true)
+    expect(game.journeyHud().trackedStation).toBe(null)
+  })
+
+  it('uses the selected named quiz once its decisions are done and resets on invalidation', () => {
+    complete(0)
+    expect(game.trackStation('island-0-quiz')).toBe(true)
+    standOn(0)
+    expect(state.target(state.player.root.position).kind).toBe('quiz')
+    expect(game.journeyHud().trackedStation).toBe('island-0-quiz')
+    save.resetProgress()
+    game.restore()
+    expect(game.journeyHud().trackedStation).toBe(null)
   })
 })

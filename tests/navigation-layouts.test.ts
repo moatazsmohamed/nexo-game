@@ -85,3 +85,29 @@ describe('layout-aware journey navigation', () => {
     expect(Number.isFinite(result.pos.z)).toBe(true)
   })
 })
+
+describe('all backward bridge approaches stay on the deck until reaching solid plaza', () => {
+  for (const [id, places] of layoutCases) {
+    it(`${id}: all ${places.length} bridges keep the hub waypoint through the last off-plaza metre`, () => {
+      const hub = { pos: new THREE.Vector3(0, 1, 4.4), kind: 'boss', island: -1 } as const
+      for (const [index, place] of places.entries()) {
+        const edge = bridgeEnds(place)
+        const length = edge.from.distanceTo(edge.to)
+        const horizontalLength = Math.hypot(edge.to.x - edge.from.x, edge.to.z - edge.from.z)
+        const direction = edge.to.clone().sub(edge.from).setY(0).normalize()
+        for (const ratio of [0.85, 0.5, 0.25, 0.65 / horizontalLength]) {
+          const point = edge.from.clone().lerp(edge.to, ratio)
+          expect(point.length()).toBeLessThan(length + 30)
+          expect(Math.hypot(point.x, point.z)).toBeGreaterThan(HUB.r)
+          const next = routeObjective(point, hub, -1, places)
+          expect(next).toMatchObject({ pos: edge.from, kind: 'hub', island: index })
+          expect(next.pos.clone().sub(point).dot(direction)).toBeLessThan(0)
+        }
+        const reached = edge.from.clone().addScaledVector(direction, -0.2)
+        expect(routeObjective(reached, hub, -1, places)).toBe(hub)
+        const destination = target(places, (index + 1) % places.length)
+        expect(routeObjective(edge.from, destination, -1, places).pos).toEqual(bridgeEnds(places[destination.island]).from)
+      }
+    })
+  }
+})

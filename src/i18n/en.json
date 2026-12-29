@@ -546,5 +546,12 @@
   "cue.owl": "Companion cue: read the visible advice bubble.",
   "cue.star": "Star earned: read the island result and map stars.",
   "cue.record": "Personal best: check the result card.",
-  "cue.bonus": "Bonus offered: read the question or choose the available next step."
+  "cue.bonus": "Bonus offered: read the question or choose the available next step.",
+  "map.stationList": "World stations",
+  "map.otherWorld": "Available in another world",
+  "target.activity": "Hub activity",
+  "rescue.bridge": "the bridge",
+  "rescue.returned": "You are safe again at {place}.",
+  "rescue.follow": "When ready, follow the compass and route marker.",
+  "rescue.explore": "Take a moment to look around before moving."
 }

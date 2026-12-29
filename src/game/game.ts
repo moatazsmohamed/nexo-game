@@ -23,12 +23,13 @@ import { Player, type PlayerEvent } from './player'
 import type { Progress, ProgressEvent } from './progress'
 import { THEMES } from './themes'
 import { tuning } from './tuning'
-import { World, type Station } from './world'
+import { World, HUB, type Station } from './world'
+import { stationDestination } from './station-routes'
 
 export type Mode = 'attract' | 'playing' | 'paused' | 'dialog'
 export type Hint = 'move' | 'look' | 'jump' | 'explore'
 export type TargetKind = NavigationTarget['kind']
-export type Compass = { angle: number; distance: number; rise: number; kind: TargetKind; island: number }
+export type Compass = { angle: number; distance: number; rise: number; kind: TargetKind; island: number; labelKey?: string }
 
 export type GameHooks = {
   popup(text: string, screen: { x: number; y: number }, kind: 'score' | 'hurt' | 'info'): void
@@ -37,6 +38,7 @@ export type GameHooks = {
   hint(hint: Hint | null): void
   tutorialDone(): void
   location(island: number): void
+  rescued?(island: number, onPlaza: boolean, hasTarget: boolean): void
   bossLetter(fake: boolean, left: number, total: number, text: string): void
   bossPhaseDone(): void
 }
@@ -63,6 +65,7 @@ export class Game {
   private readonly beacon = new ObjectiveBeacon()
   /** Optional per-run guidance, deliberately not part of persistent/cloud progress. */
   private trackedIsland: number | null = null
+  private trackedStation: string | null = null
   private simTime = 0
   private time = 0
   private tutorial: Hint | null = null
@@ -112,10 +115,12 @@ export class Game {
     this.shields.restore(i => this.progress.island(i).shields)
     this.goldLetters.restore(i => this.progress.island(i).letters)
     if (this.trackedIsland != null && !this.progress.unlocked(this.trackedIsland)) this.trackedIsland = null
+    if (this.trackedStation && !this.selectedStation(this.trackedStation)) this.trackedStation = null
   }
 
   setTheme(id: ThemeId): void {
     this.themeId = id
+    if (this.trackedStation && !this.selectedStation(this.trackedStation)) this.trackedStation = null
     this.world.applyTheme(THEMES[id])
     this.renderer.gl.toneMappingExposure = THEMES[id].exposure
     this.renderer.setBloom(id === 'neon' ? 0.1 : 0.35)
@@ -175,6 +180,7 @@ export class Game {
 
   toTitle(): void {
     this.mode = 'attract'
+    this.trackedStation = null
     this.endBoss()
     this.owl.setAttention(null)
     this.owl.alert = false
@@ -328,7 +334,10 @@ export class Game {
       this.owl.setAttention(null)
       this.hooks.prompt(null)
       this.owl.react('fall')
-      this.hooks.popup('الدرع الطاير لقطك! رجّعناك 😄', this.project(this.player.safe.clone().setY(this.player.safe.y + 1)), 'info')
+      // Recovery never moves or rewards the player beyond the existing safe checkpoint.
+      // Discard held/queued input so a missed jump doesn't immediately repeat.
+      this.input.reset()
+      this.hooks.rescued?.(this.world.islandAt(safe), Math.hypot(safe.x - HUB.x, safe.z - HUB.z) <= HUB.r, !!this.target(safe))
     }
 
     this.updateTutorial(pos)
@@ -369,6 +378,21 @@ export class Game {
   trackIsland(index: number | null): boolean {
     if (index !== null && (!Number.isInteger(index) || index < 0 || index >= ISLANDS.length || !this.progress.unlocked(index))) return false
     this.trackedIsland = index
+    this.trackedStation = null
+    return true
+  }
+
+  private selectedStation(id: string): NavigationTarget | null {
+    const station = stationDestination(this.world.stations, id, this.themeId, i => this.progress.unlocked(i), this.progress.bossOpen)
+    if (station?.kind === 'quiz' && this.progress.island(station.island).decisions.length < ISLANDS[station.island].decisions.length) return null
+    return station
+  }
+
+  /** Route to a named station without modifying progression, position or world access. */
+  trackStation(id: string): boolean {
+    if (!this.selectedStation(id)) return false
+    this.trackedIsland = null
+    this.trackedStation = id
     return true
   }
 
@@ -376,7 +400,8 @@ export class Game {
     const tracked = this.trackedIsland ?? null
     const here = this.world.islandAt(this.player.root.position)
     const current = tracked ?? this.progress.current
-    const island = this.bossPhase ? -1 : current >= 0 ? current : here
+    const station = this.trackedStation ? this.selectedStation(this.trackedStation) : null
+    const island = this.bossPhase ? -1 : station ? station.island : current >= 0 ? current : here
     const spec = ISLANDS[island]
     const p = spec ? this.progress.island(island) : null
     return {
@@ -387,6 +412,7 @@ export class Game {
       quizTotal: spec?.quiz.length ?? 0,
       dashReady: this.player.dashReadiness,
       trackedIsland: tracked,
+      trackedStation: station ? this.trackedStation : null,
     }
   }
 
@@ -397,7 +423,7 @@ export class Game {
     if (!t) return null
     let angle = Math.atan2(-(t.pos.x - pos.x), -(t.pos.z - pos.z)) - this.cam.yaw
     angle = Math.atan2(Math.sin(angle), Math.cos(angle))
-    return { angle, distance: Math.hypot(t.pos.x - pos.x, t.pos.z - pos.z), rise: t.pos.y - pos.y, kind: t.kind, island: t.island }
+    return { angle, distance: Math.hypot(t.pos.x - pos.x, t.pos.z - pos.z), rise: t.pos.y - pos.y, kind: t.kind, island: t.island, labelKey: t.labelKey }
   }
 
   private target(pos: THREE.Vector3): NavigationTarget | null {
@@ -406,6 +432,8 @@ export class Game {
       return l ? { pos: l.mesh.position, kind: 'letters-boss', island: -1 } : null
     }
     const here = this.world.islandAt(pos)
+    const station = this.trackedStation ? this.selectedStation(this.trackedStation) : null
+    if (station) return routeObjective(pos, station, here, this.world.islandPlaces)
     const tracked = this.trackedIsland ?? null
     const cur = tracked ?? this.progress.current
     if (cur >= 0) {

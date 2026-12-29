@@ -217,3 +217,9 @@ body[data-theme='paper'] .modal { clip-path: none; }
 .sensitivity-presets .seg { width: 100%; }
 .sensitivity-presets .seg button { white-space: normal; overflow-wrap: anywhere; }
 .input-recovery { color: var(--panel-text); background: var(--panel-2); padding: 8px 12px; border: 2px solid var(--line); border-radius: 12px; }
+
+/* Named stations remain readable and trackable at narrow widths; no new motion. */
+.map-station-list { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; min-width: 0; }
+.map-station-list > li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; padding: 4px 8px; border-radius: 10px; background: var(--panel-2); color: var(--panel-text); font-size: .8rem; overflow-wrap: anywhere; }
+.map-station-list .map-track { width: auto; max-width: 100%; white-space: normal; }
+.toast.toast-rescue { color: var(--panel-text); background: var(--panel-2); text-align: center; white-space: normal; overflow-wrap: anywhere; max-width: min(85vw, 420px); }
