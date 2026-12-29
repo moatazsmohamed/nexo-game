@@ -223,3 +223,21 @@ body[data-theme='paper'] .modal { clip-path: none; }
 .map-station-list > li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; padding: 4px 8px; border-radius: 10px; background: var(--panel-2); color: var(--panel-text); font-size: .8rem; overflow-wrap: anywhere; }
 .map-station-list .map-track { width: auto; max-width: 100%; white-space: normal; }
 .toast.toast-rescue { color: var(--panel-text); background: var(--panel-2); text-align: center; white-space: normal; overflow-wrap: anywhere; max-width: min(85vw, 420px); }
+
+/* The optional movement lesson replaces campaign HUD information, not its real controls. */
+.movement-practice { position: absolute; top: calc(8px + var(--safe-t)); left: 50%; transform: translateX(-50%); width: min(390px, calc(100% - var(--safe-l) - var(--safe-r) - 128px)); box-sizing: border-box; text-align: center; padding: 8px 12px; pointer-events: auto; color: var(--panel-text); background: var(--panel); }
+.movement-practice h2 { margin: 0 0 3px; font-size: 1rem; }
+.movement-practice p { margin: 3px 0; font-size: 0.82rem; line-height: 1.3; }
+.movement-practice-status { font-weight: 800; }
+.movement-practice-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.movement-practice-actions .btn { min-height: 44px; min-width: 44px; max-width: 100%; }
+:not([data-movement-practice]) > .screen-pause .movement-practice-pause { display: none; }
+#ui[data-movement-practice] .screen-hud :is(.hud-top-right, .hud-top-center, .hud-stars, .hud-dash-meter, [data-action="hud-map"], .hud-emotes, .hud-prompt, .owl-bubble, .touch-talk, .hint) { display: none; }
+#ui[data-movement-practice] .screen-pause nav > button:not([data-action="resume"], [data-action="quit"], [data-action="movement-practice-restart"]) { display: none; }
+#ui[data-movement-practice][data-active-screen="pause"] .movement-practice { visibility: hidden; }
+@media (max-width: 600px) and (min-height: 401px) {
+  .movement-practice { top: calc(65px + var(--safe-t)); width: calc(100% - var(--safe-l) - var(--safe-r) - 24px); }
+}
+@media (max-height: 400px) {
+  .movement-practice { width: min(420px, calc(100% - var(--safe-l) - var(--safe-r) - 115px)); max-height: calc(70vh - var(--safe-t)); overflow-y: auto; touch-action: pan-y; }
+}
