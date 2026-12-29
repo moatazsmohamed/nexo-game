@@ -66,6 +66,7 @@ async function boot(): Promise<void> {
   let resolutionScale = 1
   const QUALITY_ORDER: Quality[] = ['low', 'medium', 'high']
   let lockLostAt = 0
+  let hadPointerLock = false
   let playAcc = 0
 
   const systemMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
@@ -145,6 +146,7 @@ async function boot(): Promise<void> {
   }
   const resume = () => {
     if (game?.mode !== 'paused') return
+    ui.recoveryNotice(null)
     game.resume()
     ui.show('hud')
     loop?.resetAccumulator()
@@ -232,6 +234,21 @@ async function boot(): Promise<void> {
     }
   })
 
+  input.onPointerUnavailable = () => {
+    if (game?.mode === 'playing' && input.method === 'keyboard') ui.recoveryNotice('controls.pointerUnavailable')
+  }
+
+  input.onPadRecovery = state => {
+    if (state === 'lost') {
+      // A lost active controller pauses gameplay; menus already remain operable
+      // by keyboard or touch. Never imply an existing dialog has paused a run.
+      if (game?.mode === 'playing') pause()
+      if (game?.mode === 'paused') ui.recoveryNotice('controls.padLost')
+    } else if (game?.mode === 'paused') {
+      ui.recoveryNotice('controls.padReady')
+    }
+  }
+
   progress.on(e => {
     if (e.type === 'unlock' || e.type === 'island' || e.type === 'boss-unlock') game?.restore()
     if (e.type === 'unlock') audio.play('gate')
@@ -313,10 +330,19 @@ async function boot(): Promise<void> {
         l.start()
 
         document.addEventListener('pointerlockchange', () => {
-          if (!document.pointerLockElement && g.mode === 'playing' && input.method === 'keyboard') {
+          const locked = document.pointerLockElement === canvas
+          const lost = hadPointerLock && !locked
+          hadPointerLock = locked
+          if (lost && g.mode === 'playing' && input.method === 'keyboard') {
             lockLostAt = performance.now()
             pause()
+            ui.recoveryNotice('controls.pointerLost')
+          } else if (locked) {
+            ui.recoveryNotice(null)
           }
+        })
+        document.addEventListener('pointerlockerror', () => {
+          if (g.mode === 'playing' && input.method === 'keyboard') ui.recoveryNotice('controls.pointerUnavailable')
         })
         document.addEventListener('visibilitychange', () => {
           if (document.hidden) pause()

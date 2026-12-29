@@ -207,3 +207,13 @@ body[data-theme='paper'] .modal { clip-path: none; }
 @media screen {
   #ui[data-menu-width='narrow'] .d-head > .d-narration { flex-basis: 100% !important; order: 3; }
 }
+
+/* Repeatable in-game cue text and sensitivity options follow the existing
+   contrast-safe panel palette and keyboard focus styles. */
+.cue-guide { color: var(--panel-text); background: var(--panel-2); }
+.cue-guide summary { cursor: pointer; font-weight: 800; min-height: 44px; padding-block: 8px; }
+.cue-guide ul { padding-inline-start: 1.5em; }
+.cue-guide li { margin-block: 6px; overflow-wrap: anywhere; }
+.sensitivity-presets .seg { width: 100%; }
+.sensitivity-presets .seg button { white-space: normal; overflow-wrap: anywhere; }
+.input-recovery { color: var(--panel-text); background: var(--panel-2); padding: 8px 12px; border: 2px solid var(--line); border-radius: 12px; }

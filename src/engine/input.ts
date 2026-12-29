@@ -7,6 +7,7 @@ import { DEFAULT_KEYS, parseBindings, type KeyBindings } from './key-bindings'
  */
 export type Action = 'jump' | 'sprint' | 'dash' | 'pause' | 'confirm' | 'back' | 'interact'
 export type InputMethod = 'keyboard' | 'gamepad' | 'touch'
+export type PadRecovery = 'lost' | 'ready'
 
 const actionKeys = (b: KeyBindings): Record<Action, string[]> => ({
   jump: [b.jump],
@@ -43,6 +44,10 @@ export class Input {
   private padPrev: boolean[] = []
   private padIndex = -1
   private padId = ''
+  private padRecovery = false
+  private notifyRecovery = false
+  onPadRecovery?: (state: PadRecovery) => void
+  onPointerUnavailable?: () => void
   private listeners: Array<() => void> = []
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -72,7 +77,7 @@ export class Input {
     on(window, 'keyup', e => this.keys.delete(e.code))
     on(window, 'blur', () => this.reset())
     on(window, 'gamepaddisconnected', e => {
-      if (e.gamepad.index === this.padIndex) this.resetPad()
+      if (e.gamepad.index === this.padIndex) this.losePad()
     })
     on(window, 'mousedown', e => {
       // Left click dashes while the mouse is captured for camera look.
@@ -96,8 +101,12 @@ export class Input {
 
   /** Request pointer lock for mouse look (must be called from a user gesture). */
   lockPointer(): void {
-    if (this.method !== 'touch' && document.pointerLockElement !== this.canvas) {
-      this.canvas.requestPointerLock?.()?.catch?.(() => undefined)
+    if (this.method === 'keyboard' && document.pointerLockElement !== this.canvas) {
+      try {
+        if (!this.canvas.requestPointerLock) return this.onPointerUnavailable?.()
+        const result = this.canvas.requestPointerLock()
+        result?.catch?.(() => this.onPointerUnavailable?.())
+      } catch { this.onPointerUnavailable?.() }
     }
   }
 
@@ -157,6 +166,19 @@ export class Input {
     this.padId = ''
   }
 
+  private losePad(): void {
+    if (this.padIndex < 0) return
+    const wasActive = this.method === 'gamepad'
+    this.resetPad()
+    this.padRecovery = true
+    this.notifyRecovery ||= wasActive
+    if (wasActive) {
+      this.reset()
+      this.method = 'keyboard'
+      this.onPadRecovery?.('lost')
+    }
+  }
+
   /** Sample once per rendered frame; elapsed time scales continuous stick look only. */
   update(frameSeconds = 1 / 60): void {
     const k = (codes: string[]) => codes.some(code => this.keys.has(code))
@@ -172,6 +194,11 @@ export class Input {
       y = this.touchMove.y
     }
     const pad = navigator.getGamepads?.().find(p => p && p.connected)
+    if (this.padIndex >= 0 && (!pad || pad.index !== this.padIndex || pad.id !== this.padId)) {
+      const wasActive = this.method === 'gamepad'
+      this.losePad()
+      if (wasActive) x = y = 0
+    }
     if (pad) {
       if (pad.index !== this.padIndex || pad.id !== this.padId) this.padPrev = []
       this.padIndex = pad.index
@@ -182,6 +209,20 @@ export class Input {
       const rx = dead(pad.axes[2] ?? 0)
       const ry = dead(pad.axes[3] ?? 0)
       const padActive = lx !== 0 || ly !== 0 || rx !== 0 || ry !== 0 || pad.buttons.some(b => b.pressed)
+      // Reconnection/replacement must first see a neutral controller. A held A,
+      // Start, D-pad or deflected stick is never interpreted as a fresh action.
+      if (this.padRecovery) {
+        if (!padActive) {
+          this.padRecovery = false
+          this.padPrev = pad.buttons.map(b => b.pressed)
+          if (this.notifyRecovery) this.onPadRecovery?.('ready')
+          this.notifyRecovery = false
+        }
+        const len = Math.hypot(x, y)
+        this.move.x = len > 1 ? x / len : x
+        this.move.y = len > 1 ? y / len : y
+        return
+      }
       if (padActive) this.method = 'gamepad'
       const dx = (pad.buttons[15]?.pressed ? 1 : 0) - (pad.buttons[14]?.pressed ? 1 : 0)
       const dy = (pad.buttons[12]?.pressed ? 1 : 0) - (pad.buttons[13]?.pressed ? 1 : 0)
@@ -198,7 +239,7 @@ export class Input {
         if (buttons.some(i => pad.buttons[i]?.pressed && !this.padPrev[i])) this.pressed_.add(action)
       }
       this.padPrev = pad.buttons.map(b => b.pressed)
-    } else this.resetPad()
+    }
     const len = Math.hypot(x, y)
     this.move.x = len > 1 ? x / len : x
     this.move.y = len > 1 ? y / len : y

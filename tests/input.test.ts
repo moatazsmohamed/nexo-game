@@ -88,11 +88,16 @@ describe('controller input', () => {
     button(p, 2, true); input.update(); expect(input.consume('dash')).toBe(true)
     input.update(); expect(input.consume('dash')).toBe(false); expect(input.held('dash')).toBe(true)
   })
-  it('clears previous pad buttons after disconnect so reconnect presses work', () => {
+  it('clears stale controls on disconnect and requires neutral before fresh reconnect presses', () => {
     button(pads[0]!, 0, true); input.update(); expect(input.consume('confirm')).toBe(true)
     input.consume('jump'); pads = []; input.update()
     expect(input.held('jump')).toBe(false)
-    pads = [pad()]; button(pads[0]!, 0, true); input.update()
+    expect(input.method).toBe('keyboard')
+    pads = [pad()]; button(pads[0]!, 0, true); (pads[0]!.axes as number[])[0] = 1; input.update()
+    expect(input.consume('confirm')).toBe(false)
+    expect(input.move.x).toBe(0)
+    button(pads[0]!, 0, false); (pads[0]!.axes as number[])[0] = 0; input.update()
+    button(pads[0]!, 0, true); input.update()
     expect(input.consume('confirm')).toBe(true)
   })
 
@@ -104,15 +109,21 @@ describe('controller input', () => {
     }
     expect(input.held('sprint')).toBe(true)
   })
-  it('does not suppress a new pad at a reused index', () => {
+  it('requires neutral from a replacement pad at a reused index', () => {
     button(pads[0]!, 0, true); input.update(); input.consume('jump')
     const replacement = { ...pad(), id: 'replacement' } as Gamepad
     pads = [replacement]; button(replacement, 0, true); input.update()
+    expect(input.consume('jump')).toBe(false)
+    button(replacement, 0, false); input.update()
+    button(replacement, 0, true); input.update()
     expect(input.consume('jump')).toBe(true)
   })
   it('resets button history on the disconnect event even between polls', () => {
     button(pads[0]!, 0, true); input.update(); input.consume('jump')
     emit('gamepaddisconnected', { gamepad: pads[0] }); input.update()
+    expect(input.consume('jump')).toBe(false)
+    button(pads[0]!, 0, false); input.update()
+    button(pads[0]!, 0, true); input.update()
     expect(input.consume('jump')).toBe(true)
   })
 })
@@ -221,5 +232,47 @@ describe('custom physical keys', () => {
     input.setBindings(DEFAULT_KEYS); input.update(); expect(input.move.y).toBe(0); expect(input.held('jump')).toBe(false)
     emit('keydown',{code:'KeyW', ctrlKey:true, target:{matches:()=>false}}); input.update(); expect(input.move.y).toBe(0)
     key('keydown','Space'); expect(input.consume('jump')).toBe(true)
+  })
+})
+
+describe('controller recovery lifecycle', () => {
+  it('cancels movement, held buttons, look, and buffered presses on disconnect and announces once', () => {
+    const notify = vi.fn()
+    input.onPadRecovery = notify
+    button(pads[0]!, 0, true); button(pads[0]!, 9, true)
+    ;(pads[0]!.axes as number[])[0] = 0.8; (pads[0]!.axes as number[])[2] = 1
+    input.update()
+    expect(input.pressed('pause')).toBe(true)
+    emit('gamepaddisconnected', { gamepad: pads[0] })
+    expect(input.takeLook()).toEqual({x:0,y:0})
+    expect(input.move).toEqual({x:0,y:0})
+    expect(input.pressed('pause')).toBe(false)
+    expect(input.held('jump')).toBe(false)
+    input.update()
+    expect(input.pressed('pause')).toBe(false)
+    expect(input.move).toEqual({x:0,y:0})
+    expect(notify.mock.calls).toEqual([['lost']])
+    pads = [pad()]; input.update(); input.update()
+    expect(notify.mock.calls).toEqual([['lost'], ['ready']])
+    button(pads[0]!, 9, true); input.update()
+    expect(input.consume('pause')).toBe(true)
+  })
+  it('preserves keyboard fallback and normalizes movement while reconnected controls are held', () => {
+    button(pads[0]!, 0, true); input.update(); input.endFrame()
+    pads = []; input.update()
+    pads = [pad()]; button(pads[0]!, 0, true)
+    key('keydown','KeyW'); key('keydown','KeyD'); input.update()
+    expect(input.method).toBe('keyboard')
+    expect(input.consume('jump')).toBe(false)
+    expect(input.move.x).toBeCloseTo(Math.SQRT1_2)
+    expect(input.move.y).toBeCloseTo(Math.SQRT1_2)
+  })
+  it('offers fallback for missing pointer lock and avoids acquiring it via touch/controller', () => {
+    const unavailable = vi.fn(); input.onPointerUnavailable = unavailable
+    input.lockPointer()
+    expect(unavailable).toHaveBeenCalledTimes(1)
+    input.method = 'touch'; input.lockPointer()
+    input.method = 'gamepad'; input.lockPointer()
+    expect(unavailable).toHaveBeenCalledTimes(1)
   })
 })

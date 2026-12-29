@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { MUSIC_PLANS, SFX_NAMES, musicPlan } from '../src/engine/audio'
+import ar from '../src/i18n/ar.json'
+import en from '../src/i18n/en.json'
+import { Audio, MUSIC_PLANS, SFX_NAMES, musicPlan } from '../src/engine/audio'
 import { THEME_ORDER } from '../src/game/themes'
 
 describe('audio plan', () => {
@@ -34,4 +36,19 @@ describe('audio plan', () => {
     expect(new Set(SFX_NAMES).size).toBe(SFX_NAMES.length)
     for (const name of ['step', 'hover', 'tick', 'combo', 'shield-break', 'gate', 'owl', 'star'] as const) expect(SFX_NAMES).toContain(name)
   })
+})
+
+it('provides a readable bilingual instruction for every named cue', () => {
+  for (const name of SFX_NAMES) {
+    const key = 'cue.' + name
+    for (const dictionary of [ar, en])
+      expect((dictionary as Record<string,string>)[key]?.trim().length, key).toBeGreaterThan(10)
+  }
+})
+
+it('reports semantic cues even when the audio context cannot play sound', () => {
+  const heard: string[] = []
+  const audio = Object.assign(Object.create(Audio.prototype), {ctx:{state:'suspended'}, onCue:(cue:string)=>heard.push(cue)}) as Audio
+  audio.play('gate')
+  expect(heard).toEqual(['gate'])
 })

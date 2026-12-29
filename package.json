@@ -23,7 +23,8 @@
     "test:keyboard": "node scripts/keyboard-check.mjs",
     "test:accessibility-preferences": "node scripts/accessibility-preferences-check.mjs",
     "test:readability": "node scripts/readability-check.mjs",
-    "test:landscape-narration": "node scripts/landscape-narration-check.mjs"
+    "test:landscape-narration": "node scripts/landscape-narration-check.mjs",
+    "test:input-recovery": "node scripts/input-recovery-check.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

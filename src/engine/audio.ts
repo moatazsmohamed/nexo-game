@@ -144,6 +144,8 @@ export const SFX_NAMES: Sfx[] = [
 
 export class Audio {
   readonly ctx: AudioContext
+  /** Semantic UI feedback must work even while audio is unavailable or muted. */
+  onCue?: (cue: Sfx) => void
   private master: GainNode
   private limiter: DynamicsCompressorNode
   private music: GainNode
@@ -205,6 +207,7 @@ export class Audio {
   }
 
   play(name: Sfx): void {
+    this.onCue?.(name)
     if (this.ctx.state !== 'running') return
     const t = this.ctx.currentTime
     const tone = (freq: number, end: number, dur: number, type: OscillatorType, vol: number, delay = 0, bus: GainNode = this.sfx) => {
