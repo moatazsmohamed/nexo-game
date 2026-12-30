@@ -194,10 +194,10 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 | 62 | Merged (PR #77; main 43a6144f, CI 52652512531) | Real rendered owl and robot perch-to-flight-to-perch transitions at low/medium/high quality; synthetic XP fixtures, finite poses and retained root. |
 | 63 | Merged (PR #77; main 43a6144f, CI 52652512531) | Disarm still-connected controllers on interruption until neutral, keep keyboard fallback; browser disconnect/replacement with held input and fresh resume. |
 | 64 | Merged (PR #77; main 43a6144f, CI 52652512531) | Three-second grounded stationary hub hint in Arabic/English, responsive to keyboard/controller/touch and hints preference; never overrides earlier tutorial or station prompts. |
-| 65 | Candidate | Objective beacon within 3.4m keeps a smaller, stationary ground ring and hides stem/chevron; revised actual rendered near/far marker checks and reduced-motion regression. |
-| 66 | Candidate | Test all nine islands in each of five worlds through continuous actual Player/Rapier or game Input/Game.step movement, from hub to island and back; no position fixture or teleport; synthetic completed guest-save gate unlock only. |
-| 67 | Candidate | All five real world layouts have 72 shields and 27 letters per world with unique persistent indices, bounded positions, physical support and player-sized clearance; blocked shield placements relocated deterministically. |
-| 68 | Planned | Expand boss scenario feedback and retry guidance while preserving existing phase gates. |
+| 65 | Merged (PR #78) | Objective beacon within 3.4m keeps a smaller, stationary ground ring and hides stem/chevron; revised actual rendered near/far marker checks and reduced-motion regression. |
+| 66 | Merged (PR #78) | Test all nine islands in each of five worlds through continuous actual Player/Rapier or game Input/Game.step movement, from hub to island and back; no position fixture or teleport; synthetic completed guest-save gate unlock only. |
+| 67 | Merged (PR #78) | All five real world layouts have 72 shields and 27 letters per world with unique persistent indices, bounded positions, physical support and player-sized clearance; blocked shield placements relocated deterministically. |
+| 68 | Candidate | Bilingual scenario-specific safe actions, persistent boss HUD feedback, untimed shield retry and single transition after all fake letters. |
 
 ### Batch 59–61 acceptance commands
 
@@ -220,8 +220,8 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
-| 69 | Planned | Save schema compatibility fixtures from preserved historical versions. |
-| 70 | Planned | Recover gracefully from malformed and oversized local save records. |
+| 69 | Candidate | Synthetic full version-2 fixtures reconstructed from checked-in historical save schemas; preserve completed progress and defaults for new fields. |
+| 70 | Candidate | Bounded local JSON parsing, coherent locale and safe island keys, original unreadable record preserved until explicit local replacement; no account pushes during recovery. |
 | 71 | Planned | Optional local save export/import with validation and explicit overwrite confirmation; no upload. |
 | 72 | Planned | Explain device-local saves and optional account scope clearly to parents. |
 | 73 | Planned | Audit every persisted field for necessity; no actual child data in test fixtures. |
@@ -264,3 +264,11 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 | 100 | Planned | Publish reproducible release checklist with evidence, unresolved device/rights limits and maintenance owner. |
 
 **Scope safeguards:** practice and educational changes must preserve existing timed rewards, island unlock rules, PWA save compatibility, no unnecessary data collection and no false claims. Public repository visibility alone does not grant asset reuse. Any deployment or license change needs separate authorization and verification.
+
+### Batch 68–70 acceptance commands
+
+- `npm test -- --reporter=dot`: synthetic records reconstructed from actual historical v2 field sets at `2c20c8c`, `ff81d3e`, and the parent of `c9a5565`. Preserve historic fields, default only newer ones, and grandfather the completed-eight-island gate. Unsupported version, malformed, oversized UTF-16 record (128 Ki code-unit bound), stale-tab changes, prototype keys and blocked account writes are covered. Original unreadable local record remains until explicit local replacement; temporary play does not persist or push account progress. Explicit replacement keeps a local-only recovery hold across reload/reset; no upload or automatic pull until explicit complete historic/canonical v2 cloud restoration (reject version-only/truncated/corrupt progress) or a deliberate new account. Conflict responses do not blindly advance write revisions. No actual recovery of unreadable contents is claimed.
+- `node scripts/boss-save-recovery-check.mjs`: isolated built local Chromium with synthetic unlocked guest saves; actual boss station touch/keyboard and UI wrong/retry/correct options, actual Game.step/Boss.touch using position fixtures for letter contact only; no hidden reward/phase mutations. Verify six fake gate, real/fake safe guidance, all three shields, victory, and malformed/oversized original retained through reload until explicit replacement. This is not a human full campaign or physical-device test.
+- `npm run build` includes typecheck and production/PWA asset generation. `SAFETY_LAB_TIMED_ONLY=1 npm run test:safety-lab` retains the original timed scoring regression. Existing PWA browser checker can use `CHROMIUM_PATH` for the same isolated test executable. No production, dependency, license, or real account/data changes.
+
+- For account-enabled UI verification, build with `VITE_ACCOUNTS_API=/synthetic node_modules/.bin/vite build --outDir /tmp/nexo-account-recovery-test`, then `NEXO_ACCOUNT_TEST_DIST=/tmp/nexo-account-recovery-test node scripts/account-recovery-check.mjs`. The local route is mocked; assert zero upload requests, equal-revision cloud restore after explicit confirmation, and clear the persisted hold only after valid local replacement. No live service or actual account.

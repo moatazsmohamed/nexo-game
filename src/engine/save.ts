@@ -70,6 +70,59 @@ export type SaveData = {
 
 export const SAVE_KEY = 'nexo.save'
 export const LEADERBOARD_SIZE = 10
+/** Bound JSON parsing before allocating nested structures (UTF-16 code units, not network bytes).
+ * A normal full campaign is much smaller; the account API retains its independent byte limit. */
+export const MAX_LOCAL_SAVE_LENGTH = 128 * 1024
+export type SaveRecovery = 'malformed' | 'oversized' | 'unsupported'
+const LOCAL_RECOVERY_HOLD = 'localRecoveryHold' // local-only envelope metadata; never part of SaveData
+
+function decodeSave(raw: string | null): { data?: Record<string, unknown>; recovery?: SaveRecovery } {
+  if (raw === null) return {}
+  if (raw.length > MAX_LOCAL_SAVE_LENGTH) return { recovery: 'oversized' }
+  try {
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { recovery: 'malformed' }
+    if (parsed.version !== 2) return { recovery: 'unsupported' }
+    return { data: parsed as Record<string, unknown> }
+  } catch {
+    return { recovery: 'malformed' }
+  }
+}
+
+/** A cloud copy replacing a temporary recovery session must be a genuine complete historical
+ * v2 record, not just an object that happens to have version 2. Local parsing remains tolerant.
+ * Fields added after the earliest checked-in v2 schema may be absent. */
+export function isRestorableCloudSave(raw: string | null): boolean {
+  const d = decodeSave(raw).data
+  if (!d) return false
+  const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+  const numberIn = (v: unknown, min: number, max: number): v is number =>
+    typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max
+  const count = (v: unknown): v is number => numberIn(v, 0, Number.MAX_SAFE_INTEGER) && Number.isSafeInteger(v)
+  const stringList = (v: unknown): boolean => Array.isArray(v) && v.every(x => typeof x === 'string' && x.length < 40)
+  const indices = (v: unknown): boolean => Array.isArray(v) && v.every(x => Number.isInteger(x) && x >= 0 && x < 64)
+  if (!(d.locale === 'ar' || d.locale === 'en') || !numberIn(d.musicVolume, 0, 1) || !numberIn(d.sfxVolume, 0, 1) ||
+      !numberIn(d.sensitivity, 0.2, 3) || !numberIn(d.fontScale, .9, 1.5) ||
+      (d.quality !== 'low' && d.quality !== 'medium' && d.quality !== 'high') || !isHero(d.hero) ||
+      (typeof d.theme !== 'string' || !['story','neon','paper','robots','ocean'].includes(d.theme)) || typeof d.playerName !== 'string' ||
+      !['muted','invertY','reducedMotion','tutorialDone','hints','narration','started','bossDone'].every(k => typeof d[k] === 'boolean') ||
+      !count(d.xp) || !count(d.playSeconds) || !count(d.correct) || !count(d.answered) || d.correct > d.answered ||
+      !stringList(d.badges) || !record(d.islands) || !Array.isArray(d.leaderboard)) return false
+  if (!Object.entries(d.islands).every(([id, island]) =>
+      id.length < 20 && !Object.hasOwn(Object.prototype, id) && id !== 'prototype' && record(island) &&
+      indices(island.shields) && indices(island.letters) && stringList(island.decisions) &&
+      numberIn(island.quizBest, -1, 20) && Number.isInteger(island.quizBest) && typeof island.done === 'boolean')) return false
+  if (!d.leaderboard.every(e => record(e) && typeof e.name === 'string' && count(e.score) &&
+      numberIn(e.seconds, 0, Number.MAX_SAFE_INTEGER) && numberIn(e.at, 0, Number.MAX_SAFE_INTEGER))) return false
+  return (d.legacyBossUnlocked === undefined || typeof d.legacyBossUnlocked === 'boolean') &&
+    (d.challengeBest === undefined || numberIn(d.challengeBest, -1, 20) && Number.isInteger(d.challengeBest)) &&
+    (d.bonus === undefined || stringList(d.bonus)) && (d.activities === undefined || stringList(d.activities))
+}
+
+/** Resolving the browser storage getter itself can throw in restricted browsing contexts. */
+function browserStorage(): Storage | undefined {
+  try { return globalThis.localStorage } catch { return undefined }
+}
 
 export function emptyIsland(): IslandProgress {
   return { shields: [], letters: [], decisions: [], quizBest: -1, done: false }
@@ -120,7 +173,7 @@ const ints = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((n): n is 
 const strs = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((s): s is string => typeof s === 'string' && s.length < 40))] : [])
 
 function parseIsland(v: unknown): IslandProgress {
-  if (!v || typeof v !== 'object') return emptyIsland()
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return emptyIsland()
   const o = v as Record<string, unknown>
   return {
     shields: ints(o.shields),
@@ -134,20 +187,12 @@ function parseIsland(v: unknown): IslandProgress {
 /** Parse untrusted stored JSON into a valid SaveData (pure; unit tested). */
 export function parseSave(raw: string | null): SaveData {
   const base = defaultSave()
-  if (!raw) return base
-  let data: Record<string, unknown>
-  try {
-    const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return base
-    data = parsed as Record<string, unknown>
-  } catch {
-    return base
-  }
-  if (data.version !== 2) return base
+  const data = decodeSave(raw).data
+  if (!data) return base
   const board = Array.isArray(data.leaderboard) ? data.leaderboard : []
   const islands: Record<string, IslandProgress> = {}
   if (data.islands && typeof data.islands === 'object' && !Array.isArray(data.islands)) {
-    for (const [k, v] of Object.entries(data.islands as Record<string, unknown>)) if (k.length < 20) islands[k] = parseIsland(v)
+    for (const [k, v] of Object.entries(data.islands as Record<string, unknown>)) if (k.length < 20 && !Object.hasOwn(Object.prototype, k) && k !== 'prototype') islands[k] = parseIsland(v)
   }
   return {
     version: 2,
@@ -217,12 +262,10 @@ export function progressScore(d: SaveData): number {
   )
 }
 
-export function readStoredLocale(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Locale {
+export function readStoredLocale(storage: Pick<Storage, 'getItem'> | undefined = browserStorage()): Locale {
   try {
     const raw = storage?.getItem(SAVE_KEY) ?? null
-    if (!raw) return 'ar'
-    const parsed = JSON.parse(raw) as { locale?: unknown } | null
-    return parsed && parsed.locale === 'en' ? 'en' : 'ar'
+    return decodeSave(raw).data?.locale === 'en' ? 'en' : 'ar'
   } catch {
     return 'ar'
   }
@@ -230,16 +273,25 @@ export function readStoredLocale(storage: Pick<Storage, 'getItem'> | undefined =
 
 export class SaveStore {
   data: SaveData
+  recovery: SaveRecovery | null = null
+  private recoveryRaw: string | null = null
+  /** Remains set after local replacement, including reload, until explicit cloud reconciliation. */
+  private recoveryHold = false
+  get cloudRecoveryBlocked(): boolean { return !!this.recovery || this.recoveryHold }
   /** Called after every write; the account sync layer hooks in here. */
   onChange: (() => void) | null = null
 
-  constructor(private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = globalThis.localStorage) {
+  constructor(private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = browserStorage()) {
     let raw: string | null = null
     try {
       raw = this.storage?.getItem(SAVE_KEY) ?? null
     } catch {
       raw = null
     }
+    const decoded = decodeSave(raw)
+    this.recovery = decoded.recovery ?? null
+    this.recoveryHold = decoded.data?.[LOCAL_RECOVERY_HOLD] === true
+    this.recoveryRaw = this.recovery ? raw : null
     this.data = parseSave(raw)
   }
 
@@ -257,16 +309,50 @@ export class SaveStore {
     this.onChange?.()
   }
 
-  private write(): void {
+  /** The unreadable original remains untouched until the player explicitly chooses a fresh
+   * local record. Never replace a record changed by another tab while recovery was pending. */
+  acceptRecovery(): boolean {
+    if (!this.recovery || !this.storage) return false
     try {
-      this.storage?.setItem(SAVE_KEY, JSON.stringify(this.data))
+      if (this.storage.getItem(SAVE_KEY) !== this.recoveryRaw) return false
+      this.storage.setItem(SAVE_KEY, this.serializeLocal(this.data, true))
+      this.recoveryHold = true
+      this.recovery = null
+      this.recoveryRaw = null
+      // No automatic account upload on this local-only action.
+      return true
+    } catch { return false }
+  }
+
+  /** Release a recovery hold only for an explicitly selected valid cloud save or new account.
+   * Local write is completed before clearing the hold. No onChange callback/automatic push. */
+  resolveCloudRecovery(data: SaveData): boolean {
+    if (this.recovery || !this.recoveryHold || !this.storage) return false
+    try {
+      const current = decodeSave(this.storage.getItem(SAVE_KEY)).data
+      if (current?.[LOCAL_RECOVERY_HOLD] !== true) return false
+      this.storage.setItem(SAVE_KEY, this.serializeLocal(data, false))
+      this.data = data
+      this.recoveryHold = false
+      return true
+    } catch { return false }
+  }
+
+  private serializeLocal(data: SaveData, hold = this.recoveryHold): string {
+    return JSON.stringify(hold ? { ...data, [LOCAL_RECOVERY_HOLD]: true } : data)
+  }
+
+  private write(): void {
+    if (this.recovery) return
+    try {
+      this.storage?.setItem(SAVE_KEY, this.serializeLocal(this.data))
     } catch {
       // Private browsing or quota: the game keeps working with in-memory settings.
     }
   }
 
   island(id: string): IslandProgress {
-    return this.data.islands[id] ?? emptyIsland()
+    return Object.hasOwn(this.data.islands, id) ? this.data.islands[id] : emptyIsland()
   }
 
   /** Reset progress but keep settings. */

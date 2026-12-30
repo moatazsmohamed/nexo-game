@@ -1,0 +1,158 @@
+{
+  "version": 2,
+  "locale": "en",
+  "musicVolume": 0.3,
+  "sfxVolume": 0.6,
+  "muted": true,
+  "sensitivity": 1.5,
+  "invertY": true,
+  "quality": "low",
+  "reducedMotion": true,
+  "tutorialDone": true,
+  "fontScale": 1.2,
+  "hints": false,
+  "narration": true,
+  "playerName": "Fixture hero",
+  "hero": "girl",
+  "theme": "ocean",
+  "started": true,
+  "xp": 850,
+  "badges": [
+    "first-phish"
+  ],
+  "islands": {
+    "mail": {
+      "shields": [
+        0,
+        1
+      ],
+      "letters": [
+        0
+      ],
+      "decisions": [
+        "mail-1"
+      ],
+      "quizBest": 5,
+      "done": true
+    },
+    "locks": {
+      "shields": [
+        0,
+        1
+      ],
+      "letters": [
+        0
+      ],
+      "decisions": [
+        "locks-1"
+      ],
+      "quizBest": 5,
+      "done": true
+    },
+    "privacy": {
+      "shields": [
+        0,
+        1
+      ],
+      "letters": [
+        0
+      ],
+      "decisions": [
+        "privacy-1"
+      ],
+      "quizBest": 5,
+      "done": true
+    },
+    "friends": {
+      "shields": [
+        0,
+        1
+      ],
+      "letters": [
+        0
+      ],
+      "decisions": [
+        "friends-1"
+      ],
+      "quizBest": 5,
+      "done": true
+    },
+    "lab": {
+      "shields": [
+        0,
+        1
+      ],
+      "letters": [
+        0
+      ],
+      "decisions": [
+        "lab-1"
+      ],
+      "quizBest": 5,
+      "done": true
+    },
+    "strangers": {
+      "shields": [
+        0,
+        1
+      ],
+      "letters": [
+        0
+      ],
+      "decisions": [
+        "strangers-1"
+      ],
+      "quizBest": 5,
+      "done": true
+    },
+    "images": {
+      "shields": [
+        0,
+        1
+      ],
+      "letters": [
+        0
+      ],
+      "decisions": [
+        "images-1"
+      ],
+      "quizBest": 5,
+      "done": true
+    },
+    "screentime": {
+      "shields": [
+        0,
+        1
+      ],
+      "letters": [
+        0
+      ],
+      "decisions": [
+        "screentime-1"
+      ],
+      "quizBest": 5,
+      "done": true
+    }
+  },
+  "bossDone": false,
+  "playSeconds": 180,
+  "correct": 4,
+  "answered": 6,
+  "leaderboard": [
+    {
+      "name": "Fixture",
+      "score": 250,
+      "seconds": 180,
+      "at": 1
+    }
+  ],
+  "autoQuality": false,
+  "companion": "bahri",
+  "challengeBest": 11,
+  "bonus": [
+    "mail"
+  ],
+  "activities": [
+    "lantern"
+  ]
+}

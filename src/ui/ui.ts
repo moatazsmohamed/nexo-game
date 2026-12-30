@@ -202,6 +202,14 @@ export class Ui {
     else if (this.screen === 'pause') this.actions.resume()
   }
 
+  private renderSaveRecovery(): void {
+    const notice = this.q<HTMLElement>('.save-recovery')
+    notice.classList.toggle('is-hidden', !this.save.recovery)
+    const hold = this.q<HTMLElement>('.save-cloud-hold')
+    hold.classList.toggle('is-hidden', !(this.save.cloudRecoveryBlocked && !this.save.recovery && this.accounts.connected))
+    if (this.save.recovery) this.set('save-recovery-text', this.t('save.recovery.' + this.save.recovery))
+  }
+
   private setScreen(screen: Screen, restore?: ReturnFocus): void {
     this.stopNarration()
     const revision = ++this.screenRevision
@@ -237,7 +245,7 @@ export class Ui {
       this.toast(this.t('cue.gate'), 'info')
     } else if (screen === 'title') this.pendingGateText = false
     window.dispatchEvent(new CustomEvent('nexo:screenchange'))
-    if (screen === 'title') { this.recoveryNotice(null); this.renderTitle() }
+    if (screen === 'title') { this.recoveryNotice(null); this.renderTitle(); this.renderSaveRecovery() }
     if (screen === 'hero') this.renderHero()
     if (screen === 'heroes') this.renderHeroes()
     if (screen === 'map') this.renderMap()
@@ -719,7 +727,9 @@ export class Ui {
   bossLetter(fake: boolean, left: number, total: number, text: string): void {
     this.set('boss-left', this.t('boss.left', { n: this.i18n.n(left) }))
     this.q<HTMLElement>('.boss-bar i').style.transform = `scaleX(${left / total})`
-    this.toast(`${fake ? this.t('boss.fake') : this.t('boss.real')} — «${text}»`, fake ? 'xp' : 'info')
+    const lesson = BOSS.letters.find(letter => letter.text === text && letter.fake === fake)?.lesson
+    this.set('boss-feedback', `${fake ? this.t('boss.fake') : this.t('boss.real')} — «${text}» ${lesson ?? ''}`)
+    // Keep the last scenario and safe action visible in the HUD until the next touch.
   }
 
   showBossHud(on: boolean): void {
@@ -727,6 +737,7 @@ export class Ui {
     if (on) {
       this.set('boss-left', this.t('boss.left', { n: this.i18n.n(BOSS.letters.filter(l => l.fake).length) }))
       this.q<HTMLElement>('.boss-bar i').style.transform = 'scaleX(1)'
+      this.set('boss-feedback', this.t('boss.phase1.hint'))
     }
   }
 
@@ -903,8 +914,8 @@ export class Ui {
       texts.push(BOSS.intro)
     } else if (f.kind === 'boss-quiz') {
       const q = BOSS.quiz[f.at]
-      html = head(`${this.t('boss.phase2')} · ${this.t('boss.shield', { n: this.i18n.n(f.at) })}`, this.t('boss.title'), '🛡️')
-        + `<div class="boss-shield">${Array.from({ length: 3 }, (_, k) => `<i class="${k < f.at ? 'is-broken' : ''}">${ICON.shield}</i>`).join('')}</div><p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback" aria-live="polite"></div>`
+      html = head(`${this.t('boss.phase2')} · ${this.t('boss.shield', { n: this.i18n.n(f.at), total: this.i18n.n(BOSS.quiz.length) })}`, this.t('boss.title'), '🛡️')
+        + `<p class="d-note boss-retry-note">${this.t('boss.retryHint')}</p><div class="boss-shield" aria-hidden="true">${Array.from({ length: BOSS.quiz.length }, (_, k) => `<i class="${k < f.at ? 'is-broken' : ''}">${ICON.shield}</i>`).join('')}</div><p class="d-question"></p><div class="d-opts-slot"></div><div class="d-feedback" aria-live="polite"></div>`
       texts.push(q.q)
     } else if (f.kind === 'victory') {
       html = head(this.t('boss.phase3'), this.t('boss.win'), '🏆')
@@ -1220,8 +1231,15 @@ export class Ui {
     } else if (f.kind === 'boss-quiz') {
       f.ok = o.correct
       this.progress.answer(o.correct, -1)
-      fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}"><b>${this.answerState(o.correct)} ${o.correct ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="${o.correct ? 'flow-next' : 'flow-retry'}"><span>${o.correct ? (f.at >= 2 ? this.t('boss.phase3') : this.t('quiz.next')) : this.t('decision.retry')}</span></button></div>`
+      fb.innerHTML = `<div class="fb ${o.correct ? 'fb-right' : 'fb-wrong'}"><b>${this.answerState(o.correct)} ${o.correct ? this.t('decision.right') : this.t('decision.wrong')}</b><p></p></div><div class="d-actions"><button data-nav class="btn btn-primary" data-action="${o.correct ? 'flow-next' : 'flow-retry'}"><span>${o.correct ? (f.at >= BOSS.quiz.length - 1 ? this.t('boss.phase3') : this.t('quiz.next')) : this.t('decision.retry')}</span></button></div>`
       fb.querySelector('p')!.textContent = o.feedback
+      const guidance = document.createElement('p')
+      guidance.className = 'fb-tip boss-answer-guidance'
+      guidance.textContent = this.t(o.correct ? 'boss.correctHint' : 'boss.retryHint')
+      fb.querySelector('.fb')!.append(guidance)
+      if (o.correct) {
+        this.q('.boss-shield').children[f.at]?.classList.add('is-broken')
+      }
     }
     this.renderOptions(k)
     this.speak(o.feedback)
@@ -1577,6 +1595,21 @@ export class Ui {
       body.querySelector('.account-code small')!.textContent = this.t('account.code')
       body.querySelector('.account-code b')!.textContent = account.code
       body.querySelector('.d-note')!.textContent = this.t('account.codeHelp')
+      if (this.save.cloudRecoveryBlocked) {
+        const note = document.createElement('p')
+        note.className = 'd-note account-recovery'
+        note.setAttribute('role', 'status')
+        note.textContent = this.t(this.save.recovery ? 'account.recoveryLocalFirst' : 'account.recoveryRestore')
+        body.append(note)
+        if (!this.save.recovery) {
+          const restore = document.createElement('button')
+          restore.className = 'btn btn-small'
+          restore.dataset.nav = ''
+          restore.dataset.action = 'account-restore-recovery'
+          restore.textContent = this.t('account.recoveryButton')
+          body.append(restore)
+        }
+      }
       const [copy, out, del] = [...body.querySelectorAll<HTMLElement>('.d-actions button span')]
       copy.textContent = this.t('account.copy')
       out.textContent = this.t('account.signOut')
@@ -1591,7 +1624,7 @@ export class Ui {
       <label class="nick"><span></span><input data-nav class="account-code-input" type="text" maxlength="9" autocomplete="off" spellcheck="false"></label>
       <div class="d-actions"><button data-nav class="btn" data-action="account-signin"><span></span></button></div>`
     const notes = [...body.querySelectorAll<HTMLElement>('.d-note')]
-    notes[0].textContent = this.t('account.intro')
+    notes[0].textContent = this.t(this.save.recovery ? 'account.recoveryLocalFirst' : this.save.cloudRecoveryBlocked ? 'account.recoverySignIn' : 'account.intro')
     notes[1].textContent = this.t('account.orCode')
     const labels = [...body.querySelectorAll<HTMLElement>('.nick > span')]
     labels[0].textContent = this.t('account.nick')
@@ -1617,7 +1650,7 @@ export class Ui {
     if (nickname.length < 2) return this.accountError(this.t('account.nickname'))
     this.accountError('')
     const res = await this.accounts.create(nickname)
-    if (!res.ok) return this.accountError(this.t(res.error === 'offline' ? 'account.offline' : res.error === 'nickname' ? 'account.nickname' : 'account.notFound'))
+    if (!res.ok) return this.accountError(this.t(res.error === 'recovery' ? 'account.recoveryFailed' : res.error === 'offline' ? 'account.offline' : res.error === 'nickname' ? 'account.nickname' : 'account.notFound'))
     this.audio.play('badge')
     this.renderAccount()
     this.refreshAccountStatus()
@@ -1625,12 +1658,15 @@ export class Ui {
 
   private async signInAccount(): Promise<void> {
     const code = this.q<HTMLInputElement>('.account-code-input')?.value ?? ''
+    if (this.save.cloudRecoveryBlocked && !this.save.recovery && !window.confirm(this.t('account.recoveryConfirm'))) return
     this.accountError('')
+    const recoverySignIn = this.save.cloudRecoveryBlocked
     const res = await this.accounts.signIn(code)
     if (!res.ok) {
-      const key = res.error === 'bad_code' ? 'account.badCode' : res.error === 'not_found' ? 'account.notFound' : 'account.offline'
+      const key = res.error === 'recovery' ? 'account.recoveryFailed' : res.error === 'bad_code' ? 'account.badCode' : res.error === 'not_found' ? 'account.notFound' : 'account.offline'
       return this.accountError(this.t(key))
     }
+    if (recoverySignIn) { window.location.reload(); return }
     this.audio.play('badge')
     this.audio.play('level')
     this.renderAccount()
@@ -1642,7 +1678,7 @@ export class Ui {
     this.syncHeroSave()
     const account = this.accounts.account
     const el = this.root.querySelector('.account-status')
-    if (el) el.textContent = account ? account.nickname : this.t('account.none')
+    if (el) el.textContent = account ? account.nickname + (this.save.cloudRecoveryBlocked ? ' — ' + this.t('account.recoveryPaused') : '') : this.t('account.none')
     const hero = this.root.querySelector('.account-hero-label')
     if (hero) hero.textContent = account ? this.t('account.heroSignedIn', { name: account.nickname }) : this.t('account.create')
   }
@@ -1903,6 +1939,24 @@ export class Ui {
         break
       }
       case 'account': this.push('account',target); break
+      case 'account-restore-recovery':
+        if (window.confirm(this.t('account.recoveryConfirm'))) {
+          ;(target as HTMLButtonElement).disabled = true
+          void this.accounts.restoreRecovery().then(ok => {
+            if (ok) { window.location.reload(); return }
+            this.renderAccount()
+            this.refreshAccountStatus()
+            if (!ok) {
+              const notice = this.root.querySelector('.account-recovery')
+              if (notice) notice.textContent = this.t('account.recoveryFailed')
+            }
+          }).catch(() => {
+            this.renderAccount()
+            const notice = this.root.querySelector('.account-recovery')
+            if (notice) notice.textContent = this.t('account.recoveryFailed')
+          })
+        }
+        break
       case 'account-create': void this.createAccount(); break
       case 'account-signin': void this.signInAccount(); break
       case 'account-copy': {
@@ -1960,8 +2014,9 @@ export class Ui {
       case 'flow-next': this.flowNext(); break
       case 'flow-retry': {
         const f = this.flow
-        if (f && 'answered' in f) {
+        if (f && 'answered' in f && f.answered && (f.kind !== 'boss-quiz' || !f.ok)) {
           f.answered = false
+          if (f.kind === 'boss-quiz') f.ok = false
           this.q('.d-feedback').innerHTML = ''
           this.renderOptions(-1)
           requestAnimationFrame(() => this.navItems()[0]?.focus({ preventScroll: true }))
@@ -1977,7 +2032,15 @@ export class Ui {
         this.startFlow({ kind: 'quiz', island: this.lastQuizIsland, qs: spec.quiz.map((q, k) => ({ q, opts: shuffled(q.options, seed + k * 31) })), at: 0, correct: 0, shownAt: performance.now(), answered: false, speed: 0, untimed: this.save.data.untimedQuiz, missed: [] })
         break
       }
+      case 'save-recovery-accept':
+        if (this.save.acceptRecovery()) {
+          this.renderSaveRecovery()
+          this.refreshAccountStatus()
+          this.q<HTMLElement>('[data-action="play"]').focus()
+        } else this.set('save-recovery-text', this.t('save.recovery.failed'))
+        break
       case 'boss-go':
+        if (this.flow?.kind !== 'boss-intro' || !this.progress.bossOpen) break
         this.flow = null
         this.show('hud')
         this.showBossHud(true)
@@ -2192,6 +2255,11 @@ export class Ui {
     ${logo}
     <p class="tagline" data-i18n="game.tagline"></p>
     <div class="title-summary is-hidden"></div>
+    <p class="save-cloud-hold d-note is-hidden" role="status" data-i18n="account.recoveryRestore"></p>
+    <section class="save-recovery panel is-hidden" aria-label="" data-i18n-label="save.recovery.title">
+      <p data-slot="save-recovery-text" role="status"></p>
+      <button data-nav class="btn btn-small" data-action="save-recovery-accept"><span data-i18n="save.recovery.accept"></span></button>
+    </section>
     <nav class="menu">
       <button data-nav class="btn btn-primary" data-action="play"><span></span><small data-i18n="map.modeExplore"></small></button>
       <button data-nav class="btn" data-action="practice-title"><span><span data-i18n="challenge.practice.open"></span><br><small data-i18n="map.modePractice"></small></span></button>
@@ -2240,7 +2308,7 @@ export class Ui {
   <div class="hud-top-center">
     <div class="hud-compass"><span class="hud-compass-arrow">${ICON.arrow}</span><b data-slot="target"></b></div>
     <div class="journey-card is-hidden" aria-hidden="true"><small data-slot="journey-kicker"></small><b data-slot="journey-target"></b><div class="journey-progress"><span data-slot="journey-decisions"></span><span data-slot="journey-quiz"></span></div></div>
-    <div class="hud-boss"><b>😈 <span data-i18n="boss.phase1"></span></b><div class="boss-bar"><i></i></div><small data-slot="boss-left"></small></div>
+    <div class="hud-boss"><b>😈 <span data-i18n="boss.phase1"></span></b><div class="boss-bar"><i></i></div><small data-slot="boss-left"></small><span class="boss-feedback" data-slot="boss-feedback" role="status" aria-live="polite"></span></div>
   </div>
   <div class="hud-top-left">
     <button class="hud-btn" data-action="pause" data-i18n-label="hud.pause">${ICON.pause}</button>

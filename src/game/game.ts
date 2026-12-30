@@ -339,10 +339,13 @@ export class Game {
           this.cam.addShake(0.4)
         }
         this.hooks.bossLetter(l.fake, this.boss.fakesLeft, this.boss.fakesTotal, l.text)
-        if (l.fake && this.boss.fakesLeft === 0) {
-          this.bossPhase = false
-          this.hooks.bossPhaseDone()
-        }
+      }
+      // Boss.touch may pop several overlapping letters in one step. Transition only once.
+      if (this.boss.fakesLeft === 0) {
+        this.bossPhase = false
+        this.hooks.bossPhaseDone()
+        // The newly opened shield dialog owns input; do not open a nearby station in this step.
+        return
       }
     }
 

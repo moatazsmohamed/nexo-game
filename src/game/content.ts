@@ -43,7 +43,7 @@ export type Boss = {
   intro: string
   taunt: string
   finale: string
-  letters: { text: string; fake: boolean }[]
+  letters: { text: string; fake: boolean; lesson: string }[]
   quiz: Question[]
 }
 

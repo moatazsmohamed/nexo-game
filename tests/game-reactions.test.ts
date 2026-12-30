@@ -100,6 +100,23 @@ describe('owl gameplay reactions', () => {
     expect(state.player.teleport).toHaveBeenCalledWith(state.world.spawn)
   })
 
+  it('transitions once when two final boss letters overlap, without replacing the shield dialog with a station', () => {
+    state.bossPhase = true
+    state.hooks.bossLetter = vi.fn()
+    state.hooks.bossPhaseDone = vi.fn(() => { game.mode = 'dialog' })
+    const letter = { fake: true, text: 'Synthetic trap', mesh: { position: new THREE.Vector3(1, 2, 0) } }
+    state.boss = { touch: () => [letter, letter], fakesLeft: 0, fakesTotal: 6 }
+    state.world.stations = [{ kind: 'decision', island: 0, pos: new THREE.Vector3(1, 2, 0) }]
+    state.input.consume = (key: string) => key === 'interact'
+    game.step(1 / 60)
+    expect(state.hooks.bossLetter).toHaveBeenCalledTimes(2)
+    expect(state.hooks.bossPhaseDone).toHaveBeenCalledOnce()
+    expect(state.hooks.open).not.toHaveBeenCalled()
+    expect(game.mode).toBe('dialog')
+    game.step(1 / 60)
+    expect(state.hooks.bossPhaseDone).toHaveBeenCalledOnce()
+  })
+
   it('releases and restores attention around pause', () => {
     const pos = new THREE.Vector3(1, 2, 0)
     state.near = { pos }
