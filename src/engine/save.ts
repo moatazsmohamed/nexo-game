@@ -277,7 +277,18 @@ export class SaveStore {
   private recoveryRaw: string | null = null
   /** Remains set after local replacement, including reload, until explicit cloud reconciliation. */
   private recoveryHold = false
-  get cloudRecoveryBlocked(): boolean { return !!this.recovery || this.recoveryHold }
+  private lastStoredRaw: string | null = null
+  /** Changes only after an explicitly confirmed portable import. Async account requests use it to
+   * reject a response started before the new local record existed. */
+  private imports = 0
+  get importGeneration(): number { return this.imports }
+  get cloudRecoveryBlocked(): boolean {
+    if (this.recovery || this.recoveryHold) return true
+    try {
+      const current = decodeSave(this.storage?.getItem(SAVE_KEY) ?? null)
+      return !!current.recovery || current.data?.[LOCAL_RECOVERY_HOLD] === true
+    } catch { return false }
+  }
   /** Called after every write; the account sync layer hooks in here. */
   onChange: (() => void) | null = null
 
@@ -288,6 +299,7 @@ export class SaveStore {
     } catch {
       raw = null
     }
+    this.lastStoredRaw = raw
     const decoded = decodeSave(raw)
     this.recovery = decoded.recovery ?? null
     this.recoveryHold = decoded.data?.[LOCAL_RECOVERY_HOLD] === true
@@ -303,6 +315,7 @@ export class SaveStore {
 
   /** Replace the whole save, for a cloud save pulled from an account. */
   replace(data: SaveData): void {
+    if (this.cloudRecoveryBlocked) return
     // Companion is this device's cosmetic preference, not a progress reward to overwrite on sync.
     this.data = { ...data, companion: this.data.companion, keyboardBindings: this.data.keyboardBindings, untimedQuiz: this.data.untimedQuiz }
     this.write()
@@ -315,7 +328,9 @@ export class SaveStore {
     if (!this.recovery || !this.storage) return false
     try {
       if (this.storage.getItem(SAVE_KEY) !== this.recoveryRaw) return false
-      this.storage.setItem(SAVE_KEY, this.serializeLocal(this.data, true))
+      const raw = this.serializeLocal(this.data, true)
+      this.storage.setItem(SAVE_KEY, raw)
+      this.lastStoredRaw = raw
       this.recoveryHold = true
       this.recovery = null
       this.recoveryRaw = null
@@ -329,11 +344,43 @@ export class SaveStore {
   resolveCloudRecovery(data: SaveData): boolean {
     if (this.recovery || !this.recoveryHold || !this.storage) return false
     try {
-      const current = decodeSave(this.storage.getItem(SAVE_KEY)).data
-      if (current?.[LOCAL_RECOVERY_HOLD] !== true) return false
-      this.storage.setItem(SAVE_KEY, this.serializeLocal(data, false))
+      const current = this.storage.getItem(SAVE_KEY)
+      if (current !== this.lastStoredRaw || decodeSave(current).data?.[LOCAL_RECOVERY_HOLD] !== true) return false
+      const raw = this.serializeLocal(data, false)
+      this.storage.setItem(SAVE_KEY, raw)
+      this.lastStoredRaw = raw
       this.data = data
       this.recoveryHold = false
+      return true
+    } catch { return false }
+  }
+
+  /** Capture before opening/reading the file. Another tab or local edit invalidates confirmation. */
+  importCheckpoint(): { raw: string | null; data: SaveData } | null {
+    if (!this.storage) return null
+    try {
+      const raw = this.storage.getItem(SAVE_KEY)
+      if (raw !== this.lastStoredRaw) return null
+      return { raw, data: this.data }
+    } catch { return null }
+  }
+
+  /** Commit an already validated portable record only after explicit confirmation. Set a persistent
+   * local-only hold even on a guest device; never invoke onChange or auto-sync imported contents.
+   * Write failure leaves the original record and session untouched. */
+  importLocal(data: SaveData, checkpoint: { raw: string | null; data: SaveData }): boolean {
+    if (!this.storage || checkpoint.data !== this.data) return false
+    try {
+      if (this.storage.getItem(SAVE_KEY) !== checkpoint.raw || checkpoint.raw !== this.lastStoredRaw) return false
+      const raw = this.serializeLocal(data, true)
+      if (raw.length > MAX_LOCAL_SAVE_LENGTH) return false
+      this.storage.setItem(SAVE_KEY, raw)
+      this.lastStoredRaw = raw
+      this.data = data
+      this.recoveryHold = true
+      this.recovery = null
+      this.recoveryRaw = null
+      this.imports++
       return true
     } catch { return false }
   }
@@ -345,7 +392,16 @@ export class SaveStore {
   private write(): void {
     if (this.recovery) return
     try {
-      this.storage?.setItem(SAVE_KEY, this.serializeLocal(this.data))
+      if (!this.storage) return
+      const current = this.storage.getItem(SAVE_KEY)
+      // A stale tab must not erase an imported/held record. Reload or explicitly reconcile it.
+      if (current !== this.lastStoredRaw) {
+        const decoded = decodeSave(current)
+        if (this.recoveryHold || decoded.recovery || decoded.data?.[LOCAL_RECOVERY_HOLD] === true) return
+      }
+      const raw = this.serializeLocal(this.data)
+      this.storage.setItem(SAVE_KEY, raw)
+      this.lastStoredRaw = raw
     } catch {
       // Private browsing or quota: the game keeps working with in-memory settings.
     }

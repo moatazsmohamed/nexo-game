@@ -97,11 +97,13 @@ export class Accounts {
 
   async create(nickname: string): Promise<AccountResult> {
     if (this.save.recovery || (this.save.cloudRecoveryBlocked && this.state)) return { ok: false, error: 'recovery' }
+    const generation = this.save.importGeneration
     const res = await this.call('/api/accounts', { method: 'POST', body: JSON.stringify({ nickname }) })
     if (!res) return { ok: false, error: 'offline' }
     if (res.status === 400) return { ok: false, error: 'nickname' }
     if (!res.ok) return { ok: false, error: 'unknown' }
     const data = (await res.json()) as { nickname: string; token: string; code: string }
+    if (generation !== this.save.importGeneration) return { ok: false, error: 'recovery' }
     const account: Account = { nickname: data.nickname, token: data.token, code: data.code, rev: 0 }
     const persisted = this.keep(account)
     // This is a new account explicitly requested by the player, not an existing cloud save.
@@ -114,11 +116,13 @@ export class Accounts {
     if (this.save.recovery) return { ok: false, error: 'recovery' }
     const normalized = normalizeCode(code)
     if (normalized.length !== 8) return { ok: false, error: 'bad_code' }
+    const generation = this.save.importGeneration
     const res = await this.call('/api/accounts/session', { method: 'POST', body: JSON.stringify({ code: normalized }) })
     if (!res) return { ok: false, error: 'offline' }
     if (res.status === 404) return { ok: false, error: 'not_found' }
     if (!res.ok) return { ok: false, error: 'unknown' }
     const data = (await res.json()) as { nickname: string; token: string; code: string; save: string; rev: number }
+    if (generation !== this.save.importGeneration) return { ok: false, error: 'recovery' }
     const account: Account = { nickname: data.nickname, token: data.token, code: formatCode(data.code), rev: data.rev }
     if (this.save.cloudRecoveryBlocked) {
       // Explicit sign-in during local recovery restores valid cloud progress, never pushes the
@@ -139,9 +143,12 @@ export class Accounts {
   /** Pull the cloud save. Returns the save to apply, or null when there is nothing newer. */
   async pull(): Promise<SaveData | null> {
     if (!this.state || this.save.cloudRecoveryBlocked) return null
+    const current = this.state
+    const generation = this.save.importGeneration
     const res = await this.call('/api/progress', { method: 'GET' })
     if (!res || !res.ok) return null
     const data = (await res.json()) as { save: string; rev: number }
+    if (this.save.cloudRecoveryBlocked || this.state !== current || generation !== this.save.importGeneration) return null
     if (typeof data.rev === 'number' && data.rev > this.state.rev) {
       this.keep({ ...this.state, rev: data.rev })
       return parseSave(data.save ?? null)
@@ -154,10 +161,11 @@ export class Accounts {
   async restoreRecovery(): Promise<boolean> {
     if (!this.state || this.save.recovery || !this.save.cloudRecoveryBlocked) return false
     const account = this.state
+    const generation = this.save.importGeneration
     const res = await this.call('/api/progress', { method: 'GET' })
     if (!res?.ok || this.state !== account) return false
     const data = (await res.json()) as { save: string; rev: number }
-    if (!Number.isSafeInteger(data.rev) || data.rev < account.rev || !isRestorableCloudSave(data.save ?? null)) return false
+    if (generation !== this.save.importGeneration || this.state !== account || !Number.isSafeInteger(data.rev) || data.rev < account.rev || !isRestorableCloudSave(data.save ?? null)) return false
     if (!this.keep({ ...account, rev: data.rev })) return false
     return this.save.resolveCloudRecovery(parseSave(data.save))
   }
@@ -172,6 +180,7 @@ export class Accounts {
   async push(): Promise<boolean> {
     if (!this.state || this.pushing || this.save.cloudRecoveryBlocked) return false
     const current = this.state
+    const generation = this.save.importGeneration
     this.pushing = true
     try {
       const res = await this.call('/api/progress', {
@@ -184,6 +193,7 @@ export class Accounts {
       if (res.status === 409) return false
       if (!res.ok) return false
       const data = (await res.json()) as { rev: number }
+      if (this.state !== current || generation !== this.save.importGeneration || this.save.cloudRecoveryBlocked) return false
       this.keep({ ...current, rev: data.rev })
       return true
     } finally {
