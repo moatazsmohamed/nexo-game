@@ -73,6 +73,7 @@ try {
  await page.click('[data-pwa-update]')
  await page.waitForSelector('meta[name="nexo-update-test"]',{state:'attached',timeout:60000})
  await page.waitForSelector('[data-screen="title"].is-active',{timeout:60000})
+ await page.waitForFunction(()=>!!window.__game?.game,null,{timeout:60000})
  assert(await page.evaluate(()=>window.__game.save.data.companion==='robot' && window.__game.save.data.xp===55),'update lost save')
  out.cases.push('Explicit paused update installs new shell and retains save')
  await page.waitForFunction(async()=>(await caches.keys()).filter(n=>n.startsWith('nexo-precache-')).length===1,{timeout:10000})
