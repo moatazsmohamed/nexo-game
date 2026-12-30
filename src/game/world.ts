@@ -271,13 +271,6 @@ export class World {
     const gate = this.addQuizGate(gatePos, isl, toHub)
     this.stations.push({ kind: 'quiz', island: index, pos: gatePos.clone().setY(isl.top + 1), mesh: gate })
 
-    // Shields in a ring.
-    for (let s = 0; s < SHIELDS_PER_ISLAND; s += 1) {
-      const a = (s / SHIELDS_PER_ISLAND) * Math.PI * 2 + toHub + 0.4
-      const d = isl.r * (s % 2 ? 0.78 : 0.42)
-      this.shields.push({ island: index, index: s, pos: new THREE.Vector3(isl.x + Math.cos(a) * d, isl.top + 1.1, isl.z + Math.sin(a) * d) })
-    }
-
     // Golden letters on floating stepping stones beyond the far rim (a small jump challenge).
     for (let l = 0; l < LETTERS_PER_ISLAND; l += 1) {
       const a = toHub + Math.PI + (l - 1) * 0.8
@@ -303,7 +296,43 @@ export class World {
       const d = isl.r * (0.86 + random() * 0.06)
       this.addTree(isl.x + Math.cos(a) * d, isl.top, isl.z + Math.sin(a) * d, 0.8 + random() * 0.4, random, isl.id === 'privacy')
     }
+    // Choose shield spots only after the nearby landmark, station and tree
+    // colliders exist. Keep the original per-island indices (saved progress)
+    // and original coordinates whenever there is enough clearance.
+    this.placeShields(isl, index, toHub)
     void g
+  }
+
+  private placeShields(isl: IslandSpec, index: number, toHub: number): void {
+    const local: RAPIER.Collider[] = []
+    this.physics.world.forEachCollider(collider => {
+      const p = collider.translation()
+      if (Math.hypot(p.x - isl.x, p.z - isl.z) < isl.r + 4) local.push(collider)
+    })
+    // Player-sized clearance with modest extra horizontal margin. Probe above
+    // the walkable surface so neither the island floor nor the pickup itself
+    // is treated as an obstruction.
+    const probe = new RAPIER.Capsule(0.5, 0.46)
+    const rotation = { x: 0, y: 0, z: 0, w: 1 }
+    const occupied: THREE.Vector3[] = []
+    const clear = (p: THREE.Vector3) => !local.some(c => c.intersectsShape(probe, p, rotation)) &&
+      occupied.every(other => other.distanceToSquared(p) >= 1.4 * 1.4)
+    for (let s = 0; s < SHIELDS_PER_ISLAND; s += 1) {
+      const angle = (s / SHIELDS_PER_ISLAND) * Math.PI * 2 + toHub + 0.4
+      const original = s % 2 ? 0.78 : 0.42
+      let chosen: THREE.Vector3 | undefined
+      for (const radius of [original, 0.65, 0.78, 0.52, 0.36]) {
+        for (const offset of [0, 0.14, -0.14, 0.28, -0.28, 0.42, -0.42, 0.56, -0.56, 0.7, -0.7]) {
+          const a = angle + offset
+          const p = new THREE.Vector3(isl.x + Math.cos(a) * isl.r * radius, isl.top + 1.1, isl.z + Math.sin(a) * isl.r * radius)
+          if (clear(p)) { chosen = p; break }
+        }
+        if (chosen) break
+      }
+      if (!chosen) throw new Error('No safe shield spot for island ' + isl.id + ', index ' + s)
+      occupied.push(chosen)
+      this.shields.push({ island: index, index: s, pos: chosen })
+    }
   }
 
   private addBridge(from: THREE.Vector3, to: THREE.Vector3, random: () => number): void {

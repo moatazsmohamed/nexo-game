@@ -1,6 +1,6 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–61 were merged into main; 62–64 are candidates pending final acceptance and integration; 65–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–64 were merged into main; 65–67 are candidates pending final acceptance and integration; 68–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
@@ -191,12 +191,12 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 | 59 | Merged (PR #76; main aacaa643, CI 52615691623) | Optional title-screen jump/dash rehearsal observes actual player events, with localized restart/exit and safe reset; isolated from all progression, play-time and auto-quality save writes. |
 | 60 | Merged (PR #76; main aacaa643, CI 52615691623) | Real Ocean/Dolphin and Robot/Helper Bot colliders tested at four grazing angles each in portrait and landscape; center rays miss, sweep rays shorten the camera, including pending shake. |
 | 61 | Merged (PR #76; main aacaa643, CI 52615691623) | All five heroes and all ten outfits keep the same Rapier capsule; neutral feet/core geometry, grounded wall contact and accepted jump tested. Cosmetic hair, sleeves and accessories intentionally overhang. |
-| 62 | Candidate | Real rendered owl and robot perch-to-flight-to-perch transitions at low/medium/high quality; synthetic XP fixtures, finite poses and retained root. |
-| 63 | Candidate | Disarm still-connected controllers on interruption until neutral, keep keyboard fallback; browser disconnect/replacement with held input and fresh resume. |
-| 64 | Candidate | Three-second grounded stationary hub hint in Arabic/English, responsive to keyboard/controller/touch and hints preference; never overrides earlier tutorial or station prompts. |
-| 65 | Planned | Ensure visual objective beacon remains unobtrusive in proximity and reduced motion. |
-| 66 | Planned | Test every island traversal and return route using real movement, no teleport fixture. |
-| 67 | Planned | Verify collectable totals and bounds for each world layout. |
+| 62 | Merged (PR #77; main 43a6144f, CI 52652512531) | Real rendered owl and robot perch-to-flight-to-perch transitions at low/medium/high quality; synthetic XP fixtures, finite poses and retained root. |
+| 63 | Merged (PR #77; main 43a6144f, CI 52652512531) | Disarm still-connected controllers on interruption until neutral, keep keyboard fallback; browser disconnect/replacement with held input and fresh resume. |
+| 64 | Merged (PR #77; main 43a6144f, CI 52652512531) | Three-second grounded stationary hub hint in Arabic/English, responsive to keyboard/controller/touch and hints preference; never overrides earlier tutorial or station prompts. |
+| 65 | Candidate | Objective beacon within 3.4m keeps a smaller, stationary ground ring and hides stem/chevron; revised actual rendered near/far marker checks and reduced-motion regression. |
+| 66 | Candidate | Test all nine islands in each of five worlds through continuous actual Player/Rapier or game Input/Game.step movement, from hub to island and back; no position fixture or teleport; synthetic completed guest-save gate unlock only. |
+| 67 | Candidate | All five real world layouts have 72 shields and 27 letters per world with unique persistent indices, bounded positions, physical support and player-sized clearance; blocked shield placements relocated deterministically. |
 | 68 | Planned | Expand boss scenario feedback and retry guidance while preserving existing phase gates. |
 
 ### Batch 59–61 acceptance commands
@@ -209,6 +209,12 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 
 - `npm run test:hub-companion` runs the built site in genuine Chromium and isolated synthetic guest saves. The controller/pointer APIs are doubles, not physical hardware testing. Real keyboard and Arabic narrow mobile touch events cover idle help, movement, interruption, replacement and opt-out. XP is set explicitly in fixtures to drive the rendered owl/robot perch and flight transitions at all three quality settings; no earned progress or actual account is implied.
 - `npm test -- --reporter=dot` covers the stationary-hub gates and neutral recovery including keyboard fallback. `npm run build` covers typechecking, production build and PWA. `SAFETY_LAB_TIMED_ONLY=1 npm run test:safety-lab` retains original timed scoring checks. No dependency, license, production deployment or real account changes.
+
+### Batch 65–67 acceptance commands
+
+- `npm test -- --reporter=dot` runs actual Rapier traversals from spawn across every bridge out and back (45 routes); no fixture positioning; each frame displacement bounded. It also checks every layout collectible using collider support and capsule clearance, unique persistent IDs and horizontal/vertical bounds. Original shield positions are retained wherever clear; alternatives are deterministic, preserving saved indices.
+- `npm run test:traversal-collectibles` uses the built local Chromium site with narrow Arabic touch and English keyboard title interaction, actual Input/Game.step accelerated synthetic analog navigation, unchanged pre-collected ID and XP fixtures, and rendered beacon near/far checks in reduced motion. Synthetic unlocks let movement be tested independently of lesson completion; not a human real-time campaign, physical gamepad/device or native assistive technology test.
+- `npm run build` verifies TypeScript/production/PWA. `SAFETY_LAB_TIMED_ONLY=1 npm run test:safety-lab` preserves the existing timed challenge. No new dependencies, production deployment, real accounts or data, or licensing changes.
 
 ## Privacy, save integrity, offline (69–80)
 

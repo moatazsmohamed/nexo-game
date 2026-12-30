@@ -27,7 +27,8 @@
     "test:input-recovery": "node scripts/input-recovery-check.mjs",
     "test:station-routes": "node scripts/station-routes-check.mjs",
     "test:movement-practice": "node scripts/movement-practice-check.mjs",
-    "test:hub-companion": "node scripts/hub-companion-check.mjs"
+    "test:hub-companion": "node scripts/hub-companion-check.mjs",
+    "test:traversal-collectibles": "node scripts/traversal-collectibles-check.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
