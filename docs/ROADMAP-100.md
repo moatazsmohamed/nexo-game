@@ -1,6 +1,6 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–76 were merged into main; 77 and 79 are candidates pending acceptance and integration; 78 has a source-only partial review; 80–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–77 and 79 were merged into main (78 verified updates); 78 has a source-only partial review; 80–82 are candidates pending final integration; 83–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
@@ -228,17 +228,17 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 | 74 | Merged (PR #81; main 9dd39c43, CI 52800215887) | Safe in-memory save fallback, warning and sync pause when storage read/write fails; refuse overwrite of unread original and block update reload while unsaved. |
 | 75 | Merged (PR #81; main 9dd39c43, CI 52800215887) | Keep waiting worker across active quiz/practice, refuse delayed controller reload during lessons and preserve progress on explicit safe update. |
 | 76 | Merged (PR #81; main 9dd39c43, CI 52800215887) | Controlled cached production build offline practice, accurate quiz recap, explicit update and subsequent offline reopen with synthetic guest. |
-| 77 | Candidate | Verify real offline Arabic and English text, direction, rendered custom-font glyphs and loaded locale subsets across all five themes after controlled cached reopen. |
+| 77 | Merged (PR #82; main 5d52a72b, CI 52841796142) | Verify real offline Arabic and English text, direction, rendered custom-font glyphs and loaded locale subsets across all five themes after controlled cached reopen. |
 | 78 | Partial (not counted) | [Source-only review](account-retention-review.md) and actual Worker/D1 SQL through disposable SQLite. No production retention, provider backup/log expiry or deployed deletion policy verified. |
-| 79 | Candidate | Localized scope and one explicit confirmation; clear local run only, preserve language/hero/accessibility/settings/cosmetics/score board and account record, persist local-only hold. Cancel, quota, unreadable, stale-tab and async account guards. |
-| 80 | Planned | Audit dependency licenses and security advisories; no project license grant without owner evidence. |
+| 79 | Merged (PR #82; main 5d52a72b, CI 52841796142) | Localized scope and one explicit confirmation; clear local run only, preserve language/hero/accessibility/settings/cosmetics/score board and account record, persist local-only hold. Cancel, quota, unreadable, stale-tab and async account guards. |
+| 80 | Candidate | [Exact dependency and advisory audit](dependency-audit-2026-12-31.md) of both checked-in lockfiles; point-in-time results, package declarations and remaining artifact-level notices; no project license grant. |
 
 ## Teacher/guardian experience (81–88)
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
-| 81 | Planned | Add printable offline classroom lesson outline with no player identifiers. |
-| 82 | Planned | Create a non-scored group discussion mode with short fictional prompts. |
+| 81 | Candidate | Separate bilingual 30-minute classroom outline, offline cached and printable A4; no player report, identifiers or sign-in. |
+| 82 | Candidate | Six short fictional bilingual discussion prompts, shared verbally, reveal/hide a suggested safer habit; no scoring, timer, input, network or saved progression. |
 | 83 | Planned | Include clear suggested safety conversations and adult escalation guidance. |
 | 84 | Planned | Improve existing local progress-print layout for Arabic and English on A4. |
 | 85 | Planned | Explain score limitations and that the game does not verify practical competence. |
@@ -296,3 +296,9 @@ PR #81 merged normally to main `9dd39c43abdbf5905dea6e09aadd5e7c79532441`; [post
 - `npm test -- --reporter=dot`: 391 tests in 59 files (Node 24, including two SQLite cases); `npm run build` and TypeScript passed, 70 verified precached assets. Existing real timed Haku challenge retained the 5-second miss, specific lesson, 11/12 correct, 110 XP and achievement. All eight prior PWA checks passed including delayed/explicit update and offline reopen; prior cached offline practice/quiz recap and denied/quota regressions passed. Prior isolated connected recovery verified three mock GETs / zero writes, and separate quota-only one GET / zero writes.
 - Extra real 320×568 narrow-viewport check at 1.5 text scale: 171 measured action targets per locale (342 total), no horizontal overflow, overlapping controls or clipped action text; menu and practice navigation passed.
 - Test browser installed outside repo, no manifest/dependency or license changes. All fixtures synthetic, no production/manual deployment or real-account changes. Exact branch review and push/PR CI are prerequisites for integration; #78 must not be counted until remaining evidence exists.
+
+### Batch 80–82 candidate acceptance evidence
+
+- #80: [Dependency inventory and advisory snapshot](dependency-audit-2026-12-31.md); exact SHA-256 inputs, 94 package versions per checked-in lock, five version divergences; 48 installed declared license metadata and 46 platform-optional lock declarations, exact registry checks on five differing pnpm resolutions. Both official registry audit commands return zero known advisories at this check, not a security/compliance guarantee. No license grant, dependency or artifact changes. #78 remains partial; no production retention claim.
+- #81/#82: [Classroom usage and offline test](classroom-guide.md). Four 30-minute suggested teaching segments and six fictional topic cards in Arabic and English. Browser print action and normal print stylesheet scopes from both classroom and discussion, actual PDF output in both locales, 1 page A4 each, visually reviewed; a populated synthetic guide remains hidden and no identifiers printed. Real offline cached production build, account/save/hold/unrelated key unchanged; back/restart, all six prompts, reveal/hide, keyboard path, and disabled boundary controls. No learner answers, points, timer, ranking or network actions; two rejected background service-worker checks only in each 390px and 320px/150% text-scale test; narrow controls, no clipping/overlap/overflow. Existing connected reset fixture passed in Arabic (initially unheld) and English (previously held) with one initial synthetic GET total and no subsequent account writes or calls. Eight prior PWA checks passed.
+- Local npm and frozen pnpm installation/build, TypeScript, 394 tests in 60 files; PWA manifest verifies 70 precached files. Both locks unchanged. Existing timed challenge retained five-second miss, 11 correct, 110 XP and achievement on normal rerun. First run had a failed raw map-name assertion: pre-existing renderMap includes aria-hidden guardian initials until a lazy portrait paints, while its recommendation uses only the island name. Neither production map nor scoring logic was changed. A corrected semantic assertion excludes just decorative aria-hidden text; optional SAFETY_LAB_DELAY_PORTRAIT=1 delayed the local portrait chunk, reproduced the old raw-text failure condition, verified the actual recommended island and passed the entire original timed scoring regression. Additional offline/PWA validation reported separately on the candidate PR. The local fixture uses headless Chromium 158, not a device/printer/educator usability test. No real data, deployment, schema, license or dependency changes.

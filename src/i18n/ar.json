@@ -599,5 +599,22 @@
   "rescue.bridge": "الجسر",
   "rescue.returned": "رجعت لمكان آمن: {place}.",
   "rescue.follow": "لما تكون جاهز، اتبع البوصلة وعلامة الطريق.",
-  "rescue.explore": "خد لحظة وبص حواليك قبل ما تتحرك."
+  "rescue.explore": "خد لحظة وبص حواليك قبل ما تتحرك.",
+  "classroom.open": "درس ونقاش جماعي",
+  "classroom.title": "خطة درس للفصل",
+  "classroom.intro": "خطة درس مقترحة مدتها ٣٠ دقيقة من غير إنترنت، للمدرس أو ولي الأمر. عدّلها حسب المجموعة.",
+  "classroom.materials": "الأدوات: نسخة مطبوعة أو جهاز عليه نِكسو من غير إنترنت؛ مش محتاج حساب أو أسامي الطلبة أو بيانات شخصية.",
+  "classroom.minutes": "{n} دقايق",
+  "classroom.print": "اطبع خطة الدرس",
+  "classroom.footer": "الخطة فيها مواد تعليمية خيالية فقط؛ مش تقرير لاعب أو اختبار.",
+  "classroom.discussion": "ابدأ النقاش الجماعي",
+  "classroom.discussionTitle": "نقاش جماعي",
+  "classroom.discussionIntro": "اقرأوا موقف خيالي مع بعض وخدوا أدواركم في النقاش بصوتكم. مفيش نقاط أو وقت محدد أو ترتيب أو تسجيل للإجابات. ما تشاركوش بيانات شخصية.",
+  "classroom.position": "كارت {n} من {total}",
+  "classroom.reveal": "اعرض خلاصة النقاش",
+  "classroom.hide": "اخفي خلاصة النقاش",
+  "classroom.previous": "الكارت السابق",
+  "classroom.next": "الكارت التالي",
+  "classroom.restart": "ابدأ الكروت من الأول",
+  "classroom.takeaway": "عادة أأمن"
 }

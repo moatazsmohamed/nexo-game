@@ -757,3 +757,38 @@ html[dir='ltr'] .learn-list li { text-align: left; }
 .boss-feedback { max-width: 30rem; text-align: center; font-size: 0.8rem; line-height: 1.45; overflow-wrap: anywhere; }
 .save-recovery { max-width: 28rem; padding: 0.65rem; margin: 0.5rem auto; font-size: 0.8rem; line-height: 1.4; }
 .save-recovery p { margin: 0 0 0.4rem; }
+
+/* Classroom teaching material is an independent, no-player-data surface. */
+.classroom p, .discussion p { line-height: 1.6; overflow-wrap: anywhere; }
+.classroom-steps { padding-inline-start: 1.4em; margin: 0; }
+.classroom-steps li { margin-block: 0 1rem; padding-inline-start: .35rem; }
+.classroom-steps h3 { margin-block: 0 .35rem; font-size: 1.05em; }
+.classroom-steps p, .classroom-footer { margin: 0; }
+.discussion-card { display: grid; gap: .8rem; }
+.discussion-card > * { margin: 0; }
+.discussion-position { font-weight: 700; }
+.discussion-question { font-weight: 700; }
+.discussion-card [hidden] { display: none !important; }
+.discussion-card h3:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 4px; }
+/* Print the static outline only, including via the browser print shortcut from the
+   classroom or discussion screens. Never render the private guide/report behind it. */
+@media print {
+  #ui:is([data-active-screen='classroom'], [data-active-screen='discussion']) .screen-guide { display: none !important; }
+  #ui:is([data-active-screen='classroom'], [data-active-screen='discussion']) .screen.screen-classroom {
+    display: block !important; position: static; inset: auto; padding: 0;
+    opacity: 1; visibility: visible; background: #fff !important; backdrop-filter: none;
+  }
+  #ui:is([data-active-screen='classroom'], [data-active-screen='discussion']) .classroom {
+    display: block; width: 100%; max-width: none; height: auto; max-height: none; overflow: visible;
+    margin: 0; padding: 0; background: #fff !important; color: #161616 !important;
+    outline: 0; border: 0; box-shadow: none; clip-path: none; animation: none; transform: none;
+    font-size: 11pt; text-align: start;
+  }
+  #ui:is([data-active-screen='classroom'], [data-active-screen='discussion']) .classroom * {
+    color: #161616 !important; text-shadow: none; background: none !important;
+  }
+  #ui:is([data-active-screen='classroom'], [data-active-screen='discussion']) .classroom .menu { display: none !important; }
+  .classroom .modal-title { margin-block: 0 10pt; font-size: 20pt; line-height: 1.3; }
+  .classroom-steps li { break-inside: avoid; }
+  .classroom-steps, .classroom-footer { line-height: 1.5; }
+}
