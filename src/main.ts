@@ -349,6 +349,7 @@ async function boot(): Promise<void> {
             }
             if (g.mode === 'playing' && g.movementPractice) ui.setMovementPractice(g.movementPractice)
             else if (g.mode === 'playing') {
+              ui.setHubHelp(save.data.hints && g.hubHelpReady)
               ui.updateHud(g.compass(), g.world.islandAt(g.playerPosition), frameSeconds, g.journeyHud())
               playAcc += frameSeconds
               if (playAcc >= 10) {
