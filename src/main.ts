@@ -233,10 +233,18 @@ async function boot(): Promise<void> {
     trackStation: id => game?.trackStation(id) ?? false,
     emote: id => game?.playEmote(id),
     resetProgress: () => {
-      save.resetProgress()
+      if (!save.resetProgress()) return false
       game?.trackIsland(null)
       game?.restore()
+      game?.toTitle()
+      pendingStart = null
+      ui.setMovementPractice(null)
+      ui.showBossHud(false)
+      ui.refreshAccountStatus()
+      input.reset()
+      input.unlockPointer()
       ui.show('title')
+      return true
     },
   }, accounts)
   // 1/2/3 play the three short emotes. Typing in a name field never triggers them.

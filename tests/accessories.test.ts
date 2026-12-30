@@ -39,7 +39,8 @@ describe('accessories', () => {
     const broken = parseSave(JSON.stringify({ version: 2, accessories: 'sun' }))
     expect(broken.accessories).toEqual(defaultSave().accessories)
 
-    const store = new SaveStore({ getItem: () => null, setItem: () => {} } as unknown as Storage)
+    const mem = new Map<string, string>()
+    const store = new SaveStore({ getItem: k => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) })
     store.update({ accessories: { glasses: 'round', hat: 'cap' }, xp: 120 })
     store.resetProgress()
     expect(store.data.accessories).toEqual({ glasses: 'round', hat: 'cap' })

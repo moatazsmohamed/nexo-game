@@ -13,7 +13,8 @@ let save: SaveStore
 let progress: Progress
 
 beforeEach(() => {
-  save = new SaveStore(undefined)
+  const mem = new Map<string, string>()
+  save = new SaveStore({ getItem: k => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) })
   progress = new Progress(save)
   game = Object.create(Game.prototype)
   state = game

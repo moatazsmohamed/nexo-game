@@ -278,7 +278,7 @@ export class SaveStore {
   /** Remains set after local replacement, including reload, until explicit cloud reconciliation. */
   private recoveryHold = false
   private lastStoredRaw: string | null = null
-  /** Changes only after an explicitly confirmed portable import. Async account requests use it to
+  /** Changes only after an explicitly confirmed portable import or local reset. Async account requests use it to
    * reject a response started before the new local record existed. */
   private imports = 0
   private storageIssue = false
@@ -379,7 +379,7 @@ export class SaveStore {
     } catch { return null }
   }
 
-  /** Commit an already validated portable record only after explicit confirmation. Set a persistent
+  /** Commit an already validated local replacement (portable import or reset) after confirmation. Set a persistent
    * local-only hold even on a guest device; never invoke onChange or auto-sync imported contents.
    * Write failure leaves the original record and session untouched. */
   importLocal(data: SaveData, checkpoint: { raw: string | null; data: SaveData }): boolean {
@@ -429,10 +429,31 @@ export class SaveStore {
     return Object.hasOwn(this.data.islands, id) ? this.data.islands[id] : emptyIsland()
   }
 
-  /** Reset progress but keep settings. */
-  resetProgress(): void {
-    const d = defaultSave()
-    const s = this.data
-    this.update({ ...d, musicVolume: s.musicVolume, sfxVolume: s.sfxVolume, muted: s.muted, sensitivity: s.sensitivity, invertY: s.invertY, keyboardBindings: s.keyboardBindings, untimedQuiz: s.untimedQuiz, quality: s.quality, autoQuality: s.autoQuality, reducedMotion: s.reducedMotion, fontScale: s.fontScale, hints: s.hints, narration: s.narration, accessories: s.accessories, companion: s.companion, theme: s.theme, leaderboard: s.leaderboard })
+  /** Explicitly reset this browser's run, not the account or device preferences.
+   * Use the same checked, durable local write/hold as portable import: no onChange,
+   * no stale-tab overwrite, no in-flight account response replacing the newly reset record.
+   * An unreadable original requires its own recovery action; reset never discards it. */
+  resetProgress(): boolean {
+    if (this.recovery) return false
+    const checkpoint = this.importCheckpoint()
+    if (!checkpoint) return false
+    const fresh = defaultSave()
+    return this.importLocal({
+      ...checkpoint.data,
+      tutorialDone: fresh.tutorialDone,
+      playerName: fresh.playerName,
+      started: fresh.started,
+      xp: fresh.xp,
+      badges: fresh.badges,
+      islands: fresh.islands,
+      bossDone: fresh.bossDone,
+      legacyBossUnlocked: fresh.legacyBossUnlocked,
+      challengeBest: fresh.challengeBest,
+      bonus: fresh.bonus,
+      activities: fresh.activities,
+      playSeconds: fresh.playSeconds,
+      correct: fresh.correct,
+      answered: fresh.answered,
+    }, checkpoint)
   }
 }
