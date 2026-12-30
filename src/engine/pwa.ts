@@ -14,9 +14,9 @@ type PwaStatusMessage = {
   complete?: boolean
 }
 
-type PwaCopy = Record<PwaState | 'helpSecure' | 'helpIos' | 'helpBrowser' | 'helpInstall' | 'helpRetry' | 'helpPlaying' | 'installAction' | 'updateAction' | 'retryAction', string>
+type PwaCopy = Record<PwaState | 'helpSecure' | 'helpIos' | 'helpBrowser' | 'helpInstall' | 'helpRetry' | 'helpPlaying' | 'helpStorage' | 'installAction' | 'updateAction' | 'retryAction', string>
 
-type GameHook = { game?: { mode?: string } }
+type GameHook = { game?: { mode?: string }; save?: { localPersistenceUnavailable?: boolean; recovery?: unknown } }
 
 type PwaWindow = Window & {
   __game?: GameHook
@@ -36,7 +36,8 @@ const TEXT: Record<Locale, PwaCopy> = {
     helpBrowser: 'من قائمة المتصفح اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» لو الخيار ظاهر.',
     helpInstall: 'اضغط «تثبيت» لإضافة نِكسو للشاشة الرئيسية.',
     helpRetry: 'اضغط زر «إعادة المحاولة» مرة تانية لإعادة تنزيل الملفات.',
-    helpPlaying: 'وقّف اللعب أو ارجع لشاشة العنوان قبل تثبيت التحديث.',
+    helpPlaying: 'خلّص الدرس أو وقّف اللعب قبل تثبيت التحديث.',
+    helpStorage: 'التقدم الحالي مش محفوظ بأمان. احفظه أو نزّل نسخة خاصة من الإعدادات قبل ما تقفل اللعبة.',
     installAction: 'تثبيت اللعبة',
     updateAction: 'تثبيت التحديث',
     retryAction: 'إعادة المحاولة',
@@ -54,7 +55,8 @@ const TEXT: Record<Locale, PwaCopy> = {
     helpBrowser: 'Open the browser menu and choose “Install app” or “Add to Home Screen” when available.',
     helpInstall: 'Press “Install” to add NEXO to your home screen.',
     helpRetry: 'Press “Retry download” to try the download again.',
-    helpPlaying: 'Pause the game or return to the title screen before installing the update.',
+    helpPlaying: 'Finish the lesson or pause the game before installing the update.',
+    helpStorage: 'Current progress is not safely saved. Save it or download a private copy from Settings before closing the game.',
     installAction: 'Install game',
     updateAction: 'Install update',
     retryAction: 'Retry download',
@@ -66,6 +68,7 @@ let registration: ServiceWorkerRegistration | undefined
 let deferredPrompt: BeforeInstallPromptEvent | null = null
 let state: PwaState = 'checking'
 let updateRequested = false
+let reloadPending = false
 let transientNotice = ''
 
 function locale(): Locale {
@@ -87,7 +90,15 @@ function isSecureEnough(): boolean {
 }
 
 function isPlaying(): boolean {
-  return (window as PwaWindow).__game?.game?.mode === 'playing'
+  const mode = (window as PwaWindow).__game?.game?.mode
+  const screen = document.querySelector<HTMLElement>('#ui')?.dataset.activeScreen
+  // Title/map practice can run while the game is in attract mode.
+  return !mode || mode === 'playing' || mode === 'dialog' || screen === 'dialog' || screen === 'hud'
+}
+
+function unsafeStorage(): boolean {
+  const save = (window as PwaWindow).__game?.save
+  return Boolean(save?.localPersistenceUnavailable || save?.recovery)
 }
 
 function setDisabled(element: HTMLElement, disabled: boolean): void {
@@ -107,6 +118,7 @@ function helpText(): string {
   const copy = strings()
   if (state === 'unsupported') return isSecureEnough() ? copy.helpBrowser : copy.helpSecure
   if (state === 'error') return copy.helpRetry
+  if (state === 'update-available' && unsafeStorage()) return copy.helpStorage
   if (state === 'update-available' && isPlaying()) return copy.helpPlaying
   if (isIos()) return copy.helpIos
   if (deferredPrompt) return copy.helpInstall
@@ -148,7 +160,7 @@ export function refreshPwaUi(): void {
     setDisabled(node, !retryAvailable)
   })
 
-  const updateAvailable = isSecureEnough() && hasWaitingWorker() && !isPlaying() && state === 'update-available'
+  const updateAvailable = isSecureEnough() && (hasWaitingWorker() || reloadPending) && !isPlaying() && !unsafeStorage() && state === 'update-available'
   document.querySelectorAll<HTMLElement>('[data-pwa-update]').forEach(node => {
     node.textContent = copy.updateAction
     node.dataset.state = state
@@ -185,7 +197,7 @@ function watchWorker(worker: ServiceWorker): void {
 
 function applyWorkerStatus(message: PwaStatusMessage): void {
   if (message.complete === true && message.cachedCount === message.expectedCount) {
-    if (!hasWaitingWorker()) setState('ready')
+    if (!hasWaitingWorker() && !reloadPending) setState('ready')
   } else if (message.complete === false) {
     setState('error')
   }
@@ -279,14 +291,16 @@ async function installApp(): Promise<void> {
 
 async function activateUpdate(): Promise<void> {
   const waiting = registration?.waiting
-  if (!waiting) return
+  if (!waiting && !reloadPending) return
+  if (unsafeStorage()) { setState('update-available', strings().helpStorage); return }
   if (isPlaying()) {
     setState('update-available', strings().helpPlaying)
     return
   }
+  if (reloadPending) { reloadPending = false; window.location.reload(); return }
   updateRequested = true
   setState('updating')
-  waiting.postMessage({ type: 'SKIP_WAITING' })
+  waiting!.postMessage({ type: 'SKIP_WAITING' })
 }
 
 function bindDelegatedActions(): void {
@@ -331,6 +345,9 @@ function bindDelegatedActions(): void {
   navigator.serviceWorker?.addEventListener('controllerchange', () => {
     if (!updateRequested) return
     updateRequested = false
+    // A player may have resumed or opened a lesson while activation was pending.
+    // Never reload that lesson; wait for a fresh explicit click when safe.
+    if (isPlaying() || unsafeStorage()) { reloadPending = true; setState('update-available'); return }
     window.location.reload()
   })
 }

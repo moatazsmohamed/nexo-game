@@ -8,7 +8,8 @@ import { bossUnlocked, islandUnlocked, totalStars } from '../src/game/rules'
 import { distToSegment, placesFor } from '../src/game/layouts'
 
 function newProgress(doneCount = 0): Progress {
-  const save = new SaveStore(undefined)
+  let raw: string | null = null
+  const save = new SaveStore({getItem:()=>raw,setItem:(_key,value)=>{raw=value}})
   save.replace({ ...defaultSave(), islands: Object.fromEntries(ISLANDS.slice(0, doneCount).map(i => [i.id, { ...emptyIsland(), done: true }])) })
   return new Progress(save)
 }

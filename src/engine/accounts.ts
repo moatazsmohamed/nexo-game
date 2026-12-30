@@ -7,7 +7,7 @@
  * Everything here fails soft: the game plays offline exactly as before.
  */
 import type { SaveData, SaveStore } from './save'
-import { isRestorableCloudSave, parseSave, progressScore } from './save'
+import { browserStorage, isRestorableCloudSave, parseSave, progressScore } from './save'
 
 export const ACCOUNT_KEY = 'nexo.account'
 export const ACCOUNTS_API: string = ((import.meta.env?.VITE_ACCOUNTS_API as string | undefined) ?? '').replace(/\/+$/, '')
@@ -45,11 +45,11 @@ export class Accounts {
 
   constructor(
     private readonly save: SaveStore,
-    private readonly storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = globalThis.localStorage,
+    private readonly storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = browserStorage(),
     private readonly api: string = ACCOUNTS_API,
   ) {
     try {
-      const raw = this.storage.getItem(ACCOUNT_KEY)
+      const raw = this.storage?.getItem(ACCOUNT_KEY)
       if (raw) {
         const parsed = JSON.parse(raw) as Account
         if (parsed && typeof parsed.token === 'string' && parsed.token.length === 64) this.state = parsed
@@ -70,6 +70,7 @@ export class Accounts {
   private keep(account: Account | null): boolean {
     this.state = account
     try {
+      if (!this.storage) return false
       if (account) this.storage.setItem(ACCOUNT_KEY, JSON.stringify(account))
       else this.storage.removeItem(ACCOUNT_KEY)
       return true
@@ -96,7 +97,7 @@ export class Accounts {
   }
 
   async create(nickname: string): Promise<AccountResult> {
-    if (this.save.recovery || (this.save.cloudRecoveryBlocked && this.state)) return { ok: false, error: 'recovery' }
+    if (this.save.localPersistenceUnavailable || this.save.recovery || (this.save.cloudRecoveryBlocked && this.state)) return { ok: false, error: 'recovery' }
     const generation = this.save.importGeneration
     const res = await this.call('/api/accounts', { method: 'POST', body: JSON.stringify({ nickname }) })
     if (!res) return { ok: false, error: 'offline' }
@@ -113,7 +114,7 @@ export class Accounts {
   }
 
   async signIn(code: string): Promise<AccountResult> {
-    if (this.save.recovery) return { ok: false, error: 'recovery' }
+    if (this.save.localPersistenceUnavailable || this.save.recovery) return { ok: false, error: 'recovery' }
     const normalized = normalizeCode(code)
     if (normalized.length !== 8) return { ok: false, error: 'bad_code' }
     const generation = this.save.importGeneration

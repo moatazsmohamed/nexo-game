@@ -213,6 +213,7 @@ export class Ui {
     notice.classList.toggle('is-hidden', !this.save.recovery)
     const hold = this.q<HTMLElement>('.save-cloud-hold')
     hold.classList.toggle('is-hidden', !(this.save.cloudRecoveryBlocked && !this.save.recovery && this.accounts.connected))
+    this.q<HTMLElement>('.save-storage-warning').classList.toggle('is-hidden', !this.save.localPersistenceUnavailable)
     if (this.save.recovery) this.set('save-recovery-text', this.t('save.recovery.' + this.save.recovery))
   }
 
@@ -1580,6 +1581,7 @@ export class Ui {
   }
 
   private privacyKey(): string {
+    if (this.save.localPersistenceUnavailable) return 'guide.privacyUnavailable'
     if (this.save.recovery) return 'guide.privacyRecovery'
     if (!accountsReady()) return this.save.cloudRecoveryBlocked ? 'guide.privacyHeldLocal' : 'guide.privacy'
     if (this.save.cloudRecoveryBlocked) return 'guide.privacyHeld'
@@ -2338,6 +2340,7 @@ export class Ui {
     ${logo}
     <p class="tagline" data-i18n="game.tagline"></p>
     <div class="title-summary is-hidden"></div>
+    <p class="save-storage-warning d-note is-hidden" role="status" data-i18n="guide.privacyUnavailable"></p>
     <p class="save-cloud-hold d-note is-hidden" role="status" data-i18n="account.recoveryRestore"></p>
     <section class="save-recovery panel is-hidden" aria-label="" data-i18n-label="save.recovery.title">
       <p data-slot="save-recovery-text" role="status"></p>
