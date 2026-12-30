@@ -167,8 +167,14 @@ export class Accounts {
     if (!res?.ok || this.state !== account) return false
     const data = (await res.json()) as { save: string; rev: number }
     if (generation !== this.save.importGeneration || this.save.localPersistenceUnavailable || this.state !== account || !Number.isSafeInteger(data.rev) || data.rev < account.rev || !isRestorableCloudSave(data.save ?? null)) return false
-    if (!this.keep({ ...account, rev: data.rev })) return false
-    return this.save.resolveCloudRecovery(parseSave(data.save))
+    // This is an already-connected account: commit the validated local cloud copy first.
+    // A quota error must not advance either the in-memory or durable revision. If only the
+    // subsequent account metadata write fails, the restored local copy still equals the
+    // cloud record; keep() retains the new revision for this session and the old durable
+    // revision remains protected by the server's normal conflict check on reload.
+    if (!this.save.resolveCloudRecovery(parseSave(data.save))) return false
+    this.keep({ ...account, rev: data.rev })
+    return true
   }
 
   /** Queue a push; the game saves often, so pushes are debounced and never block play. */

@@ -87,4 +87,50 @@ describe('synthetic unavailable browser storage', () => {
     } finally { vi.unstubAllGlobals() }
   })
 
+  it.each(['local-save','account-metadata'] as const)('handles late setItem failure on %s without advancing the wrong revision', async target => {
+    const values=new Map([[SAVE_KEY,'broken'],[ACCOUNT_KEY,JSON.stringify({nickname:'Synthetic',code:'AAAA-BBBB',token:'x'.repeat(64),rev:7})]])
+    let quota=false
+    const storage={
+      getItem:(k:string)=>values.get(k)??null,
+      setItem:(k:string,v:string)=>{
+        if(quota&&k===(target==='local-save'?SAVE_KEY:ACCOUNT_KEY))throw new DOMException('fixture quota','QuotaExceededError')
+        values.set(k,v)
+      },
+      removeItem:(k:string)=>{values.delete(k)}
+    }
+    const save=new SaveStore(storage)
+    expect(save.acceptRecovery()).toBe(true)
+    save.update({xp:999})
+    const before=values.get(SAVE_KEY)
+    const account=new Accounts(save,storage,'http://127.0.0.1:1')
+    const fetcher=vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({rev:8,save:JSON.stringify({...defaultSave(),xp:120})})))
+    vi.stubGlobal('fetch',fetcher)
+    try {
+      quota=true
+      const ok=await account.restoreRecovery()
+      expect(JSON.parse(values.get(ACCOUNT_KEY)!).rev).toBe(7)
+      if(target==='local-save'){
+        expect(ok).toBe(false)
+        expect(save.data.xp).toBe(999)
+        expect(values.get(SAVE_KEY)).toBe(before)
+        expect(account.account?.rev).toBe(7)
+        expect(save.cloudRecoveryBlocked).toBe(true)
+        expect(await account.push()).toBe(false)
+      } else {
+        expect(ok).toBe(true)
+        expect(save.data.xp).toBe(120)
+        expect(new SaveStore(storage).data.xp).toBe(120)
+        expect(account.account?.rev).toBe(8)
+        // Old durable revision is still the same identity. On reload the server's
+        // compare-and-set rejects an outdated push; a fresh GET can reconcile.
+        const fresh=new Accounts(new SaveStore(storage),storage,'http://127.0.0.1:1')
+        expect(fresh.account?.rev).toBe(7)
+        fetcher.mockResolvedValueOnce(new Response(JSON.stringify({rev:8}),{status:409}))
+        expect(await fresh.push()).toBe(false)
+        expect(JSON.parse(fetcher.mock.calls[1][1].body).rev).toBe(7)
+      }
+      expect(fetcher.mock.calls[0][1].method).toBe('GET')
+    } finally { vi.unstubAllGlobals() }
+  })
+
 })

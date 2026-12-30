@@ -366,7 +366,7 @@ export class SaveStore {
       this.data = data
       this.recoveryHold = false
       return true
-    } catch { return false }
+    } catch { this.storageIssue = true; return false }
   }
 
   /** Capture before opening/reading the file. Another tab or local edit invalidates confirmation. */
