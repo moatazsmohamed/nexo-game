@@ -276,3 +276,27 @@ describe('controller recovery lifecycle', () => {
     expect(unavailable).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('interrupted connected controller', () => {
+  it('requires neutral after blur, with keyboard available during recovery', () => {
+    const p = pads[0]!
+    button(p, 0, true); button(p, 9, true); button(p, 15, true)
+    ;(p.axes as number[])[2] = 0.8
+    input.update()
+    expect(input.held('jump')).toBe(true)
+    emit('blur')
+    input.update()
+    expect(input.move).toEqual({x:0,y:0})
+    expect(input.consume('jump')).toBe(false)
+    expect(input.consume('pause')).toBe(false)
+    expect(input.takeLook()).toEqual({x:0,y:0})
+    key('keydown','KeyW'); input.update()
+    expect(input.move.y).toBe(1)
+    key('keyup','KeyW')
+    button(p,0,false); button(p,9,false); button(p,15,false)
+    ;(p.axes as number[])[2]=0
+    input.update()
+    button(p,0,true); input.update()
+    expect(input.consume('jump')).toBe(true)
+  })
+})

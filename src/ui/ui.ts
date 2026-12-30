@@ -107,6 +107,7 @@ export class Ui {
   private screenRevision = 0
   private hudCache = new Map<string, string>()
   private hintKey: Hint | null = null
+  private hubHelp = false
   private navRepeat = 0
   private lastMethod = ''
   private flow: Flow | null = null
@@ -204,7 +205,10 @@ export class Ui {
   private setScreen(screen: Screen, restore?: ReturnFocus): void {
     this.stopNarration()
     const revision = ++this.screenRevision
-    if (this.screen === 'hud' && screen !== 'hud') this.input.reset()
+    if (this.screen === 'hud' && screen !== 'hud') {
+      this.input.reset()
+      this.setHubHelp(false)
+    }
     this.screen = screen
     const overHud = screen === 'pause' || (screen === 'dialog' && !this.stack.includes('title')) || ((screen === 'settings' || screen === 'map') && this.stack.includes('pause')) || (screen === 'map' && this.stack.includes('hud'))
     for (const el of this.root.querySelectorAll<HTMLElement>('[data-screen]')) {
@@ -667,11 +671,28 @@ export class Ui {
     this.q('[data-key-status]').textContent = this.t(next ? 'controls.keysSaved' : 'controls.keysConflict')
   }
 
+  /** Uses the existing hint surface, never a modal, score event or saved preference. */
+  setHubHelp(ready: boolean): void {
+    if (this.hubHelp === ready) return
+    this.hubHelp = ready
+    this.renderHint()
+  }
+
   private renderHint(): void {
     const el = this.q('.hint')
     const hint = this.hintKey
+    const help = this.hubHelp && this.save.data.hints && (!hint || hint === 'explore')
+    if (help) {
+      const method = this.input.method
+      const key = method === 'gamepad' ? 'Y' : keyLabel(this.save.data.keyboardBindings.interact)
+      el.querySelector('span')!.textContent = this.t('hubHelp.' + method, { key })
+      el.classList.add('is-active')
+      el.setAttribute('aria-hidden', 'false')
+      return
+    }
     if (!hint) {
       el.classList.remove('is-active')
+      el.setAttribute('aria-hidden', 'true')
       return
     }
     const method = this.input.method
@@ -679,6 +700,7 @@ export class Ui {
     const key = hint === 'explore' ? 'hint.explore' : `hint.${hint}.${method}`
     el.querySelector('span')!.innerHTML = this.t(key, { keys: this.moveGlyph(), stick: hint === 'look' ? GLYPH.gamepad.stickR : GLYPH.gamepad.keys, key: jump })
     el.classList.add('is-active')
+    el.setAttribute('aria-hidden', 'false')
   }
 
   private bannerTimer = 0
@@ -2240,7 +2262,7 @@ export class Ui {
   <div class="owl-bubble" role="status"><span data-companion-face></span><div><b data-i18n="owl.name"></b><p class="owl-text"></p></div></div>
   <div class="toasts" role="status" aria-live="polite"></div>
   <div class="banner"></div>
-  <div class="hint"><span></span></div>
+  <div class="hint" role="status" aria-live="polite" aria-hidden="true"><span></span></div>
   <div class="touch" role="group" data-i18n-label="controls.touchGroup" aria-describedby="touch-directions">
     <div class="touch-stick" aria-hidden="true"><i></i></div>
     <span class="touch-look-label" data-i18n="controls.touchLook"></span>

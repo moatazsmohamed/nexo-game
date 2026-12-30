@@ -1,6 +1,6 @@
 # NEXO — 100 verifiable updates
 
-This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–55 were merged into main; 56–58 are candidates pending final acceptance and integration; 59–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
+This is a numbered engineering roadmap, not a claim of 100 shipped features. The baseline is the existing nine-island bilingual 3D PWA, not a blank application. Updates 1–61 were merged into main; 62–64 are candidates pending final acceptance and integration; 65–100 remain planned. An item is complete only when its acceptance evidence exists. Production verification and source/asset licensing are independent of code integration.
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
@@ -188,12 +188,12 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 | 56 | Merged (PR #75; main 18993d40, CI 52572939651) | Every named physical station is listed with eligibility and its real world route; optional tracking does not alter progress. |
 | 57 | Merged (PR #75; main 18993d40, CI 52572939651) | All bridge approaches retain the return marker until the solid hub; synthetic position fixtures and real rendered beacon checks, distinct from full traversal #66. |
 | 58 | Merged (PR #75; main 18993d40, CI 52572939651) | Localized static-friendly recovery notice naming the checkpoint area, route hint, stale input cleared; no scoring changes. |
-| 59 | Candidate | Optional title-screen jump/dash rehearsal observes actual player events, with localized restart/exit and safe reset; isolated from all progression, play-time and auto-quality save writes. |
-| 60 | Candidate | Real Ocean/Dolphin and Robot/Helper Bot colliders tested at four grazing angles each in portrait and landscape; center rays miss, sweep rays shorten the camera, including pending shake. |
-| 61 | Candidate | All five heroes and all ten outfits keep the same Rapier capsule; neutral feet/core geometry, grounded wall contact and accepted jump tested. Cosmetic hair, sleeves and accessories intentionally overhang. |
-| 62 | Planned | Verify companion animation transitions at every quality level. |
-| 63 | Planned | Add gamepad reconnection and interrupted-input journey regression. |
-| 64 | Planned | Add optional stationary hub interaction help for new players. |
+| 59 | Merged (PR #76; main aacaa643, CI 52615691623) | Optional title-screen jump/dash rehearsal observes actual player events, with localized restart/exit and safe reset; isolated from all progression, play-time and auto-quality save writes. |
+| 60 | Merged (PR #76; main aacaa643, CI 52615691623) | Real Ocean/Dolphin and Robot/Helper Bot colliders tested at four grazing angles each in portrait and landscape; center rays miss, sweep rays shorten the camera, including pending shake. |
+| 61 | Merged (PR #76; main aacaa643, CI 52615691623) | All five heroes and all ten outfits keep the same Rapier capsule; neutral feet/core geometry, grounded wall contact and accepted jump tested. Cosmetic hair, sleeves and accessories intentionally overhang. |
+| 62 | Candidate | Real rendered owl and robot perch-to-flight-to-perch transitions at low/medium/high quality; synthetic XP fixtures, finite poses and retained root. |
+| 63 | Candidate | Disarm still-connected controllers on interruption until neutral, keep keyboard fallback; browser disconnect/replacement with held input and fresh resume. |
+| 64 | Candidate | Three-second grounded stationary hub hint in Arabic/English, responsive to keyboard/controller/touch and hints preference; never overrides earlier tutorial or station prompts. |
 | 65 | Planned | Ensure visual objective beacon remains unobtrusive in proximity and reduced motion. |
 | 66 | Planned | Test every island traversal and return route using real movement, no teleport fixture. |
 | 67 | Planned | Verify collectable totals and bounds for each world layout. |
@@ -204,6 +204,11 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 - `npm run test:movement-practice` uses a built local application and genuine Chromium keyboard/touch input for the Arabic and English drill. The opt-in mode does not award XP, mutate islands/tutorial completion, update expedition time, auto-quality settings or send score changes. Restart and fall reset only temporary motion and clear pending input; exiting returns to title. Synthetic fall position is explicitly a recovery fixture, not true island traversal (#66).
 - `npm test -- --reporter=dot` includes the real themed camera obstacle regressions and all five avatar-model / Rapier collider parity cases. Camera tests use the actual themed scene and collider, including eight grazing orientations/aspect combinations in each world; avatar tests use real floor/wall contact and jump, validating the neutral core rather than claiming all animated ornaments fit the collision shape.
 - `npm run build` covers TypeScript, production and PWA. `SAFETY_LAB_TIMED_ONLY=1 npm run test:safety-lab` preserves the original timed challenge regression. These are browser emulation/synthetic fixtures, not physical device, native assistive technology, production, real account or deployment validation. No new project dependency or license change.
+
+### Batch 62–64 acceptance commands
+
+- `npm run test:hub-companion` runs the built site in genuine Chromium and isolated synthetic guest saves. The controller/pointer APIs are doubles, not physical hardware testing. Real keyboard and Arabic narrow mobile touch events cover idle help, movement, interruption, replacement and opt-out. XP is set explicitly in fixtures to drive the rendered owl/robot perch and flight transitions at all three quality settings; no earned progress or actual account is implied.
+- `npm test -- --reporter=dot` covers the stationary-hub gates and neutral recovery including keyboard fallback. `npm run build` covers typechecking, production build and PWA. `SAFETY_LAB_TIMED_ONLY=1 npm run test:safety-lab` retains original timed scoring checks. No dependency, license, production deployment or real account changes.
 
 ## Privacy, save integrity, offline (69–80)
 

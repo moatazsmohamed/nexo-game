@@ -158,6 +158,9 @@ export class Input {
     this.keys.clear()
     this.held_.clear()
     this.pressed_.clear()
+    // Blurring, pausing or rescuing can interrupt a still-connected controller.
+    // Require a neutral sample before admitting its held sticks or buttons again.
+    if (this.padIndex >= 0) this.padRecovery = true
   }
 
   private resetPad(): void {

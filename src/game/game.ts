@@ -72,6 +72,7 @@ export class Game {
   private time = 0
   private practiceStage: MovementPracticeStage | null = null
   private practiceRecovered = false
+  private hubIdle = 0
   private tutorial: Hint | null = null
   private tutorialLook = 0
   private tutorialStart = new THREE.Vector3()
@@ -153,6 +154,7 @@ export class Game {
     this.fx.clear()
     this.practiceStage = null
     this.practiceRecovered = false
+    this.hubIdle = 0
     this.player.teleport(this.world.spawn)
     this.player.facing = 0
     this.cam.pitch = 0.35
@@ -201,6 +203,7 @@ export class Game {
   }
 
   pause(): void {
+    this.hubIdle = 0
     if (this.mode === 'playing') this.mode = 'paused'
     this.owl.setAttention(null)
   }
@@ -208,6 +211,7 @@ export class Game {
   resume(): void {
     if (this.mode !== 'paused' && this.mode !== 'dialog') return
     this.mode = 'playing'
+    this.hubIdle = 0
     this.owl.setAttention(this.near?.pos ?? null)
     this.input.endFrame()
     this.input.takeLook()
@@ -216,6 +220,7 @@ export class Game {
   toTitle(): void {
     if (this.practiceStage) this.resetPracticePosition(false)
     this.mode = 'attract'
+    this.hubIdle = 0
     this.practiceStage = null
     this.practiceRecovered = false
     this.trackedStation = null
@@ -394,10 +399,31 @@ export class Game {
       // Recovery never moves or rewards the player beyond the existing safe checkpoint.
       // Discard held/queued input so a missed jump doesn't immediately repeat.
       this.input.reset()
+      this.hubIdle = 0
       this.hooks.rescued?.(this.world.islandAt(safe), Math.hypot(safe.x - HUB.x, safe.z - HUB.z) <= HUB.r, !!this.target(safe))
     }
 
     this.updateTutorial(pos)
+    this.updateHubHelp(dt, pos, jumpPressed || dashPressed || interactPressed)
+  }
+
+  /** Optional help only while standing safely on the plaza, not on a bridge or near a station. */
+  get hubHelpReady(): boolean {
+    return this.mode === 'playing' && !this.practiceStage && !this.bossPhase && this.hubIdle >= 3
+  }
+
+  private updateHubHelp(dt: number, pos: THREE.Vector3, actionPressed: boolean): void {
+    const standingOnHub = this.player.grounded && Math.hypot(pos.x - HUB.x, pos.z - HUB.z) < HUB.r - 0.8
+      && Math.abs(pos.y - (HUB.top + CONFIG.player.radius + CONFIG.player.halfHeight)) < 0.6
+    const still = Math.hypot(this.player.velocity.x, this.player.velocity.z) < 0.15
+      && Math.hypot(this.input.move.x, this.input.move.y) < 0.05
+      && !this.player.dashing && !actionPressed
+    const tutorialAllowsHelp = this.tutorial === null || this.tutorial === 'explore'
+    if (this.mode !== 'playing' || this.practiceStage || this.bossPhase || !standingOnHub || !still || this.near || !tutorialAllowsHelp) {
+      this.hubIdle = 0
+      return
+    }
+    this.hubIdle = Math.min(3, (this.hubIdle || 0) + dt)
   }
 
   render(alpha: number, frameSeconds: number): void {
