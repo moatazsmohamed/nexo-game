@@ -13,6 +13,7 @@ import { ACTIVITY_THEME, activityStationId, islandStationId } from '../game/stat
 import { practiceSelection, recordPracticeMiss, type PracticeMiss } from '../game/practice-review'
 import { quizReview, type QuizReview } from '../game/quiz-review'
 import { islandReference } from '../game/island-reference'
+import { CLASSROOM_STEPS, CLASSROOM_PROMPTS } from '../game/classroom'
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
 import { ACTIVITIES, cardAnswer, cardView, CARD_ACTIVITIES, isCardActivity, isEnding, LANTERN, otherEnding } from '../game/activities'
 import { COMPANIONS, getCompanion, isCompanionId, type CompanionId } from '../game/companions'
@@ -26,7 +27,7 @@ import { challengeUnlocked, challengeXp, formatClock, islandStars, levelInfo, qu
 import { THEME_ORDER, THEMES } from '../game/themes'
 import type { Station } from '../game/world'
 
-export type Screen = 'boot' | 'title' | 'hero' | 'hud' | 'pause' | 'settings' | 'heroes' | 'map' | 'guide' | 'dialog' | 'account' | 'app' | 'companions'
+export type Screen = 'boot' | 'title' | 'hero' | 'hud' | 'pause' | 'settings' | 'heroes' | 'map' | 'guide' | 'dialog' | 'account' | 'app' | 'companions' | 'classroom' | 'discussion'
 
 export type UiActions = {
   /** Play a short emote on the hero (wave, cheer, spin). */
@@ -115,6 +116,8 @@ export class Ui {
   private practicePool: number[] = []
   private mapReview: { island: number; kind: 'decision' | 'quiz' } | null = null
   private mapHintDismissed = false
+  private discussionIndex = 0
+  private discussionRevealed = false
   private queue: Flow[] = []
   private owlTimer = 0
   private owlIdle = 18
@@ -257,6 +260,8 @@ export class Ui {
     if (screen === 'heroes') this.renderHeroes()
     if (screen === 'map') this.renderMap()
     if (screen === 'guide') this.renderGuide()
+    if (screen === 'classroom') this.renderClassroom()
+    if (screen === 'discussion') { this.discussionIndex = 0; this.discussionRevealed = false; this.renderDiscussion() }
     if (screen === 'settings') this.refreshSettings()
     if (screen === 'account') this.renderAccount()
     if (screen === 'companions') this.renderCompanions()
@@ -1506,6 +1511,45 @@ export class Ui {
     }).join('')
   }
 
+  /** Static content only: this surface does not read SaveData or account state. */
+  private renderClassroom(): void {
+    const host = this.q('.classroom-steps')
+    host.replaceChildren()
+    for (const step of CLASSROOM_STEPS) {
+      const item = document.createElement('li')
+      const title = document.createElement('h3')
+      title.textContent = `${this.t('classroom.minutes', {n: this.i18n.n(step.minutes)})} · ${step.title[this.i18n.locale]}`
+      const body = document.createElement('p')
+      body.textContent = step.activity[this.i18n.locale]
+      item.append(title, body)
+      host.append(item)
+    }
+  }
+
+  private renderDiscussion(focusCard = false): void {
+    const card = CLASSROOM_PROMPTS[this.discussionIndex]
+    this.q('.discussion-position').textContent = this.t('classroom.position', {n: this.i18n.n(this.discussionIndex + 1), total: this.i18n.n(CLASSROOM_PROMPTS.length)})
+    this.q('.discussion-topic').textContent = card.topic[this.i18n.locale]
+    this.q('.discussion-prompt').textContent = card.prompt[this.i18n.locale]
+    this.q('.discussion-question').textContent = card.question[this.i18n.locale]
+    this.q('.discussion-takeaway-text').textContent = card.takeaway[this.i18n.locale]
+    const reveal = this.q<HTMLButtonElement>('[data-action="discussion-reveal"]')
+    reveal.textContent = this.t(this.discussionRevealed ? 'classroom.hide' : 'classroom.reveal')
+    reveal.setAttribute('aria-expanded', String(this.discussionRevealed))
+    const takeaway = this.q('#discussion-takeaway')
+    takeaway.hidden = !this.discussionRevealed
+    this.q<HTMLButtonElement>('[data-action="discussion-prev"]').disabled = this.discussionIndex === 0
+    this.q<HTMLButtonElement>('[data-action="discussion-next"]').disabled = this.discussionIndex === CLASSROOM_PROMPTS.length - 1
+    if (focusCard) this.q<HTMLElement>('.discussion-topic').focus()
+  }
+
+  private changeDiscussion(index: number): void {
+    if (this.screen !== 'discussion' || index < 0 || index >= CLASSROOM_PROMPTS.length) return
+    this.discussionIndex = index
+    this.discussionRevealed = false
+    this.renderDiscussion(true)
+  }
+
   private renderGuide(): void {
     const d = this.save.data
     const acc = d.answered ? Math.round((d.correct / d.answered) * 100) : 0
@@ -2015,6 +2059,18 @@ export class Ui {
         }
         break
       case 'guide': this.push('guide',target); break
+      case 'classroom': if (this.screen === 'guide') this.push('classroom',target); break
+      case 'discussion': if (this.screen === 'classroom') this.push('discussion',target); break
+      case 'classroom-print': if (this.screen === 'classroom') window.print(); break
+      case 'discussion-prev': this.changeDiscussion(this.discussionIndex - 1); break
+      case 'discussion-next': this.changeDiscussion(this.discussionIndex + 1); break
+      case 'discussion-restart': this.changeDiscussion(0); break
+      case 'discussion-reveal':
+        if (this.screen === 'discussion') {
+          this.discussionRevealed = !this.discussionRevealed
+          this.renderDiscussion()
+        }
+        break
       case 'app': this.push('app',target); break
       case 'companions': this.push('companions',target); break
       // The report prints on its own; the whole guide (lessons and tips) has its own button.
@@ -2587,11 +2643,51 @@ export class Ui {
   </div>
 </section>
 
+<section class="screen screen-classroom screen-modal" data-screen="classroom">
+  <div class="modal modal-wide classroom">
+    <h2 class="modal-title" data-i18n="classroom.title"></h2>
+    <p data-i18n="classroom.intro"></p>
+    <p data-i18n="classroom.materials"></p>
+    <ol class="classroom-steps"></ol>
+    <p class="classroom-footer" data-i18n="classroom.footer"></p>
+    <nav class="menu menu-row">
+      <button type="button" data-nav class="btn btn-primary" data-action="classroom-print"><span data-i18n="classroom.print"></span></button>
+      <button type="button" data-nav class="btn" data-action="discussion"><span data-i18n="classroom.discussion"></span></button>
+      <button type="button" data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button>
+    </nav>
+  </div>
+</section>
+
+<section class="screen screen-discussion screen-modal" data-screen="discussion">
+  <div class="modal modal-wide discussion">
+    <h2 class="modal-title" data-i18n="classroom.discussionTitle"></h2>
+    <p data-i18n="classroom.discussionIntro"></p>
+    <section class="discussion-card control-instructions" aria-labelledby="discussion-topic">
+      <p class="discussion-position" role="status"></p>
+      <h3 class="discussion-topic" id="discussion-topic" tabindex="-1"></h3>
+      <p class="discussion-prompt"></p>
+      <p class="discussion-question"></p>
+      <button type="button" data-nav class="btn" data-action="discussion-reveal" aria-controls="discussion-takeaway" aria-expanded="false"></button>
+      <div id="discussion-takeaway" hidden>
+        <h4 data-i18n="classroom.takeaway"></h4>
+        <p class="discussion-takeaway-text"></p>
+      </div>
+    </section>
+    <nav class="menu menu-row">
+      <button type="button" data-nav class="btn" data-action="discussion-prev"><span data-i18n="classroom.previous"></span></button>
+      <button type="button" data-nav class="btn btn-primary" data-action="discussion-next"><span data-i18n="classroom.next"></span></button>
+      <button type="button" data-nav class="btn" data-action="discussion-restart"><span data-i18n="classroom.restart"></span></button>
+      <button type="button" data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button>
+    </nav>
+  </div>
+</section>
+
 <section class="screen screen-guide screen-modal" data-screen="guide">
   <div class="modal modal-wide guide">
     <h2 class="modal-title" data-i18n="guide.title"></h2>
     <p class="guide-intro" data-i18n="guide.intro"></p>
     <p class="rule" data-i18n="guide.rule"></p>
+    <nav class="menu menu-row"><button type="button" data-nav class="btn" data-action="classroom"><span data-i18n="classroom.open"></span></button></nav>
     <section class="control-instructions" aria-labelledby="guide-input-instructions"><h3 id="guide-input-instructions" data-i18n="controls.instructions"></h3><p data-i18n="controls.touchDirections"></p><p data-i18n="controls.padDirections"></p><p data-i18n="controls.padActions"></p></section>
     <details class="cue-guide control-instructions"><summary data-nav data-i18n="cue.title"></summary><p data-i18n="cue.intro"></p><ul>${SFX_NAMES.map(name => `<li data-i18n="cue.${name}"></li>`).join('')}</ul></details>
     <section class="guide-learning"><h3 class="sub-title" data-i18n="guide.journey"></h3><p class="guide-journey-totals"></p><ol class="guide-lessons"></ol></section>

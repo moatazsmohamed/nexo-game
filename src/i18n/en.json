@@ -599,5 +599,22 @@
   "rescue.bridge": "the bridge",
   "rescue.returned": "You are safe again at {place}.",
   "rescue.follow": "When ready, follow the compass and route marker.",
-  "rescue.explore": "Take a moment to look around before moving."
+  "rescue.explore": "Take a moment to look around before moving.",
+  "classroom.open": "Classroom & group discussion",
+  "classroom.title": "Classroom lesson outline",
+  "classroom.intro": "A suggested 30-minute offline lesson for a teacher or guardian. Adjust to your group.",
+  "classroom.materials": "Materials: a printed copy or an offline NEXO device; no account, student names or personal details needed.",
+  "classroom.minutes": "{n} min",
+  "classroom.print": "Print classroom outline",
+  "classroom.footer": "This outline contains fictional teaching material only; it is not a player report or a test.",
+  "classroom.discussion": "Start group discussion",
+  "classroom.discussionTitle": "Group discussion",
+  "classroom.discussionIntro": "Read a fictional situation together and take turns sharing your reasons out loud. No points, timer, ranking or recorded answers. Do not share personal information.",
+  "classroom.position": "Card {n} of {total}",
+  "classroom.reveal": "Show discussion takeaway",
+  "classroom.hide": "Hide discussion takeaway",
+  "classroom.previous": "Previous card",
+  "classroom.next": "Next card",
+  "classroom.restart": "Start cards again",
+  "classroom.takeaway": "A safer habit"
 }

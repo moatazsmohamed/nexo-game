@@ -38,7 +38,7 @@ const snapshot = page => page.evaluate(() => {
   return JSON.stringify({ xp:d.xp,badges:d.badges,challengeBest:d.challengeBest,islands:d.islands,answered:d.answered,correct:d.correct,activities:d.activities })
 })
 async function setup(locale,width,height,unlocked) {
-  const context = await browser.newContext({viewport:{width,height},isMobile:width<600,hasTouch:width<600})
+  const context = await browser.newContext({viewport:{width,height},isMobile:width<600,hasTouch:width<600,...(unlocked&&process.env.SAFETY_LAB_DELAY_PORTRAIT==='1'?{serviceWorkers:'block'}:{})})
   const page = await context.newPage()
   const errors = []
   const accountRequests = []
@@ -54,6 +54,13 @@ async function setup(locale,width,height,unlocked) {
 }
 const active = (page,screen) => page.waitForSelector(`#ui[data-active-screen="${screen}"] [data-screen="${screen}"].is-active`)
 const click = (page,selector) => page.locator(selector).click()
+// Decorative guardian initials are aria-hidden and later replaced by lazy portrait images.
+// Compare the actual island name, not a transient concatenation of its decorative initials.
+const mapName = (page, index) => page.locator('[data-map-island="'+index+'"] .map-info b').evaluate(el=>{
+  const copy=el.cloneNode(true)
+  for(const decoration of copy.querySelectorAll('[aria-hidden="true"]'))decoration.remove()
+  return copy.textContent.trim()
+})
 async function choose(page,cards,wrong=false) {
   const text = await page.locator('.challenge-msg .d-question').innerText()
   const item = cards.find(c=>c.text===text)
@@ -86,7 +93,7 @@ try {
     const before=await snapshot(page)
     assert(await page.locator('[data-map-island]').count()===9,'map missing islands')
     assert(await page.locator('.map-recommendation').innerText() !== '', 'next recommendation missing')
-    assert((await page.locator('.map-recommendation').innerText()).includes(await page.locator('[data-map-island="0"] .map-info b').innerText()),'first recommendation mismatch')
+    assert((await page.locator('.map-recommendation').innerText()).includes(await mapName(page,0)),'first recommendation mismatch')
     assert(await page.locator('[data-map-prerequisite="0"]').count()===8,'locked prerequisites not aligned')
     assert(await page.locator('[data-map-island="0"] [data-star-requirement]').count()===3,'star requirements missing')
     await page.screenshot({path:`${out}/${name}-map.png`})
@@ -225,13 +232,31 @@ try {
   if(process.env.SAFETY_LAB_SKIP_TIMED !== '1') {
   const cards=await source('en')
   const {context,page,errors}=await setup('en',1280,720,true)
+  // Regression reproducer for the original assertion's optional asynchronous portrait race.
+  // Hold only the local portrait chunk until the recommendation is checked, then release.
+  let releasePortrait
+  if(process.env.SAFETY_LAB_DELAY_PORTRAIT==='1'){
+    const gate=new Promise(resolve=>{releasePortrait=resolve})
+    await page.route('**/assets/guardian-portraits-*.js',async route=>{await gate;await route.continue()})
+  }
   await click(page,'[data-screen="title"] [data-action="play"]')
   await active(page,'hud')
   await page.keyboard.press('Escape')
   await active(page,'pause')
   await click(page,'[data-screen="pause"] [data-action="map"]')
   await active(page,'map')
-  assert((await page.locator('.map-recommendation').innerText()).includes(await page.locator('[data-map-island="1"] .map-info b').innerText()),'completed first island did not advance recommendation')
+  try {
+    const expected=await mapName(page,1)
+    const recommendation=await page.locator('.map-recommendation').innerText()
+    assert(expected.length>0&&recommendation.includes(expected),'completed first island did not advance recommendation')
+    if(releasePortrait){
+      const visibleName=await page.locator('[data-map-island="1"] .map-info b').innerText()
+      const fallback=await page.locator('[data-map-island="1"] .guardian-face').innerText()
+      assert(fallback.length===1&&visibleName.includes(fallback)&&visibleName!==expected,'local portrait fallback not deliberately present')
+      assert(!recommendation.includes(visibleName),'old assertion unexpectedly accepts decorative initials')
+      console.log('Map recommendation: verified correct island with decorative initials deliberately delayed; old raw-text assertion would fail')
+    }
+  } finally { releasePortrait?.() }
   assert(await page.locator('[data-map-prerequisite="1"]').count()===7,'later prerequisites not advanced')
   const completedStar = page.locator('[data-map-island="0"] [data-star-requirement="1"]')
   const perfectStar = page.locator('[data-map-island="0"] [data-star-requirement="2"]')
