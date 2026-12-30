@@ -7,7 +7,7 @@
  * Everything here fails soft: the game plays offline exactly as before.
  */
 import type { SaveData, SaveStore } from './save'
-import { isRestorableCloudSave, parseSave, progressScore } from './save'
+import { browserStorage, isRestorableCloudSave, parseSave, progressScore } from './save'
 
 export const ACCOUNT_KEY = 'nexo.account'
 export const ACCOUNTS_API: string = ((import.meta.env?.VITE_ACCOUNTS_API as string | undefined) ?? '').replace(/\/+$/, '')
@@ -45,11 +45,11 @@ export class Accounts {
 
   constructor(
     private readonly save: SaveStore,
-    private readonly storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = globalThis.localStorage,
+    private readonly storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = browserStorage(),
     private readonly api: string = ACCOUNTS_API,
   ) {
     try {
-      const raw = this.storage.getItem(ACCOUNT_KEY)
+      const raw = this.storage?.getItem(ACCOUNT_KEY)
       if (raw) {
         const parsed = JSON.parse(raw) as Account
         if (parsed && typeof parsed.token === 'string' && parsed.token.length === 64) this.state = parsed
@@ -70,6 +70,7 @@ export class Accounts {
   private keep(account: Account | null): boolean {
     this.state = account
     try {
+      if (!this.storage) return false
       if (account) this.storage.setItem(ACCOUNT_KEY, JSON.stringify(account))
       else this.storage.removeItem(ACCOUNT_KEY)
       return true
@@ -96,14 +97,14 @@ export class Accounts {
   }
 
   async create(nickname: string): Promise<AccountResult> {
-    if (this.save.recovery || (this.save.cloudRecoveryBlocked && this.state)) return { ok: false, error: 'recovery' }
+    if (this.save.localPersistenceUnavailable || this.save.recovery || (this.save.cloudRecoveryBlocked && this.state)) return { ok: false, error: 'recovery' }
     const generation = this.save.importGeneration
     const res = await this.call('/api/accounts', { method: 'POST', body: JSON.stringify({ nickname }) })
     if (!res) return { ok: false, error: 'offline' }
     if (res.status === 400) return { ok: false, error: 'nickname' }
     if (!res.ok) return { ok: false, error: 'unknown' }
     const data = (await res.json()) as { nickname: string; token: string; code: string }
-    if (generation !== this.save.importGeneration) return { ok: false, error: 'recovery' }
+    if (generation !== this.save.importGeneration || this.save.localPersistenceUnavailable) return { ok: false, error: 'recovery' }
     const account: Account = { nickname: data.nickname, token: data.token, code: data.code, rev: 0 }
     const persisted = this.keep(account)
     // This is a new account explicitly requested by the player, not an existing cloud save.
@@ -113,7 +114,7 @@ export class Accounts {
   }
 
   async signIn(code: string): Promise<AccountResult> {
-    if (this.save.recovery) return { ok: false, error: 'recovery' }
+    if (this.save.localPersistenceUnavailable || this.save.recovery) return { ok: false, error: 'recovery' }
     const normalized = normalizeCode(code)
     if (normalized.length !== 8) return { ok: false, error: 'bad_code' }
     const generation = this.save.importGeneration
@@ -122,7 +123,7 @@ export class Accounts {
     if (res.status === 404) return { ok: false, error: 'not_found' }
     if (!res.ok) return { ok: false, error: 'unknown' }
     const data = (await res.json()) as { nickname: string; token: string; code: string; save: string; rev: number }
-    if (generation !== this.save.importGeneration) return { ok: false, error: 'recovery' }
+    if (generation !== this.save.importGeneration || this.save.localPersistenceUnavailable) return { ok: false, error: 'recovery' }
     const account: Account = { nickname: data.nickname, token: data.token, code: formatCode(data.code), rev: data.rev }
     if (this.save.cloudRecoveryBlocked) {
       // Explicit sign-in during local recovery restores valid cloud progress, never pushes the
@@ -159,15 +160,21 @@ export class Accounts {
   /** Explicitly restore this connected account's valid cloud copy, including equal revisions.
    * Runs only after local recovery acceptance. No network write or automatic sync. */
   async restoreRecovery(): Promise<boolean> {
-    if (!this.state || this.save.recovery || !this.save.cloudRecoveryBlocked) return false
+    if (!this.state || this.save.localPersistenceUnavailable || this.save.recovery || !this.save.cloudRecoveryBlocked) return false
     const account = this.state
     const generation = this.save.importGeneration
     const res = await this.call('/api/progress', { method: 'GET' })
     if (!res?.ok || this.state !== account) return false
     const data = (await res.json()) as { save: string; rev: number }
-    if (generation !== this.save.importGeneration || this.state !== account || !Number.isSafeInteger(data.rev) || data.rev < account.rev || !isRestorableCloudSave(data.save ?? null)) return false
-    if (!this.keep({ ...account, rev: data.rev })) return false
-    return this.save.resolveCloudRecovery(parseSave(data.save))
+    if (generation !== this.save.importGeneration || this.save.localPersistenceUnavailable || this.state !== account || !Number.isSafeInteger(data.rev) || data.rev < account.rev || !isRestorableCloudSave(data.save ?? null)) return false
+    // This is an already-connected account: commit the validated local cloud copy first.
+    // A quota error must not advance either the in-memory or durable revision. If only the
+    // subsequent account metadata write fails, the restored local copy still equals the
+    // cloud record; keep() retains the new revision for this session and the old durable
+    // revision remains protected by the server's normal conflict check on reload.
+    if (!this.save.resolveCloudRecovery(parseSave(data.save))) return false
+    this.keep({ ...account, rev: data.rev })
+    return true
   }
 
   /** Queue a push; the game saves often, so pushes are debounced and never block play. */

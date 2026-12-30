@@ -212,7 +212,8 @@ export class Ui {
     const notice = this.q<HTMLElement>('.save-recovery')
     notice.classList.toggle('is-hidden', !this.save.recovery)
     const hold = this.q<HTMLElement>('.save-cloud-hold')
-    hold.classList.toggle('is-hidden', !(this.save.cloudRecoveryBlocked && !this.save.recovery && this.accounts.connected))
+    hold.classList.toggle('is-hidden', !(this.save.cloudRecoveryBlocked && !this.save.recovery && !this.save.localPersistenceUnavailable && this.accounts.connected))
+    this.q<HTMLElement>('.save-storage-warning').classList.toggle('is-hidden', !this.save.localPersistenceUnavailable)
     if (this.save.recovery) this.set('save-recovery-text', this.t('save.recovery.' + this.save.recovery))
   }
 
@@ -1580,6 +1581,7 @@ export class Ui {
   }
 
   private privacyKey(): string {
+    if (this.save.localPersistenceUnavailable) return 'guide.privacyUnavailable'
     if (this.save.recovery) return 'guide.privacyRecovery'
     if (!accountsReady()) return this.save.cloudRecoveryBlocked ? 'guide.privacyHeldLocal' : 'guide.privacy'
     if (this.save.cloudRecoveryBlocked) return 'guide.privacyHeld'
@@ -1672,9 +1674,9 @@ export class Ui {
         const note = document.createElement('p')
         note.className = 'd-note account-recovery'
         note.setAttribute('role', 'status')
-        note.textContent = this.t(this.save.recovery ? 'account.recoveryLocalFirst' : 'account.recoveryRestore')
+        note.textContent = this.t(this.save.localPersistenceUnavailable ? 'guide.privacyUnavailable' : this.save.recovery ? 'account.recoveryLocalFirst' : 'account.recoveryRestore')
         body.append(note)
-        if (!this.save.recovery) {
+        if (!this.save.recovery && !this.save.localPersistenceUnavailable) {
           const restore = document.createElement('button')
           restore.className = 'btn btn-small'
           restore.dataset.nav = ''
@@ -1697,7 +1699,7 @@ export class Ui {
       <label class="nick"><span></span><input data-nav class="account-code-input" type="text" maxlength="9" autocomplete="off" spellcheck="false"></label>
       <div class="d-actions"><button data-nav class="btn" data-action="account-signin"><span></span></button></div>`
     const notes = [...body.querySelectorAll<HTMLElement>('.d-note')]
-    notes[0].textContent = this.t(this.save.recovery ? 'account.recoveryLocalFirst' : this.save.cloudRecoveryBlocked ? 'account.recoverySignIn' : 'account.intro')
+    notes[0].textContent = this.t(this.save.localPersistenceUnavailable ? 'guide.privacyUnavailable' : this.save.recovery ? 'account.recoveryLocalFirst' : this.save.cloudRecoveryBlocked ? 'account.recoverySignIn' : 'account.intro')
     notes[1].textContent = this.t('account.orCode')
     const labels = [...body.querySelectorAll<HTMLElement>('.nick > span')]
     labels[0].textContent = this.t('account.nick')
@@ -1709,6 +1711,9 @@ export class Ui {
     const [create, signIn] = [...body.querySelectorAll<HTMLElement>('.d-actions button span')]
     create.textContent = this.t('account.create')
     signIn.textContent = this.t('account.signIn')
+    if (this.save.localPersistenceUnavailable) {
+      for (const button of body.querySelectorAll<HTMLButtonElement>('button')) button.disabled = true
+    }
   }
 
   private accountError(message: string): void {
@@ -1719,6 +1724,7 @@ export class Ui {
   }
 
   private async createAccount(): Promise<void> {
+    if (this.save.localPersistenceUnavailable) return this.accountError(this.t('guide.privacyUnavailable'))
     const nickname = (this.q<HTMLInputElement>('.account-nick-input')?.value || this.save.data.playerName || '').trim()
     if (nickname.length < 2) return this.accountError(this.t('account.nickname'))
     this.accountError('')
@@ -1730,6 +1736,7 @@ export class Ui {
   }
 
   private async signInAccount(): Promise<void> {
+    if (this.save.localPersistenceUnavailable) return this.accountError(this.t('guide.privacyUnavailable'))
     const code = this.q<HTMLInputElement>('.account-code-input')?.value ?? ''
     if (this.save.cloudRecoveryBlocked && !this.save.recovery && !window.confirm(this.t('account.recoveryConfirm'))) return
     this.accountError('')
@@ -2023,6 +2030,7 @@ export class Ui {
       }
       case 'account': this.push('account',target); break
       case 'account-restore-recovery':
+        if (this.save.localPersistenceUnavailable) { this.renderAccount(); break }
         if (window.confirm(this.t('account.recoveryConfirm'))) {
           ;(target as HTMLButtonElement).disabled = true
           void this.accounts.restoreRecovery().then(ok => {
@@ -2338,6 +2346,7 @@ export class Ui {
     ${logo}
     <p class="tagline" data-i18n="game.tagline"></p>
     <div class="title-summary is-hidden"></div>
+    <p class="save-storage-warning d-note is-hidden" role="status" data-i18n="guide.privacyUnavailable"></p>
     <p class="save-cloud-hold d-note is-hidden" role="status" data-i18n="account.recoveryRestore"></p>
     <section class="save-recovery panel is-hidden" aria-label="" data-i18n-label="save.recovery.title">
       <p data-slot="save-recovery-text" role="status"></p>

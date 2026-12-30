@@ -81,7 +81,8 @@ describe('save', () => {
   })
 
   it('keeps the local buddy when restoring cloud progress from before companions existed', () => {
-    const store = new SaveStore(undefined)
+    let raw: string | null = null
+    const store = new SaveStore({getItem:()=>raw,setItem:(_key,value)=>{raw=value}})
     store.update({ companion: 'robot' })
     store.replace(parseSave(JSON.stringify({ version: 2, xp: 900, started: true })))
     expect(store.data.companion).toBe('robot')

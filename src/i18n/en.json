@@ -155,6 +155,7 @@
   "save.recovery.malformed": "The local save could not be read. Your original is kept; play temporarily or explicitly replace it with this session.",
   "save.recovery.oversized": "The local save is too large to load safely. Your original is kept; play temporarily or explicitly replace it with this session.",
   "save.recovery.unsupported": "This local save uses an unsupported version. Your original is kept; play temporarily or explicitly replace it with this session.",
+  "guide.privacyUnavailable": "The browser could not safely read or store your current progress. Play in this open session, but do not close or install an update until progress is saved. Try freeing browser storage or download a private progress file in Settings. Automatic account sync is paused.",
   "guide.privacyRecovery": "The unreadable original save is kept. Play in this open session temporarily; new progress is not stored or sent to an account until you deliberately replace the local record. You can choose a valid progress file in Settings.",
   "guide.privacyHeldLocal": "Your saved progress is kept in this browser and the local-only hold is retained. Cloud accounts are not enabled in this build. Clearing browser storage may erase the save.",
   "guide.privacyHeld": "Cloud sync is paused. Your current progress is kept in this browser, and is not automatically sent to or replaced by an account. If account features are enabled, explicitly restore an existing cloud copy or create a new account to resume sync. Clearing browser storage may erase the local save.",

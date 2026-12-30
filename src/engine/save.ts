@@ -120,7 +120,7 @@ export function isRestorableCloudSave(raw: string | null): boolean {
 }
 
 /** Resolving the browser storage getter itself can throw in restricted browsing contexts. */
-function browserStorage(): Storage | undefined {
+export function browserStorage(): Storage | undefined {
   try { return globalThis.localStorage } catch { return undefined }
 }
 
@@ -281,23 +281,35 @@ export class SaveStore {
   /** Changes only after an explicitly confirmed portable import. Async account requests use it to
    * reject a response started before the new local record existed. */
   private imports = 0
+  private storageIssue = false
+  private initialReadFailed = false
+  /** In-memory progress may be newer than disk (or disk could not be read). */
+  get localPersistenceUnavailable(): boolean {
+    if (!this.storageIssue) {
+      try { this.storage?.getItem(SAVE_KEY) } catch { this.storageIssue = true }
+    }
+    return this.storageIssue
+  }
   get importGeneration(): number { return this.imports }
   get cloudRecoveryBlocked(): boolean {
-    if (this.recovery || this.recoveryHold) return true
+    if (this.recovery || this.recoveryHold || this.localPersistenceUnavailable) return true
     try {
       const current = decodeSave(this.storage?.getItem(SAVE_KEY) ?? null)
       return !!current.recovery || current.data?.[LOCAL_RECOVERY_HOLD] === true
-    } catch { return false }
+    } catch { this.storageIssue = true; return true }
   }
   /** Called after every write; the account sync layer hooks in here. */
   onChange: (() => void) | null = null
 
   constructor(private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = browserStorage()) {
     let raw: string | null = null
+    this.storageIssue = !storage
     try {
       raw = this.storage?.getItem(SAVE_KEY) ?? null
     } catch {
       raw = null
+      this.storageIssue = true
+      this.initialReadFailed = true
     }
     this.lastStoredRaw = raw
     const decoded = decodeSave(raw)
@@ -331,6 +343,7 @@ export class SaveStore {
       const raw = this.serializeLocal(this.data, true)
       this.storage.setItem(SAVE_KEY, raw)
       this.lastStoredRaw = raw
+      this.storageIssue = false
       this.recoveryHold = true
       this.recovery = null
       this.recoveryRaw = null
@@ -349,10 +362,11 @@ export class SaveStore {
       const raw = this.serializeLocal(data, false)
       this.storage.setItem(SAVE_KEY, raw)
       this.lastStoredRaw = raw
+      this.storageIssue = false
       this.data = data
       this.recoveryHold = false
       return true
-    } catch { return false }
+    } catch { this.storageIssue = true; return false }
   }
 
   /** Capture before opening/reading the file. Another tab or local edit invalidates confirmation. */
@@ -376,6 +390,7 @@ export class SaveStore {
       if (raw.length > MAX_LOCAL_SAVE_LENGTH) return false
       this.storage.setItem(SAVE_KEY, raw)
       this.lastStoredRaw = raw
+      this.storageIssue = false
       this.data = data
       this.recoveryHold = true
       this.recovery = null
@@ -392,17 +407,20 @@ export class SaveStore {
   private write(): void {
     if (this.recovery) return
     try {
-      if (!this.storage) return
+      if (!this.storage) { this.storageIssue = true; return }
       const current = this.storage.getItem(SAVE_KEY)
       // A stale tab must not erase an imported/held record. Reload or explicitly reconcile it.
       if (current !== this.lastStoredRaw) {
         const decoded = decodeSave(current)
-        if (this.recoveryHold || decoded.recovery || decoded.data?.[LOCAL_RECOVERY_HOLD] === true) return
+        if (this.storageIssue || this.initialReadFailed || this.recoveryHold || decoded.recovery || decoded.data?.[LOCAL_RECOVERY_HOLD] === true) { this.storageIssue = true; return }
       }
       const raw = this.serializeLocal(this.data)
       this.storage.setItem(SAVE_KEY, raw)
       this.lastStoredRaw = raw
+      this.storageIssue = false
+      this.initialReadFailed = false
     } catch {
+      this.storageIssue = true
       // Private browsing or quota: the game keeps working with in-memory settings.
     }
   }

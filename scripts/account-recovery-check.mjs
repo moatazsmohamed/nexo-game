@@ -71,4 +71,45 @@ try {
   assert(!errors.length,errors.join('; '))
   console.log('account recovery: original held, Arabic then English UI, temporary XP 9999 not pushed, truncated v2 refused, explicit equal-revision GET restored XP 1000, no writes; '+JSON.stringify(calls))
   await context.close()
+  // Ordinary connected save, quota failure, no actual recovery hold. No fake restore or rev update.
+  const quota=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block'})
+  const quotaCalls=[],quotaErrors=[]
+  await quota.route('**/*',async route=>{
+    const r=route.request(),path=new URL(r.url()).pathname
+    if(!r.url().startsWith(url))return route.abort()
+    if(path.startsWith('/synthetic/')){
+      quotaCalls.push({method:r.method(),path})
+      if(r.method()==='GET'&&path==='/synthetic/api/progress')return route.fulfill({json:{save:JSON.stringify(remote),rev:7}})
+      return route.fulfill({status:500})
+    }
+    return route.continue()
+  })
+  await quota.addInitScript(save=>{
+    localStorage.setItem('nexo.save',JSON.stringify(save))
+    localStorage.setItem('nexo.account',JSON.stringify({nickname:'Synthetic',code:'AAAA-BBBB',token:'x'.repeat(64),rev:7}))
+    const set=Storage.prototype.setItem
+    Storage.prototype.setItem=function(k,v){
+      if(k==='nexo.save')throw new DOMException('synthetic quota','QuotaExceededError')
+      return set.call(this,k,v)
+    }
+  },remote)
+  const q=await quota.newPage();q.setDefaultTimeout(60000);q.on('pageerror',e=>quotaErrors.push(String(e)))
+  await q.goto(url);await q.waitForFunction(()=>!!window.__game?.game)
+  const original=await q.evaluate(()=>localStorage.getItem('nexo.save'))
+  await q.locator('[data-screen="title"] [data-action="settings"]').tap()
+  await q.locator('[data-screen="settings"] .toggle[data-setting="hints"]').tap()
+  assert(await q.locator('.settings-privacy').getAttribute('data-i18n')==='guide.privacyUnavailable','quota UI was not truthful')
+  await q.locator('[data-screen="settings"] [data-action="account"]').tap()
+  assert((await q.locator('.account-recovery').innerText()).includes('could not safely read or store'),'storage-only account copy misleading')
+  assert(await q.locator('[data-action="account-restore-recovery"]').count()===0,'storage-only error offered cloud restore')
+  await q.locator('[data-screen="account"] [data-action="back"]').tap()
+  await q.locator('[data-screen="settings"] [data-action="back"]').tap()
+  assert(await q.locator('.save-storage-warning').isVisible()&&!await q.locator('.save-cloud-hold').isVisible(),'title showed mistaken recovery hold')
+  await q.waitForTimeout(3000)
+  assert(await q.evaluate(()=>localStorage.getItem('nexo.save'))===original,'quota changed original bytes')
+  assert(quotaCalls.length===1&&quotaCalls[0].method==='GET','quota failure triggered sync or restore')
+  assert(await q.evaluate(()=>JSON.parse(localStorage.getItem('nexo.account')).rev)===7,'quota failure changed revision')
+  assert(!quotaErrors.length,quotaErrors.join(';'))
+  await quota.close()
+  console.log('connected quota-only case: truthful warning, restore hidden, original save/revision preserved, one initial GET and zero writes')
 }finally{await browser?.close();server.kill('SIGTERM')}
