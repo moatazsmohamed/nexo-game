@@ -1580,8 +1580,9 @@ export class Ui {
   }
 
   private privacyKey(): string {
+    if (this.save.recovery) return 'guide.privacyRecovery'
+    if (!accountsReady()) return this.save.cloudRecoveryBlocked ? 'guide.privacyHeldLocal' : 'guide.privacy'
     if (this.save.cloudRecoveryBlocked) return 'guide.privacyHeld'
-    if (!accountsReady()) return 'guide.privacy'
     return this.accounts.connected ? 'guide.privacyAccount' : 'guide.privacyNoAccount'
   }
 

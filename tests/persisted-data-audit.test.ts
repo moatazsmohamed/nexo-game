@@ -27,7 +27,7 @@ describe('checked-in persisted field inventory',()=>{
   })
   it('keeps the parent privacy and backup explanation available in both languages',()=>{
     for(const dictionary of [ar,en]){
-      for(const key of ['guide.privacy','guide.privacyNoAccount','guide.privacyAccount','guide.privacyHeld','backup.scope','backup.keepPrivate','backup.confirm']){
+      for(const key of ['guide.privacy','guide.privacyNoAccount','guide.privacyAccount','guide.privacyRecovery','guide.privacyHeldLocal','guide.privacyHeld','backup.scope','backup.keepPrivate','backup.confirm']){
         expect(dictionary[key as keyof typeof dictionary].length).toBeGreaterThan(60)
       }
     }
@@ -35,6 +35,8 @@ describe('checked-in persisted field inventory',()=>{
     expect(en['guide.privacyAccount']).toContain('sign-in token')
     expect(en['guide.privacyAccount']).not.toContain('no personal data')
     expect(en['guide.privacyHeld']).toContain('not automatically sent')
+    expect(en['guide.privacyRecovery']).toContain('not stored or sent')
+    expect(en['guide.privacyHeldLocal']).toContain('not enabled in this build')
     expect(en['backup.scope']).toContain('not included')
   })
 })

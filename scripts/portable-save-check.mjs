@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
 const dist=process.env.NEXO_PORTABLE_TEST_DIST
+const defaultOnly=process.env.NEXO_PORTABLE_DEFAULT_ONLY==='1'
 if(!dist?.startsWith('/tmp/nexo-portable-')) throw Error('Use dedicated /tmp/nexo-portable-* build with VITE_ACCOUNTS_API=/synthetic')
 const port=8100+Math.floor(Math.random()*300),url='http://127.0.0.1:'+port+'/'
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port',String(port),'--strictPort','--outDir',dist],{stdio:'ignore'})
@@ -24,7 +25,7 @@ try{
   for(let i=0;i<100;i++){try{if((await fetch(url)).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,150))}
   assert(ready,'local preview unavailable')
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-  for(const [locale,width,height,connected] of [['ar',390,844,true],['en',1280,720,false]]){
+  for(const [locale,width,height,connected] of defaultOnly?[['en',390,844,false]]:[['ar',390,844,true],['en',1280,720,false]]){
     const context=await browser.newContext({viewport:{width,height},hasTouch:width<500,isMobile:width<500,reducedMotion:'reduce',serviceWorkers:'block',acceptDownloads:true})
     const calls=[],errors=[]
     await context.route('**/*',async route=>{
@@ -47,11 +48,13 @@ try{
     const p=await context.newPage();p.setDefaultTimeout(60000);p.on('pageerror',e=>errors.push(String(e)))
     await p.goto(url);await p.waitForFunction(()=>!!window.__game?.game)
     assert(await p.evaluate(()=>document.documentElement.lang)===locale,'wrong locale')
+    const privacyKey=defaultOnly?'guide.privacy':connected?'guide.privacyAccount':'guide.privacyNoAccount'
+    const heldKey=defaultOnly?'guide.privacyHeldLocal':'guide.privacyHeld'
     await p.locator('[data-screen="title"] [data-action="guide"]').click()
-    assert(await p.locator('.guide-privacy').getAttribute('data-i18n')===(connected?'guide.privacyAccount':'guide.privacyNoAccount'),'guide state mismatch')
+    assert(await p.locator('.guide-privacy').getAttribute('data-i18n')===privacyKey,'guide state mismatch')
     await p.locator('[data-screen="guide"] [data-action="back"]').click()
     await settings(p)
-    assert(await p.locator('.settings-privacy').getAttribute('data-i18n')===(connected?'guide.privacyAccount':'guide.privacyNoAccount'),'settings state mismatch')
+    assert(await p.locator('.settings-privacy').getAttribute('data-i18n')===privacyKey,'settings state mismatch')
     const initial=await p.evaluate(()=>localStorage.getItem('nexo.save'))
     const accountBefore=await p.evaluate(()=>localStorage.getItem('nexo.account'))
     const pending=p.waitForEvent('download')
@@ -84,7 +87,7 @@ try{
     assert(after.playerName==='Fixture Local'&&JSON.stringify(after.leaderboard)===JSON.stringify(base.leaderboard),'destination name/board was replaced')
     assert(await p.evaluate(()=>localStorage.getItem('nexo.account'))===accountBefore,'account identity changed')
     await settings(p)
-    assert(await p.locator('.settings-privacy').getAttribute('data-i18n')==='guide.privacyHeld','held state not explained')
+    assert(await p.locator('.settings-privacy').getAttribute('data-i18n')===heldKey,'held state not explained')
     // A real subsequent preference change exercises the ordinary debounced account sync path.
     await p.locator('[data-screen="settings"] .toggle[data-setting="hints"]').click()
     const changed=await p.evaluate(()=>JSON.parse(localStorage.getItem('nexo.save')))
