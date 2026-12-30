@@ -284,14 +284,19 @@ export class SaveStore {
   private storageIssue = false
   private initialReadFailed = false
   /** In-memory progress may be newer than disk (or disk could not be read). */
-  get localPersistenceUnavailable(): boolean { return this.storageIssue }
+  get localPersistenceUnavailable(): boolean {
+    if (!this.storageIssue) {
+      try { this.storage?.getItem(SAVE_KEY) } catch { this.storageIssue = true }
+    }
+    return this.storageIssue
+  }
   get importGeneration(): number { return this.imports }
   get cloudRecoveryBlocked(): boolean {
-    if (this.recovery || this.recoveryHold || this.storageIssue) return true
+    if (this.recovery || this.recoveryHold || this.localPersistenceUnavailable) return true
     try {
       const current = decodeSave(this.storage?.getItem(SAVE_KEY) ?? null)
       return !!current.recovery || current.data?.[LOCAL_RECOVERY_HOLD] === true
-    } catch { return true }
+    } catch { this.storageIssue = true; return true }
   }
   /** Called after every write; the account sync layer hooks in here. */
   onChange: (() => void) | null = null

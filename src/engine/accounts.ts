@@ -104,7 +104,7 @@ export class Accounts {
     if (res.status === 400) return { ok: false, error: 'nickname' }
     if (!res.ok) return { ok: false, error: 'unknown' }
     const data = (await res.json()) as { nickname: string; token: string; code: string }
-    if (generation !== this.save.importGeneration) return { ok: false, error: 'recovery' }
+    if (generation !== this.save.importGeneration || this.save.localPersistenceUnavailable) return { ok: false, error: 'recovery' }
     const account: Account = { nickname: data.nickname, token: data.token, code: data.code, rev: 0 }
     const persisted = this.keep(account)
     // This is a new account explicitly requested by the player, not an existing cloud save.
@@ -123,7 +123,7 @@ export class Accounts {
     if (res.status === 404) return { ok: false, error: 'not_found' }
     if (!res.ok) return { ok: false, error: 'unknown' }
     const data = (await res.json()) as { nickname: string; token: string; code: string; save: string; rev: number }
-    if (generation !== this.save.importGeneration) return { ok: false, error: 'recovery' }
+    if (generation !== this.save.importGeneration || this.save.localPersistenceUnavailable) return { ok: false, error: 'recovery' }
     const account: Account = { nickname: data.nickname, token: data.token, code: formatCode(data.code), rev: data.rev }
     if (this.save.cloudRecoveryBlocked) {
       // Explicit sign-in during local recovery restores valid cloud progress, never pushes the
@@ -160,13 +160,13 @@ export class Accounts {
   /** Explicitly restore this connected account's valid cloud copy, including equal revisions.
    * Runs only after local recovery acceptance. No network write or automatic sync. */
   async restoreRecovery(): Promise<boolean> {
-    if (!this.state || this.save.recovery || !this.save.cloudRecoveryBlocked) return false
+    if (!this.state || this.save.localPersistenceUnavailable || this.save.recovery || !this.save.cloudRecoveryBlocked) return false
     const account = this.state
     const generation = this.save.importGeneration
     const res = await this.call('/api/progress', { method: 'GET' })
     if (!res?.ok || this.state !== account) return false
     const data = (await res.json()) as { save: string; rev: number }
-    if (generation !== this.save.importGeneration || this.state !== account || !Number.isSafeInteger(data.rev) || data.rev < account.rev || !isRestorableCloudSave(data.save ?? null)) return false
+    if (generation !== this.save.importGeneration || this.save.localPersistenceUnavailable || this.state !== account || !Number.isSafeInteger(data.rev) || data.rev < account.rev || !isRestorableCloudSave(data.save ?? null)) return false
     if (!this.keep({ ...account, rev: data.rev })) return false
     return this.save.resolveCloudRecovery(parseSave(data.save))
   }

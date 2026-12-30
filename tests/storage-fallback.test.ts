@@ -25,6 +25,8 @@ describe('synthetic unavailable browser storage', () => {
       expect(parsePortableSave(exportPortableSave(save.data)!)?.xp).toBe(75)
       expect(await accounts.pull()).toBeNull()
       expect(await accounts.push()).toBe(false)
+      expect(await accounts.restoreRecovery()).toBe(false)
+      expect(accounts.account?.rev).toBe(1)
       accounts.queuePush()
       expect(fetcher).not.toHaveBeenCalled()
       quota=false
@@ -64,4 +66,25 @@ describe('synthetic unavailable browser storage', () => {
       else Reflect.deleteProperty(globalThis,'localStorage')
     }
   })
+  it('does not advance cloud revision if storage fails during a pending explicit hold restoration', async () => {
+    const values=new Map([[SAVE_KEY,'broken'],[ACCOUNT_KEY,JSON.stringify({nickname:'Synthetic',code:'AAAA-BBBB',token:'x'.repeat(64),rev:7})]])
+    let denied=false
+    const storage={getItem:(k:string)=>{if(denied&&k===SAVE_KEY)throw new DOMException('fixture denied','SecurityError');return values.get(k)??null},setItem:(k:string,v:string)=>{values.set(k,v)},removeItem:(k:string)=>{values.delete(k)}}
+    const save=new SaveStore(storage)
+    expect(save.acceptRecovery()).toBe(true)
+    const account=new Accounts(save,storage,'http://127.0.0.1:1')
+    let finish!: (response:Response)=>void
+    vi.stubGlobal('fetch',vi.fn().mockImplementation(()=>new Promise<Response>(resolve=>{finish=resolve})))
+    try {
+      const pending=account.restoreRecovery()
+      denied=true
+      finish(new Response(JSON.stringify({rev:8,save:JSON.stringify({...defaultSave(),xp:120})})))
+      expect(await pending).toBe(false)
+      expect(account.account?.rev).toBe(7)
+      expect(JSON.parse(values.get(ACCOUNT_KEY)!).rev).toBe(7)
+      expect(save.cloudRecoveryBlocked).toBe(true)
+      expect(save.data.xp).toBe(0)
+    } finally { vi.unstubAllGlobals() }
+  })
+
 })
