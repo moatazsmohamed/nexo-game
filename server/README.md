@@ -3,8 +3,7 @@
 السحابة بتحفظ تقدم اللاعب: لقب وكود بيتكتب على ورقة. مفيش إيميل، مفيش باسورد، ومفيش اسم حقيقي.
 السيرفر مش بيحفظ غير هاش للكود وهاش لتوكن الجهاز، الاتنين متخلطين بـ pepper سري.
 
-حالياً الكود ده على GitHub بس: مفيش Worker متشغّل ولا قاعدة بيانات متعملة. اللعبة نفسها شغالة
-من غير الحساب زي ما هي، والحساب بيتفعّل أول ما `VITE_ACCOUNTS_API` يتظبط على رابط الـ Worker.
+الملف الموجود في المستودع فيه إعداد قاعدة بيانات غير مكتمل؛ مش دليل على حالة النشر الفعلية. اللعبة شغالة من غير حساب، وواجهة الحساب بتتفعّل لو `VITE_ACCOUNTS_API` اتظبط. راجع [حدود الاحتفاظ والحذف في الكود](../docs/account-retention-review.md)؛ مش سياسة استضافة مؤكدة.
 
 ## Endpoints
 
@@ -22,8 +21,7 @@ cannot be misread) and is shown as `XXXX-XXXX`. `save` is the game's own save JS
 
 ## Rules that matter
 
-- **Nothing to leak.** No email, no password, no real name, no IP logging in the schema. Deleting
-  an account removes its save and every device token in one request.
+- **Data scope.** No required email/password or IP column in this schema; nicknames and full saved JSON can still contain identifying data. Authenticated deletion removes token rows then the account/save row if both statements succeed; it is not an atomic deletion or a hosting/backups guarantee. No expiry is implemented in the reviewed queries.
 - **Devices.** Signing in with the code adds a device token instead of replacing the old one, so a
   phone and a tablet both keep saving. The newest 5 devices stay; older ones drop off.
 - **Stale devices.** Every save write carries the revision it started from. A device that has not
@@ -31,7 +29,7 @@ cannot be misread) and is shown as `XXXX-XXXX`. `save` is the game's own save JS
 - **Hashes.** Token and code are HMAC-SHA-256 under the `PEPPER` secret, so a database dump on its
   own does not reveal a working code.
 
-## Deploying (not done yet)
+## Deployment reference (not a verified deployment status)
 
 ```bash
 cd server

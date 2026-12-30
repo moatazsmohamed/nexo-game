@@ -20,6 +20,8 @@ describe('accessible keyboard preferences', () => {
     expect(parseSave(mem.get(SAVE_KEY)!).keyboardBindings).toEqual(remap)
     expect(parseSave(mem.get(SAVE_KEY)!).untimedQuiz).toBe(true)
     store.resetProgress(); expect(store.data.keyboardBindings).toEqual(remap); expect(store.data.untimedQuiz).toBe(true); expect(store.data.xp).toBe(0)
-    store.replace({...defaultSave(),xp:900}); expect(store.data.keyboardBindings).toEqual(remap); expect(store.data.untimedQuiz).toBe(true); expect(store.data.xp).toBe(900)
+    store.replace({...defaultSave(),xp:900}); expect(store.data.xp).toBe(0) // held reset refuses automatic replacement
+    expect(store.resolveCloudRecovery({...defaultSave(),keyboardBindings:remap,untimedQuiz:true,xp:900})).toBe(true)
+    expect(store.data.keyboardBindings).toEqual(remap); expect(store.data.untimedQuiz).toBe(true); expect(store.data.xp).toBe(900)
   })
 })

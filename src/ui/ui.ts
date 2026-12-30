@@ -41,7 +41,7 @@ export type UiActions = {
   closeDialog(): void
   startBoss(): void
   bossWon(): void
-  resetProgress(): void
+  resetProgress(): boolean
   trackIsland(index: number | null): boolean
   trackStation(id: string): boolean
 }
@@ -2147,7 +2147,15 @@ export class Ui {
       }
       case 'speak-stop': this.stopNarration(true); break
       case 'reset':
-        if (window.confirm(this.t('settings.resetConfirm'))) { this.trackedStation = null; this.trackedIndex = null; this.actions.resetProgress() }
+        if (this.screen !== 'settings' || !window.confirm(this.t('settings.resetConfirm'))) break
+        if (this.actions.resetProgress()) {
+          this.trackedStation = null
+          this.trackedIndex = null
+          this.set('reset-status', '')
+        } else {
+          this.set('reset-status', this.t('settings.resetFailed'))
+          this.refreshSettings()
+        }
         break
       case 'retry-boot': location.reload(); break
     }
@@ -2514,7 +2522,15 @@ export class Ui {
       </div>
       <p role="status" class="d-note" data-slot="backup-status"></p>
     </section>
-    <nav class="menu menu-row"><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button><button data-nav class="btn btn-danger" data-action="reset"><span data-i18n="settings.reset"></span></button></nav>
+    <section class="control-instructions" aria-labelledby="reset-title">
+      <h3 id="reset-title" data-i18n="settings.reset"></h3>
+      <p id="reset-removes" data-i18n="settings.resetRemoves"></p>
+      <p id="reset-keeps" data-i18n="settings.resetKeeps"></p>
+      <p id="reset-cloud" data-i18n="settings.resetCloud"></p>
+      <p role="status" class="d-note" data-slot="reset-status"></p>
+      <div class="menu menu-row"><button type="button" data-nav class="btn btn-danger" data-action="reset" aria-describedby="reset-removes reset-keeps reset-cloud"><span data-i18n="settings.reset"></span></button></div>
+    </section>
+    <nav class="menu menu-row"><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
   </div>
 </section>
 
