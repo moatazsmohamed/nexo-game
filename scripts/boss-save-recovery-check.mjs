@@ -102,6 +102,7 @@ async function recovery(raw,reason,mobile) {
   await p.reload()
   await p.waitForFunction(()=>!!window.__game?.game,null,{timeout:60000})
   assert(!await p.locator('.save-recovery').isVisible(),'fresh record not restored')
+  assert(await p.evaluate(()=>window.__game.save.cloudRecoveryBlocked),'local-only hold missing after reload')
   assert(!errors.length&&!accountCalls.length,JSON.stringify({errors,accountCalls}))
   console.log(reason+' recovery: raw unchanged through update and reload; explicit replacement and fresh reload')
   await context.close()

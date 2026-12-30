@@ -74,6 +74,7 @@ export const LEADERBOARD_SIZE = 10
  * A normal full campaign is much smaller; the account API retains its independent byte limit. */
 export const MAX_LOCAL_SAVE_LENGTH = 128 * 1024
 export type SaveRecovery = 'malformed' | 'oversized' | 'unsupported'
+const LOCAL_RECOVERY_HOLD = 'localRecoveryHold' // local-only envelope metadata; never part of SaveData
 
 function decodeSave(raw: string | null): { data?: Record<string, unknown>; recovery?: SaveRecovery } {
   if (raw === null) return {}
@@ -87,6 +88,8 @@ function decodeSave(raw: string | null): { data?: Record<string, unknown>; recov
     return { recovery: 'malformed' }
   }
 }
+
+export function isReadableSave(raw: string | null): boolean { return !!decodeSave(raw).data }
 
 /** Resolving the browser storage getter itself can throw in restricted browsing contexts. */
 function browserStorage(): Storage | undefined {
@@ -244,6 +247,9 @@ export class SaveStore {
   data: SaveData
   recovery: SaveRecovery | null = null
   private recoveryRaw: string | null = null
+  /** Remains set after local replacement, including reload, until explicit cloud reconciliation. */
+  private recoveryHold = false
+  get cloudRecoveryBlocked(): boolean { return !!this.recovery || this.recoveryHold }
   /** Called after every write; the account sync layer hooks in here. */
   onChange: (() => void) | null = null
 
@@ -254,7 +260,9 @@ export class SaveStore {
     } catch {
       raw = null
     }
-    this.recovery = decodeSave(raw).recovery ?? null
+    const decoded = decodeSave(raw)
+    this.recovery = decoded.recovery ?? null
+    this.recoveryHold = decoded.data?.[LOCAL_RECOVERY_HOLD] === true
     this.recoveryRaw = this.recovery ? raw : null
     this.data = parseSave(raw)
   }
@@ -279,7 +287,8 @@ export class SaveStore {
     if (!this.recovery || !this.storage) return false
     try {
       if (this.storage.getItem(SAVE_KEY) !== this.recoveryRaw) return false
-      this.storage.setItem(SAVE_KEY, JSON.stringify(this.data))
+      this.storage.setItem(SAVE_KEY, this.serializeLocal(this.data, true))
+      this.recoveryHold = true
       this.recovery = null
       this.recoveryRaw = null
       // No automatic account upload on this local-only action.
@@ -287,10 +296,28 @@ export class SaveStore {
     } catch { return false }
   }
 
+  /** Release a recovery hold only for an explicitly selected valid cloud save or new account.
+   * Local write is completed before clearing the hold. No onChange callback/automatic push. */
+  resolveCloudRecovery(data: SaveData): boolean {
+    if (this.recovery || !this.recoveryHold || !this.storage) return false
+    try {
+      const current = decodeSave(this.storage.getItem(SAVE_KEY)).data
+      if (current?.[LOCAL_RECOVERY_HOLD] !== true) return false
+      this.storage.setItem(SAVE_KEY, this.serializeLocal(data, false))
+      this.data = data
+      this.recoveryHold = false
+      return true
+    } catch { return false }
+  }
+
+  private serializeLocal(data: SaveData, hold = this.recoveryHold): string {
+    return JSON.stringify(hold ? { ...data, [LOCAL_RECOVERY_HOLD]: true } : data)
+  }
+
   private write(): void {
     if (this.recovery) return
     try {
-      this.storage?.setItem(SAVE_KEY, JSON.stringify(this.data))
+      this.storage?.setItem(SAVE_KEY, this.serializeLocal(this.data))
     } catch {
       // Private browsing or quota: the game keeps working with in-memory settings.
     }

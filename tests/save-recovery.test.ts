@@ -74,6 +74,58 @@ describe('bounded local save recovery', () => {
       expect(fetch).not.toHaveBeenCalled()
     } finally { vi.unstubAllGlobals() }
   })
+  it('keeps a local-only hold after acceptance, reset, reload and conflicting saves until explicit valid equal-revision cloud restore', async () => {
+    const mem = new Map([[SAVE_KEY, 'broken'], [ACCOUNT_KEY, JSON.stringify({ nickname: 'Synthetic', code: 'AAAA-BBBB', token: 'x'.repeat(64), rev: 7 })]])
+    const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v) }, removeItem: (k: string) => { mem.delete(k) } }
+    const local = new SaveStore(storage)
+    expect(local.acceptRecovery()).toBe(true)
+    expect(local.cloudRecoveryBlocked).toBe(true)
+    local.resetProgress()
+    local.update({ xp: 9999 })
+    const reloaded = new SaveStore(storage)
+    expect(reloaded.cloudRecoveryBlocked).toBe(true)
+    expect(reloaded.data.xp).toBe(9999)
+    expect(JSON.stringify(reloaded.data)).not.toContain('localRecoveryHold')
+    const account = new Accounts(reloaded, storage, 'http://127.0.0.1:1')
+    const mockedFetch = vi.fn()
+    vi.stubGlobal('fetch', mockedFetch)
+    try {
+      account.queuePush()
+      expect(await account.pull()).toBeNull()
+      expect(await account.push()).toBe(false)
+      expect(mockedFetch).not.toHaveBeenCalled()
+      mockedFetch.mockResolvedValueOnce(new Response(JSON.stringify({ save: '{bad', rev: 7 })))
+      expect(await account.restoreRecovery()).toBe(false)
+      expect(reloaded.cloudRecoveryBlocked).toBe(true)
+      expect(new SaveStore(storage).data.xp).toBe(9999)
+      mockedFetch.mockResolvedValueOnce(new Response(JSON.stringify({ save: JSON.stringify({ ...defaultSave(), xp: 1000 }), rev: 7 })))
+      expect(await account.restoreRecovery()).toBe(true)
+      expect(reloaded.data.xp).toBe(1000)
+      expect(new SaveStore(storage).cloudRecoveryBlocked).toBe(false)
+      expect(mockedFetch.mock.calls.map(call => call[1].method)).toEqual(['GET', 'GET'])
+      mockedFetch.mockResolvedValueOnce(new Response(JSON.stringify({ rev: 8 }), { status: 409 }))
+      mockedFetch.mockResolvedValueOnce(new Response(JSON.stringify({ rev: 8 }), { status: 409 }))
+      expect(await account.push()).toBe(false)
+      expect(await account.push()).toBe(false)
+      expect(mockedFetch.mock.calls.slice(-2).map(call => JSON.parse(call[1].body).rev)).toEqual([7,7])
+    } finally { vi.unstubAllGlobals() }
+  })
+  it('keeps the hold if explicit cloud sign-in cannot persist account identity', async () => {
+    let raw = 'bad'
+    const storage = { getItem: (k: string) => k === SAVE_KEY ? raw : null, setItem: (k: string, v: string) => { if (k === ACCOUNT_KEY) throw Error('quota'); raw = v }, removeItem: () => {} }
+    const local = new SaveStore(storage)
+    expect(local.acceptRecovery()).toBe(true)
+    const account = new Accounts(local, storage, 'http://127.0.0.1:1')
+    const mockedFetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ nickname:'Synthetic',code:'AAAA-BBBB',token:'x'.repeat(64),rev:1,save:JSON.stringify({...defaultSave(),xp:500}) })))
+    vi.stubGlobal('fetch', mockedFetch)
+    try {
+      expect(await account.signIn('AAAA-BBBB')).toEqual({ ok:false,error:'recovery' })
+      expect(local.cloudRecoveryBlocked).toBe(true)
+      expect(new SaveStore(storage).cloudRecoveryBlocked).toBe(true)
+      expect(await account.push()).toBe(false)
+      expect(mockedFetch).toHaveBeenCalledTimes(1)
+    } finally { vi.unstubAllGlobals() }
+  })
   it('does not reject the exact parsing limit and filters prototype keys', () => {
     const start = '{"version":2,"locale":"en","padding":"'
     const end = '"}'

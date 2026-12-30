@@ -205,6 +205,8 @@ export class Ui {
   private renderSaveRecovery(): void {
     const notice = this.q<HTMLElement>('.save-recovery')
     notice.classList.toggle('is-hidden', !this.save.recovery)
+    const hold = this.q<HTMLElement>('.save-cloud-hold')
+    hold.classList.toggle('is-hidden', !(this.save.cloudRecoveryBlocked && !this.save.recovery && this.accounts.connected))
     if (this.save.recovery) this.set('save-recovery-text', this.t('save.recovery.' + this.save.recovery))
   }
 
@@ -1593,6 +1595,21 @@ export class Ui {
       body.querySelector('.account-code small')!.textContent = this.t('account.code')
       body.querySelector('.account-code b')!.textContent = account.code
       body.querySelector('.d-note')!.textContent = this.t('account.codeHelp')
+      if (this.save.cloudRecoveryBlocked) {
+        const note = document.createElement('p')
+        note.className = 'd-note account-recovery'
+        note.setAttribute('role', 'status')
+        note.textContent = this.t(this.save.recovery ? 'account.recoveryLocalFirst' : 'account.recoveryRestore')
+        body.append(note)
+        if (!this.save.recovery) {
+          const restore = document.createElement('button')
+          restore.className = 'btn btn-small'
+          restore.dataset.nav = ''
+          restore.dataset.action = 'account-restore-recovery'
+          restore.textContent = this.t('account.recoveryButton')
+          body.append(restore)
+        }
+      }
       const [copy, out, del] = [...body.querySelectorAll<HTMLElement>('.d-actions button span')]
       copy.textContent = this.t('account.copy')
       out.textContent = this.t('account.signOut')
@@ -1607,7 +1624,7 @@ export class Ui {
       <label class="nick"><span></span><input data-nav class="account-code-input" type="text" maxlength="9" autocomplete="off" spellcheck="false"></label>
       <div class="d-actions"><button data-nav class="btn" data-action="account-signin"><span></span></button></div>`
     const notes = [...body.querySelectorAll<HTMLElement>('.d-note')]
-    notes[0].textContent = this.t('account.intro')
+    notes[0].textContent = this.t(this.save.recovery ? 'account.recoveryLocalFirst' : this.save.cloudRecoveryBlocked ? 'account.recoverySignIn' : 'account.intro')
     notes[1].textContent = this.t('account.orCode')
     const labels = [...body.querySelectorAll<HTMLElement>('.nick > span')]
     labels[0].textContent = this.t('account.nick')
@@ -1633,7 +1650,7 @@ export class Ui {
     if (nickname.length < 2) return this.accountError(this.t('account.nickname'))
     this.accountError('')
     const res = await this.accounts.create(nickname)
-    if (!res.ok) return this.accountError(this.t(res.error === 'offline' ? 'account.offline' : res.error === 'nickname' ? 'account.nickname' : 'account.notFound'))
+    if (!res.ok) return this.accountError(this.t(res.error === 'recovery' ? 'account.recoveryFailed' : res.error === 'offline' ? 'account.offline' : res.error === 'nickname' ? 'account.nickname' : 'account.notFound'))
     this.audio.play('badge')
     this.renderAccount()
     this.refreshAccountStatus()
@@ -1641,12 +1658,15 @@ export class Ui {
 
   private async signInAccount(): Promise<void> {
     const code = this.q<HTMLInputElement>('.account-code-input')?.value ?? ''
+    if (this.save.cloudRecoveryBlocked && !this.save.recovery && !window.confirm(this.t('account.recoveryConfirm'))) return
     this.accountError('')
+    const recoverySignIn = this.save.cloudRecoveryBlocked
     const res = await this.accounts.signIn(code)
     if (!res.ok) {
-      const key = res.error === 'bad_code' ? 'account.badCode' : res.error === 'not_found' ? 'account.notFound' : 'account.offline'
+      const key = res.error === 'recovery' ? 'account.recoveryFailed' : res.error === 'bad_code' ? 'account.badCode' : res.error === 'not_found' ? 'account.notFound' : 'account.offline'
       return this.accountError(this.t(key))
     }
+    if (recoverySignIn) { window.location.reload(); return }
     this.audio.play('badge')
     this.audio.play('level')
     this.renderAccount()
@@ -1658,7 +1678,7 @@ export class Ui {
     this.syncHeroSave()
     const account = this.accounts.account
     const el = this.root.querySelector('.account-status')
-    if (el) el.textContent = account ? account.nickname : this.t('account.none')
+    if (el) el.textContent = account ? account.nickname + (this.save.cloudRecoveryBlocked ? ' — ' + this.t('account.recoveryPaused') : '') : this.t('account.none')
     const hero = this.root.querySelector('.account-hero-label')
     if (hero) hero.textContent = account ? this.t('account.heroSignedIn', { name: account.nickname }) : this.t('account.create')
   }
@@ -1919,6 +1939,24 @@ export class Ui {
         break
       }
       case 'account': this.push('account',target); break
+      case 'account-restore-recovery':
+        if (window.confirm(this.t('account.recoveryConfirm'))) {
+          ;(target as HTMLButtonElement).disabled = true
+          void this.accounts.restoreRecovery().then(ok => {
+            if (ok) { window.location.reload(); return }
+            this.renderAccount()
+            this.refreshAccountStatus()
+            if (!ok) {
+              const notice = this.root.querySelector('.account-recovery')
+              if (notice) notice.textContent = this.t('account.recoveryFailed')
+            }
+          }).catch(() => {
+            this.renderAccount()
+            const notice = this.root.querySelector('.account-recovery')
+            if (notice) notice.textContent = this.t('account.recoveryFailed')
+          })
+        }
+        break
       case 'account-create': void this.createAccount(); break
       case 'account-signin': void this.signInAccount(); break
       case 'account-copy': {
@@ -1997,6 +2035,7 @@ export class Ui {
       case 'save-recovery-accept':
         if (this.save.acceptRecovery()) {
           this.renderSaveRecovery()
+          this.refreshAccountStatus()
           this.q<HTMLElement>('[data-action="play"]').focus()
         } else this.set('save-recovery-text', this.t('save.recovery.failed'))
         break
@@ -2216,6 +2255,7 @@ export class Ui {
     ${logo}
     <p class="tagline" data-i18n="game.tagline"></p>
     <div class="title-summary is-hidden"></div>
+    <p class="save-cloud-hold d-note is-hidden" role="status" data-i18n="account.recoveryRestore"></p>
     <section class="save-recovery panel is-hidden" aria-label="" data-i18n-label="save.recovery.title">
       <p data-slot="save-recovery-text" role="status"></p>
       <button data-nav class="btn btn-small" data-action="save-recovery-accept"><span data-i18n="save.recovery.accept"></span></button>
