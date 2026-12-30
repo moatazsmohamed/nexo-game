@@ -3,6 +3,9 @@ import * as THREE from 'three'
 export type ObjectiveBeaconTarget = { pos: THREE.Vector3; kind: string }
 
 const MAX_DISTANCE = 80
+// Within interaction reach, the ring alone leaves the station and avatar unobscured.
+const ARRIVAL_DISTANCE = 3.4
+const NEAR_SCALE = 0.7
 const BASE_HEIGHT = 0.12
 const BOB_HEIGHT = 0.045
 const BOB_SPEED = 1.8
@@ -74,7 +77,7 @@ export class ObjectiveBeacon {
   }
 
   /** Show the marker for a finite, nearby route waypoint, or hide it for menus/no target. */
-  update(target: ObjectiveBeaconTarget | null, camera: THREE.Camera, frameSeconds: number, reducedMotion: boolean): void {
+  update(target: ObjectiveBeaconTarget | null, camera: THREE.Camera, frameSeconds: number, reducedMotion: boolean, playerPosition?: THREE.Vector3): void {
     if (this.disposed) return
     if (!target || !this.isFinitePosition(target.pos)) {
       this.root.visible = false
@@ -94,13 +97,19 @@ export class ObjectiveBeacon {
     this.root.position.x = target.pos.x
     this.root.position.z = target.pos.z
 
+    const near = !!playerPosition && this.isFinitePosition(playerPosition) &&
+      playerPosition.distanceToSquared(target.pos) <= ARRIVAL_DISTANCE * ARRIVAL_DISTANCE
+    this.stem.visible = !near
+    this.chevron.visible = !near
+    this.material.emissiveIntensity = near ? 0.2 : 0.55
+    const staticMarker = reducedMotion || near
     const dt = Number.isFinite(frameSeconds) ? Math.min(Math.max(frameSeconds, 0), 0.1) : 0
-    if (!reducedMotion) this.time += dt
+    if (!staticMarker) this.time += dt
 
-    const bob = reducedMotion ? 0 : Math.sin(this.time * BOB_SPEED) * BOB_HEIGHT
+    const bob = staticMarker ? 0 : Math.sin(this.time * BOB_SPEED) * BOB_HEIGHT
     this.root.position.y = target.pos.y + BASE_HEIGHT + bob
 
-    const pulse = reducedMotion ? 1 : 1 + Math.sin(this.time * PULSE_SPEED) * PULSE_AMOUNT
+    const pulse = near ? NEAR_SCALE : reducedMotion ? 1 : 1 + Math.sin(this.time * PULSE_SPEED) * PULSE_AMOUNT
     this.pulse.scale.setScalar(pulse)
 
     if (target.kind !== this.kind) this.setKind(target.kind)

@@ -113,3 +113,34 @@ describe('ObjectiveBeacon', () => {
     for (const spy of spies) expect(spy).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('unobtrusive arrival marker', () => {
+  it('keeps a small static ring near the player and restores the full marker when leaving', () => {
+    const beacon = new ObjectiveBeacon()
+    const camera = new THREE.PerspectiveCamera()
+    const waypoint = target(1, 1, 1)
+    const stem = beacon.root.getObjectByName('objective-beacon-stem')!
+    const arrow = beacon.root.getObjectByName('objective-beacon-chevron')!
+    const ring = beacon.root.getObjectByName('objective-beacon-ring') as THREE.Mesh
+    const material = ring.material as THREE.MeshStandardMaterial
+    const player = waypoint.pos.clone().add(new THREE.Vector3(0.5, 0, 0))
+    beacon.update(waypoint, camera, 0.1, false, player)
+    const position = beacon.root.position.clone()
+    expect(beacon.root.visible).toBe(true)
+    expect(stem.visible).toBe(false)
+    expect(arrow.visible).toBe(false)
+    expect(ring.visible).toBe(true)
+    expect(material.emissiveIntensity).toBe(0.2)
+    expect(beacon.root.children[0].scale.x).toBe(0.7)
+    beacon.update(waypoint, camera, 0.1, false, player)
+    expect(beacon.root.position.equals(position)).toBe(true)
+    beacon.update(waypoint, camera, 0.1, true, player)
+    expect(beacon.root.position.equals(position)).toBe(true)
+    beacon.update(waypoint, camera, 0.1, true, player.add(new THREE.Vector3(5,0,0)))
+    expect(stem.visible).toBe(true)
+    expect(arrow.visible).toBe(true)
+    expect(material.emissiveIntensity).toBe(0.55)
+    expect(beacon.root.children[0].scale.x).toBe(1)
+    beacon.dispose()
+  })
+})

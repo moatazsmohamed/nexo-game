@@ -87,12 +87,12 @@ describe('animation integration', () => {
     state.target = () => target
     state.reducedMotion = true
     game.render(0, 1 / 60)
-    expect(state.beacon.update).toHaveBeenLastCalledWith(target, state.cam.camera, 1 / 60, true)
+    expect(state.beacon.update).toHaveBeenLastCalledWith(target, state.cam.camera, 1 / 60, true, new THREE.Vector3())
     for (const mode of ['paused', 'dialog', 'attract']) {
       state.mode = mode
       if (mode === 'attract') state.cam.camera = { position: { set() {} }, lookAt() {} }
       game.render(0, 1 / 60)
-      expect(state.beacon.update).toHaveBeenLastCalledWith(null, state.cam.camera, 1 / 60, true)
+      expect(state.beacon.update).toHaveBeenLastCalledWith(null, state.cam.camera, 1 / 60, true, new THREE.Vector3())
     }
   })
   it('passes reduced motion to both hero and companion, with an explicit perch/flight mode', () => {

@@ -453,7 +453,7 @@ export class Game {
     for (const s of this.world.stations) s.mesh.visible = (s.kind !== 'boss' || this.progress.bossOpen) && (!s.theme || s.theme === this.themeId)
     this.fx.update(frameSeconds)
     this.world.update(frameSeconds, target, this.reducedMotion)
-    this.beacon.update(this.mode === 'playing' && !this.practiceStage ? this.target(target) : null, this.cam.camera, frameSeconds, this.reducedMotion)
+    this.beacon.update(this.mode === 'playing' && !this.practiceStage ? this.target(target) : null, this.cam.camera, frameSeconds, this.reducedMotion, target)
     this.renderer.render(this.world.scene, this.cam.camera)
   }
 
