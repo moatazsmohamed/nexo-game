@@ -138,13 +138,13 @@ export class Accounts {
 
   /** Queue a push; the game saves often, so pushes are debounced and never block play. */
   queuePush(): void {
-    if (!this.state) return
+    if (!this.state || this.save.recovery) return
     window.clearTimeout(this.timer)
     this.timer = window.setTimeout(() => void this.push(), 2000)
   }
 
   async push(): Promise<boolean> {
-    if (!this.state || this.pushing) return false
+    if (!this.state || this.pushing || this.save.recovery) return false
     const current = this.state
     this.pushing = true
     try {

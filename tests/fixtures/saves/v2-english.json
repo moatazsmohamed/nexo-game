@@ -1,0 +1,52 @@
+{
+  "version": 2,
+  "locale": "en",
+  "musicVolume": 0.3,
+  "sfxVolume": 0.6,
+  "muted": true,
+  "sensitivity": 1.5,
+  "invertY": true,
+  "quality": "low",
+  "reducedMotion": true,
+  "tutorialDone": true,
+  "fontScale": 1.2,
+  "hints": false,
+  "narration": true,
+  "playerName": "Fixture hero",
+  "hero": "girl",
+  "theme": "neon",
+  "started": true,
+  "xp": 420,
+  "badges": [
+    "first-phish"
+  ],
+  "islands": {
+    "mail": {
+      "shields": [
+        1,
+        3
+      ],
+      "letters": [
+        0
+      ],
+      "decisions": [
+        "mail-1"
+      ],
+      "quizBest": 3,
+      "done": true
+    }
+  },
+  "bossDone": false,
+  "playSeconds": 180,
+  "correct": 4,
+  "answered": 6,
+  "leaderboard": [
+    {
+      "name": "Fixture",
+      "score": 250,
+      "seconds": 180,
+      "at": 1
+    }
+  ],
+  "autoQuality": false
+}

@@ -16,7 +16,7 @@ const server = createServer((req,res)=>{
 })
 await new Promise(r=>server.listen(0,'127.0.0.1',r))
 const url = `http://127.0.0.1:${server.address().port}/`
-const browser = await chromium.launch({args:['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 const out = { cases:[], errors:[] }
 const assert = (v,m)=>{if(!v)throw new Error(m)}
 try {
