@@ -197,7 +197,7 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 | 65 | Merged (PR #78) | Objective beacon within 3.4m keeps a smaller, stationary ground ring and hides stem/chevron; revised actual rendered near/far marker checks and reduced-motion regression. |
 | 66 | Merged (PR #78) | Test all nine islands in each of five worlds through continuous actual Player/Rapier or game Input/Game.step movement, from hub to island and back; no position fixture or teleport; synthetic completed guest-save gate unlock only. |
 | 67 | Merged (PR #78) | All five real world layouts have 72 shields and 27 letters per world with unique persistent indices, bounded positions, physical support and player-sized clearance; blocked shield placements relocated deterministically. |
-| 68 | Candidate | Bilingual scenario-specific safe actions, persistent boss HUD feedback, untimed shield retry and single transition after all fake letters. |
+| 68 | Merged (PR #79; main f8e697e6, CI 52721101318) | Bilingual scenario-specific safe actions, persistent boss HUD feedback, untimed shield retry and single transition after all fake letters. |
 
 ### Batch 59–61 acceptance commands
 
@@ -220,11 +220,11 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
-| 69 | Candidate | Synthetic full version-2 fixtures reconstructed from checked-in historical save schemas; preserve completed progress and defaults for new fields. |
-| 70 | Candidate | Bounded local JSON parsing, coherent locale and safe island keys, original unreadable record preserved until explicit local replacement; no account pushes during recovery. |
-| 71 | Planned | Optional local save export/import with validation and explicit overwrite confirmation; no upload. |
-| 72 | Planned | Explain device-local saves and optional account scope clearly to parents. |
-| 73 | Planned | Audit every persisted field for necessity; no actual child data in test fixtures. |
+| 69 | Merged (PR #79; main f8e697e6, CI 52721101318) | Synthetic full version-2 fixtures reconstructed from checked-in historical save schemas; preserve completed progress and defaults for new fields. |
+| 70 | Merged (PR #79; main f8e697e6, CI 52721101318) | Bounded local JSON parsing, coherent locale and safe island keys, original unreadable record preserved until explicit local replacement; no account pushes during recovery. |
+| 71 | Candidate | Explicit, bounded, versioned portable progress/preferences JSON; no names, local scoreboard, account credentials or arbitrary identifiers. Validate full shape and known authored IDs, confirm replacement, preserve destination nickname and board, persist local-only hold; refuse stale-tab changes or corrupt/truncated/newer files. |
+| 72 | Candidate | Arabic/English parent-facing Settings and guide describe no-account, optional account, temporary unreadable-save recovery and committed held-sync scope, nickname/code privacy, browser-storage loss and private backup files. |
+| 73 | Candidate | Inventory each SaveData/nested, local envelope, device account, D1 schema and static cache field; test coverage of the inventory with synthetic records only; mark follow-up minimization/retention gaps. |
 | 74 | Planned | Add synthetic quota-exceeded/storage-disabled fallback tests. |
 | 75 | Planned | Verify cache-update process never resets progress or auto-reloads active lessons. |
 | 76 | Planned | Test offline practice and quiz recap from installed cached build, no live accounts. |
@@ -272,3 +272,10 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 - `npm run build` includes typecheck and production/PWA asset generation. `SAFETY_LAB_TIMED_ONLY=1 npm run test:safety-lab` retains the original timed scoring regression. Existing PWA browser checker can use `CHROMIUM_PATH` for the same isolated test executable. No production, dependency, license, or real account/data changes.
 
 - For account-enabled UI verification, build with `VITE_ACCOUNTS_API=/synthetic node_modules/.bin/vite build --outDir /tmp/nexo-account-recovery-test`, then `NEXO_ACCOUNT_TEST_DIST=/tmp/nexo-account-recovery-test node scripts/account-recovery-check.mjs`. The local route is mocked; assert zero upload requests, equal-revision cloud restore after explicit confirmation, and clear the persisted hold only after valid local replacement. No live service or actual account.
+
+### Batch 71–73 acceptance commands
+
+- `npm test -- --reporter=dot`: strict versioned portable projection, all three historical synthetic v2 shapes, independent file version and size, exact canonical typed shape/known authored IDs, bounded XP, unknown/nested names/credentials/metadata rejection, stale-tab/failed-storage refusal, local hold across reload/reset, deferred source-account response guard, and persisted-field inventory coverage against SaveData, account type and D1 schema. No real data.
+- Build the isolated account-enabled UI with `VITE_ACCOUNTS_API=/synthetic node_modules/.bin/vite build --outDir /tmp/nexo-portable-test`; run `NEXO_PORTABLE_TEST_DIST=/tmp/nexo-portable-test node scripts/portable-save-check.mjs`, optionally set `CHROMIUM_PATH` to an available Chromium executable. The mock API stays on loopback. Checks name-free download, broken/truncated/oversized/newer-file rejection, confirmed/cancelled imports, cross-language reload, current-device nickname and scoreboard preservation, guest and connected account cases, local-only hold and subsequent setting writes. Set `NEXO_PORTABLE_DEFAULT_ONLY=1` with an isolated copy of the ordinary account-disabled production build to check disabled-account copy; the recovery checker also distinguishes unsaved temporary recovery from committed held saves. The browser fixture is synthetic; no physical-device, native AT, actual cloud account or deployment claims.
+- `docs/persisted-data-audit.md` inventories client preferences/progress data, nested island/board values, local envelope, device account, D1 account/token columns and static caches. It explicitly distinguishes actual guest vs optional account sync, data minimization decisions and unverified infrastructure/retention (#78).
+- `npm run build`, `SAFETY_LAB_TIMED_ONLY=1 npm run test:safety-lab`, `npm run test:pwa`, and the existing isolated `scripts/account-recovery-check.mjs` preserve production bundle, original timed scoring and recovery/update behavior. No dependency, license, account schema, real-account or production deployment changes.

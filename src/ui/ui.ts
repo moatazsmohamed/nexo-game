@@ -5,6 +5,7 @@ import type { I18n } from '../engine/i18n'
 import { AVAILABLE_KEYS, BINDINGS, DEFAULT_KEYS, changeBinding, keyLabel, type Binding } from '../engine/key-bindings'
 import type { Input } from '../engine/input'
 import type { Hero, Locale, Quality, SaveData, SaveStore, ThemeId } from '../engine/save'
+import { exportPortableSave, MAX_PORTABLE_BYTES, parsePortableSave, portableToLocal } from '../engine/portable-save'
 import { HERO_IDS, isHero } from '../engine/heroes'
 import { PRACTICE_CARDS, PRACTICE_TOPICS, isPracticeTopic, practiceTopicIndices, practiceRoundSize, practiceAction, type PracticeTopic } from '../game/practice-catalog'
 import { nextIsland, missingPrerequisite, starRequirements, reviewAvailability } from '../game/map-guidance'
@@ -125,6 +126,7 @@ export class Ui {
   private quizTick = 0
   private lastHover: HTMLElement | null = null
   private recoveryKey: string | null = null
+  private readingBackup = false
   private pendingGateText = false
   private lastTickSecond = -1
   private portraits: Partial<Record<CompanionId, string>> = {}
@@ -154,7 +156,11 @@ export class Ui {
       else if (this.screen === 'dialog') this.pendingGateText = true
     }
     this.root.addEventListener('input', e => this.onInput(e))
-    this.root.addEventListener('change', e => this.changeKey(e))
+    this.root.addEventListener('change', e => {
+      const target = e.target as HTMLInputElement
+      if (target.matches('[data-backup-file]')) { void this.readBackup(target); return }
+      this.changeKey(e)
+    })
     this.root.addEventListener('pointerover', e => {
       const el = (e.target as HTMLElement).closest<HTMLElement>('[data-nav]')
       if (el && el !== this.lastHover) {
@@ -1566,11 +1572,78 @@ export class Ui {
     // The counts in the intro come from the content, so the guide cannot claim an old number of moments.
     const intro = this.q<HTMLElement>('.guide-intro')
     intro.textContent = this.t('guide.intro', { d: this.i18n.n(ISLANDS[0].decisions.length), q: this.i18n.n(ISLANDS[0].quiz.length) })
-    // The privacy note follows the truth: on-device only, or on-device plus a nickname account.
+    // The privacy note follows the configured account and the persisted local-only hold.
     const privacy = this.q<HTMLElement>('.guide-privacy')
-    const key = this.accounts.account ? 'guide.privacyAccount' : accountsReady() ? 'guide.privacyNoAccount' : 'guide.privacy'
+    const key = this.privacyKey()
     privacy.dataset.i18n = key
-    privacy.textContent = this.t(key, { name: this.accounts.account?.nickname ?? '' })
+    privacy.textContent = this.t(key)
+  }
+
+  private privacyKey(): string {
+    if (this.save.recovery) return 'guide.privacyRecovery'
+    if (!accountsReady()) return this.save.cloudRecoveryBlocked ? 'guide.privacyHeldLocal' : 'guide.privacy'
+    if (this.save.cloudRecoveryBlocked) return 'guide.privacyHeld'
+    return this.accounts.connected ? 'guide.privacyAccount' : 'guide.privacyNoAccount'
+  }
+
+  private backupStatus(key: string): void {
+    const status = this.q<HTMLElement>('[data-slot="backup-status"]')
+    status.dataset.backupResult = key
+    status.textContent = key ? this.t(key) : ''
+  }
+
+  private downloadBackup(): void {
+    // Do not export temporary defaults from a malformed record as if it were the original.
+    const raw = this.save.recovery ? null : exportPortableSave(this.save.data)
+    if (raw === null) { this.backupStatus('backup.unavailable'); return }
+    let url: string | undefined
+    try {
+      url = URL.createObjectURL(new Blob([raw], { type: 'application/json' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'nexo-progress.json'
+      a.hidden = true
+      document.body.append(a)
+      a.click()
+      a.remove()
+      this.backupStatus('backup.downloaded')
+    } catch {
+      this.backupStatus('backup.unavailable')
+    } finally {
+      if (url) { const objectUrl = url; window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000) }
+    }
+  }
+
+  private async readBackup(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file || this.screen !== 'settings' || this.readingBackup) return
+    const checkpoint = this.save.importCheckpoint()
+    if (!checkpoint) { this.backupStatus('backup.failed'); return }
+    if (file.size > MAX_PORTABLE_BYTES) { this.backupStatus('backup.invalid'); return }
+    this.readingBackup = true
+    const revision = this.screenRevision
+    try {
+      const parsed = parsePortableSave(await file.text())
+      if (this.screen !== 'settings' || this.screenRevision !== revision) return
+      if (!parsed) { this.backupStatus('backup.invalid'); return }
+      if (!window.confirm(this.t('backup.confirm', { xp: this.i18n.n(parsed.xp) }))) {
+        this.backupStatus('backup.cancelled')
+        return
+      }
+      if (!this.save.importLocal(portableToLocal(parsed, checkpoint.data), checkpoint)) {
+        this.backupStatus('backup.failed')
+        return
+      }
+      // Full reload reconstructs language, theme, progress and game world from the committed
+      // record. The persisted hold prevents an automatic account pull/push on startup.
+      window.location.reload()
+    } catch {
+      this.backupStatus('backup.invalid')
+    } finally {
+      this.readingBackup = false
+      if (this.screen === 'settings') this.q<HTMLElement>('[data-action="backup-import"]').focus()
+    }
   }
 
   /** The account screen: create, sign in with a code, or the connected state with the code. */
@@ -1706,6 +1779,9 @@ export class Ui {
   // ─── settings ───────────────────────────────────────────────────────────
 
   refreshSettings(): void {
+    const privacy = this.q<HTMLElement>('.settings-privacy')
+    privacy.dataset.i18n = this.privacyKey()
+    privacy.textContent = this.t(this.privacyKey())
     const d = this.save.data
     if (d.muted || !d.narration) this.stopNarration()
     this.q<HTMLInputElement>('[name="musicVolume"]').value = String(d.musicVolume)
@@ -1907,6 +1983,13 @@ export class Ui {
       case 'resume': this.actions.resume(); break
       case 'quit': this.trackedStation = null; this.trackedIndex = null; this.actions.quit(); break
       case 'settings': this.push('settings',target); break
+      case 'backup-export': if (this.screen === 'settings') this.downloadBackup(); break
+      case 'backup-import':
+        if (this.screen === 'settings' && !this.readingBackup) {
+          this.backupStatus('')
+          this.q<HTMLInputElement>('[data-backup-file]').click()
+        }
+        break
       case 'reset-keys':
         if (this.screen === 'settings') { this.actions.settings({ keyboardBindings: { ...DEFAULT_KEYS } }); this.refreshKeyBindings(); this.renderHint(); if (this.prompt) this.setPrompt(this.prompt); this.q('[data-key-status]').textContent = this.t('controls.keysReset') }
         break
@@ -2410,6 +2493,18 @@ export class Ui {
         <p class="d-note" data-i18n="quiz.untimedNote"></p>
       </fieldset>
     </div>
+    <section class="control-instructions" aria-labelledby="backup-title">
+      <h3 id="backup-title" data-i18n="backup.title"></h3>
+      <p class="settings-privacy" data-i18n="guide.privacy"></p>
+      <p data-i18n="backup.scope"></p>
+      <p data-i18n="backup.keepPrivate"></p>
+      <div class="menu menu-row">
+        <button type="button" data-nav class="btn btn-small" data-action="backup-export"><span data-i18n="backup.export"></span></button>
+        <button type="button" data-nav class="btn btn-small" data-action="backup-import"><span data-i18n="backup.import"></span></button>
+        <input type="file" data-backup-file accept=".json,application/json" hidden>
+      </div>
+      <p role="status" class="d-note" data-slot="backup-status"></p>
+    </section>
     <nav class="menu menu-row"><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button><button data-nav class="btn btn-danger" data-action="reset"><span data-i18n="settings.reset"></span></button></nav>
   </div>
 </section>

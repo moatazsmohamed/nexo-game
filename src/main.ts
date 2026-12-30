@@ -253,7 +253,7 @@ async function boot(): Promise<void> {
   ui.refreshAccountStatus()
   // A device with an account catches up before the player sees the title screen.
   void accounts.pull().then(remote => {
-    if (!remote) return
+    if (!remote || save.cloudRecoveryBlocked) return
     if (progressScore(remote) > progressScore(save.data)) {
       save.replace(remote)
       applySettings(save.data)
