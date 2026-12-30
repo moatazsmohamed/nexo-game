@@ -21,7 +21,7 @@ try {
     if(!r.url().startsWith(url))return route.abort()
     if(path.startsWith('/synthetic/')){
       calls.push({method:r.method(),path})
-      if(r.method()==='GET'&&path==='/synthetic/api/progress')return route.fulfill({json:{save:JSON.stringify(remote),rev:7}})
+      if(r.method()==='GET'&&path==='/synthetic/api/progress')return route.fulfill({json:{save:JSON.stringify(calls.length===1?{version:2}:remote),rev:7}})
       return route.fulfill({status:500,json:{error:'unexpected synthetic write'}})
     }
     return route.continue()
@@ -52,11 +52,16 @@ try {
   await p.waitForSelector('.account-recovery')
   p.once('dialog',async d=>{assert(d.type()==='confirm','unexpected dialog');await d.accept()})
   await p.locator('[data-action="account-restore-recovery"]').tap()
+  await p.waitForFunction(()=>document.querySelector('[data-action="account-restore-recovery"]')?.disabled===false)
+  assert(await p.evaluate(()=>window.__game.save.cloudRecoveryBlocked&&window.__game.save.data.xp===9999),'truncated v2 cloud was accepted')
+  assert(calls.length===1,'failed explicit restore caused extra requests')
+  p.once('dialog',async d=>{assert(d.type()==='confirm','unexpected dialog');await d.accept()})
+  await p.locator('[data-action="account-restore-recovery"]').tap()
   await p.waitForFunction(()=>document.documentElement.lang==='en'&&!!window.__game?.game)
   assert(await p.evaluate(()=>window.__game.save.data.xp===1000&&!window.__game.save.cloudRecoveryBlocked),'explicit restore did not prefer valid equal-revision cloud copy')
   assert(!await p.locator('.save-cloud-hold').isVisible(),'hold notice remained after restoration')
   assert(calls.length>=1&&calls.every(c=>c.method==='GET'&&c.path==='/synthetic/api/progress'),'unexpected synthetic network write')
   assert(!errors.length,errors.join('; '))
-  console.log('account recovery: original held, Arabic then English UI, temporary XP 9999 not pushed, explicit equal-revision GET restored XP 1000, no writes; '+JSON.stringify(calls))
+  console.log('account recovery: original held, Arabic then English UI, temporary XP 9999 not pushed, truncated v2 refused, explicit equal-revision GET restored XP 1000, no writes; '+JSON.stringify(calls))
   await context.close()
 }finally{await browser?.close();server.kill('SIGTERM')}

@@ -7,7 +7,7 @@
  * Everything here fails soft: the game plays offline exactly as before.
  */
 import type { SaveData, SaveStore } from './save'
-import { isReadableSave, parseSave, progressScore } from './save'
+import { isRestorableCloudSave, parseSave, progressScore } from './save'
 
 export const ACCOUNT_KEY = 'nexo.account'
 export const ACCOUNTS_API: string = ((import.meta.env?.VITE_ACCOUNTS_API as string | undefined) ?? '').replace(/\/+$/, '')
@@ -123,7 +123,7 @@ export class Accounts {
     if (this.save.cloudRecoveryBlocked) {
       // Explicit sign-in during local recovery restores valid cloud progress, never pushes the
       // temporary local session to an existing account even if its revision/score is greater.
-      if (!Number.isSafeInteger(data.rev) || data.rev < 0 || !isReadableSave(data.save ?? null) ||
+      if (!Number.isSafeInteger(data.rev) || data.rev < 0 || !isRestorableCloudSave(data.save ?? null) ||
           !this.keep(account) || !this.save.resolveCloudRecovery(parseSave(data.save))) return { ok: false, error: 'recovery' }
       return { ok: true, account }
     }
@@ -157,7 +157,7 @@ export class Accounts {
     const res = await this.call('/api/progress', { method: 'GET' })
     if (!res?.ok || this.state !== account) return false
     const data = (await res.json()) as { save: string; rev: number }
-    if (!Number.isSafeInteger(data.rev) || data.rev < account.rev || !isReadableSave(data.save ?? null)) return false
+    if (!Number.isSafeInteger(data.rev) || data.rev < account.rev || !isRestorableCloudSave(data.save ?? null)) return false
     if (!this.keep({ ...account, rev: data.rev })) return false
     return this.save.resolveCloudRecovery(parseSave(data.save))
   }

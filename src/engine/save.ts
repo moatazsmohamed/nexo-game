@@ -89,7 +89,35 @@ function decodeSave(raw: string | null): { data?: Record<string, unknown>; recov
   }
 }
 
-export function isReadableSave(raw: string | null): boolean { return !!decodeSave(raw).data }
+/** A cloud copy replacing a temporary recovery session must be a genuine complete historical
+ * v2 record, not just an object that happens to have version 2. Local parsing remains tolerant.
+ * Fields added after the earliest checked-in v2 schema may be absent. */
+export function isRestorableCloudSave(raw: string | null): boolean {
+  const d = decodeSave(raw).data
+  if (!d) return false
+  const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+  const numberIn = (v: unknown, min: number, max: number): v is number =>
+    typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max
+  const count = (v: unknown): v is number => numberIn(v, 0, Number.MAX_SAFE_INTEGER) && Number.isSafeInteger(v)
+  const stringList = (v: unknown): boolean => Array.isArray(v) && v.every(x => typeof x === 'string' && x.length < 40)
+  const indices = (v: unknown): boolean => Array.isArray(v) && v.every(x => Number.isInteger(x) && x >= 0 && x < 64)
+  if (!(d.locale === 'ar' || d.locale === 'en') || !numberIn(d.musicVolume, 0, 1) || !numberIn(d.sfxVolume, 0, 1) ||
+      !numberIn(d.sensitivity, 0.2, 3) || !numberIn(d.fontScale, .9, 1.5) ||
+      (d.quality !== 'low' && d.quality !== 'medium' && d.quality !== 'high') || !isHero(d.hero) ||
+      (typeof d.theme !== 'string' || !['story','neon','paper','robots','ocean'].includes(d.theme)) || typeof d.playerName !== 'string' ||
+      !['muted','invertY','reducedMotion','tutorialDone','hints','narration','started','bossDone'].every(k => typeof d[k] === 'boolean') ||
+      !count(d.xp) || !count(d.playSeconds) || !count(d.correct) || !count(d.answered) || d.correct > d.answered ||
+      !stringList(d.badges) || !record(d.islands) || !Array.isArray(d.leaderboard)) return false
+  if (!Object.entries(d.islands).every(([id, island]) =>
+      id.length < 20 && !Object.hasOwn(Object.prototype, id) && id !== 'prototype' && record(island) &&
+      indices(island.shields) && indices(island.letters) && stringList(island.decisions) &&
+      numberIn(island.quizBest, -1, 20) && Number.isInteger(island.quizBest) && typeof island.done === 'boolean')) return false
+  if (!d.leaderboard.every(e => record(e) && typeof e.name === 'string' && count(e.score) &&
+      numberIn(e.seconds, 0, Number.MAX_SAFE_INTEGER) && numberIn(e.at, 0, Number.MAX_SAFE_INTEGER))) return false
+  return (d.legacyBossUnlocked === undefined || typeof d.legacyBossUnlocked === 'boolean') &&
+    (d.challengeBest === undefined || numberIn(d.challengeBest, -1, 20) && Number.isInteger(d.challengeBest)) &&
+    (d.bonus === undefined || stringList(d.bonus)) && (d.activities === undefined || stringList(d.activities))
+}
 
 /** Resolving the browser storage getter itself can throw in restricted browsing contexts. */
 function browserStorage(): Storage | undefined {

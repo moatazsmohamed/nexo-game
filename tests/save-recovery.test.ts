@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import early from './fixtures/saves/v2-initial-ar.json'
 import english from './fixtures/saves/v2-english.json'
 import eight from './fixtures/saves/v2-eight-islands.json'
-import { defaultSave, MAX_LOCAL_SAVE_LENGTH, parseSave, readStoredLocale, SAVE_KEY, SaveStore } from '../src/engine/save'
+import { defaultSave, isRestorableCloudSave, MAX_LOCAL_SAVE_LENGTH, parseSave, readStoredLocale, SAVE_KEY, SaveStore } from '../src/engine/save'
 import { ACCOUNT_KEY, Accounts } from '../src/engine/accounts'
 import { bossUnlocked } from '../src/game/rules'
 import { contentFor } from '../src/game/content'
@@ -17,6 +17,7 @@ describe('preserved historical version-2 save shapes', () => {
   for (const [name, old] of Object.entries(fixtures)) {
     it('preserves historical values and adds only missing defaults: ' + name, () => {
       const parsed = parseSave(JSON.stringify(old))
+      expect(isRestorableCloudSave(JSON.stringify(old))).toBe(true)
       expect(parsed).toEqual({ ...defaultSave(), ...old, legacyBossUnlocked: name === 'v2-eight-islands.json' })
       expect(bossUnlocked(parsed)).toBe(name === 'v2-eight-islands.json')
       expect(parsed.islands.permissions).toBeUndefined()
@@ -98,11 +99,17 @@ describe('bounded local save recovery', () => {
       expect(await account.restoreRecovery()).toBe(false)
       expect(reloaded.cloudRecoveryBlocked).toBe(true)
       expect(new SaveStore(storage).data.xp).toBe(9999)
+      for (const partial of [{version:2},{...defaultSave(),xp:'corrupt'},{...defaultSave(),islands:{mail:{done:true}}},{...defaultSave(),musicVolume:null}]) {
+        mockedFetch.mockResolvedValueOnce(new Response(JSON.stringify({ save: JSON.stringify(partial), rev: 7 })))
+        expect(await account.restoreRecovery()).toBe(false)
+        expect(reloaded.cloudRecoveryBlocked).toBe(true)
+        expect(new SaveStore(storage).data.xp).toBe(9999)
+      }
       mockedFetch.mockResolvedValueOnce(new Response(JSON.stringify({ save: JSON.stringify({ ...defaultSave(), xp: 1000 }), rev: 7 })))
       expect(await account.restoreRecovery()).toBe(true)
       expect(reloaded.data.xp).toBe(1000)
       expect(new SaveStore(storage).cloudRecoveryBlocked).toBe(false)
-      expect(mockedFetch.mock.calls.map(call => call[1].method)).toEqual(['GET', 'GET'])
+      expect(mockedFetch.mock.calls.map(call => call[1].method)).toEqual(['GET','GET','GET','GET','GET','GET'])
       mockedFetch.mockResolvedValueOnce(new Response(JSON.stringify({ rev: 8 }), { status: 409 }))
       mockedFetch.mockResolvedValueOnce(new Response(JSON.stringify({ rev: 8 }), { status: 409 }))
       expect(await account.push()).toBe(false)
