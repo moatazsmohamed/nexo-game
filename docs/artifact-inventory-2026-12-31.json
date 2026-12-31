@@ -1,0 +1,1312 @@
+{
+  "artifacts": [
+    {
+      "path": "dist/assets/characters-CHA82mPe.js",
+      "bytes": 38478,
+      "sha256": "2958f9b3bcdbe96fff223239fea339285a88a642e23bf7a3bcb4a2868837b66e",
+      "matches": [],
+      "noticeMarkers": [],
+      "status": "generated/configuration: review applicable source and dependency notices"
+    },
+    {
+      "path": "dist/assets/companion-portraits-CrbEpCJr.js",
+      "bytes": 969,
+      "sha256": "d97ce555c1e48a53b6c4fb9e983aae929e5b1f6c361dfc44e37a6f50c8c62b35",
+      "matches": [],
+      "noticeMarkers": [],
+      "status": "generated/configuration: review applicable source and dependency notices"
+    },
+    {
+      "path": "dist/assets/game-Nr7TpEqw.js",
+      "bytes": 46077,
+      "sha256": "2c736f064a7e3fba2da5c065554743f8a6763ceee46f0fec5f2b6ee25d923954",
+      "matches": [],
+      "noticeMarkers": [],
+      "status": "generated/configuration: review applicable source and dependency notices"
+    },
+    {
+      "path": "dist/assets/guardian-portraits-vLMrRetO.js",
+      "bytes": 3401,
+      "sha256": "b24a2be1088062136ee18903cce302260ecae4c02a1e19b13b6638362c52bc6c",
+      "matches": [],
+      "noticeMarkers": [],
+      "status": "generated/configuration: review applicable source and dependency notices"
+    },
+    {
+      "path": "dist/assets/index-3qi_cZsH.js",
+      "bytes": 701435,
+      "sha256": "22e3f84a19e6957ea11841f334bc64929a16cb051457e8c1ba81e067aa97035e",
+      "matches": [],
+      "noticeMarkers": [],
+      "status": "generated/configuration: review applicable source and dependency notices"
+    },
+    {
+      "path": "dist/assets/index-CGwnNWiL.css",
+      "bytes": 87024,
+      "sha256": "eaee06db66367b981dfdebc359b9478e36da6af100c6f513e7eea4b3ac33e6f9",
+      "matches": [],
+      "noticeMarkers": [],
+      "status": "generated/configuration: review applicable source and dependency notices"
+    },
+    {
+      "path": "dist/assets/physics-3Jes9aFQ.js",
+      "bytes": 1941,
+      "sha256": "8eec16d163b2fbb08d56e56e6475806c0463d90f4b2f831713b494d3cc306a8b",
+      "matches": [],
+      "noticeMarkers": [],
+      "status": "generated/configuration: review applicable source and dependency notices"
+    },
+    {
+      "path": "dist/assets/rapier-fydst1je.js",
+      "bytes": 4332813,
+      "sha256": "a7f1820c25b877e80fda6257641c1b950b3be3a989355c9728d2bf3d01dc687d",
+      "matches": [],
+      "noticeMarkers": [],
+      "status": "generated/configuration: review applicable source and dependency notices"
+    },
+    {
+      "path": "dist/assets/renderer-BSfTFgxT.js",
+      "bytes": 22095,
+      "sha256": "f2092ab373207bc972be6ab7d00cbfede4f8a97191f0dd4f9afa4652f7fac8d6",
+      "matches": [],
+      "noticeMarkers": [],
+      "status": "generated/configuration: review applicable source and dependency notices"
+    },
+    {
+      "path": "dist/assets/three.module-Dvz2CRky.js",
+      "bytes": 352413,
+      "sha256": "573f6ec0fc2d9afc8fd81535ef242a1140e101b2842fedc1a56e243d7feffc97",
+      "matches": [],
+      "noticeMarkers": [],
+      "status": "generated/configuration: review applicable source and dependency notices"
+    },
+    {
+      "path": "dist/fonts/BalooBhaijaan2-arabic.woff2",
+      "bytes": 38424,
+      "sha256": "643bd83b53ec8f25db2428e338673ddc85c345b976c449ccdad4d2b394f719e7",
+      "matches": [
+        "public/fonts/BalooBhaijaan2-arabic.woff2"
+      ],
+      "noticeMarkers": [],
+      "status": "font: verify upstream subset and full OFL notice"
+    },
+    {
+      "path": "dist/fonts/BalooBhaijaan2-latin.woff2",
+      "bytes": 34868,
+      "sha256": "332a4fc624d786925f03d480df6eb051aca5fb9f2a8f105f8300dcfac201425c",
+      "matches": [
+        "public/fonts/BalooBhaijaan2-latin.woff2"
+      ],
+      "noticeMarkers": [],
+      "status": "font: verify upstream subset and full OFL notice"
+    },
+    {
+      "path": "dist/fonts/NotoKufiArabic-arabic.woff2",
+      "bytes": 123688,
+      "sha256": "01290c72f7179c551d8eef0b5e190615b082a5876e3abacca88e341e0e1fafe9",
+      "matches": [
+        "public/fonts/NotoKufiArabic-arabic.woff2"
+      ],
+      "noticeMarkers": [],
+      "status": "font: verify upstream subset and full OFL notice"
+    },
+    {
+      "path": "dist/fonts/NotoKufiArabic-latin.woff2",
+      "bytes": 30724,
+      "sha256": "61b046636e1d155cb7b48d924fad2299e0099efaca67a50b4d3cc3b7a07e9b86",
+      "matches": [
+        "public/fonts/NotoKufiArabic-latin.woff2"
+      ],
+      "noticeMarkers": [],
+      "status": "font: verify upstream subset and full OFL notice"
+    },
+    {
+      "path": "dist/fonts/OFL.txt",
+      "bytes": 141,
+      "sha256": "7b80e38d8259f7cf336997c41560a3ac47980f757d9b4e99d9bc1ac409b93be9",
+      "matches": [
+        "public/fonts/OFL.txt"
+      ],
+      "noticeMarkers": [
+        "SIL Open Font License"
+      ],
+      "status": "short font attribution only"
+    },
+    {
+      "path": "dist/icons/icon-192.png",
+      "bytes": 26082,
+      "sha256": "3f7be86254d42afe148ad1ea3a172b5a7d9c525a28d8d58aca05fd175489704a",
+      "matches": [
+        "public/icons/icon-192.png"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/icons/icon-512.png",
+      "bytes": 127598,
+      "sha256": "66c49741582848cf594c32dff18d996077e1ffa3bd6ea315622d27ea96b62e10",
+      "matches": [
+        "public/icons/icon-512.png"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/index.html",
+      "bytes": 2404,
+      "sha256": "be286870c9889651ee4dad8d96b62d6ae7e258d4ea259f848466c6cdda68dd4f",
+      "matches": [],
+      "noticeMarkers": [],
+      "status": "generated/configuration: review applicable source and dependency notices"
+    },
+    {
+      "path": "dist/manifest.webmanifest",
+      "bytes": 639,
+      "sha256": "2d79d00fa9a2e47886a70e5bc00ea3b080453320b2d41d4bd2b16e4fd256ca84",
+      "matches": [
+        "public/manifest.webmanifest"
+      ],
+      "noticeMarkers": [],
+      "status": "generated/configuration: review applicable source and dependency notices"
+    },
+    {
+      "path": "dist/share/favicon.png",
+      "bytes": 1431940,
+      "sha256": "7a79300c38dfd62927b976173523496eaa5fa6bc62b8710f692db60181690ad8",
+      "matches": [
+        "assets/share/favicon.png"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/share/og.png",
+      "bytes": 2428671,
+      "sha256": "7896409d89031b1ffde0e3a2e2553533022d83475ec41e5f3eb1dbd5ae05f5a6",
+      "matches": [
+        "assets/share/og.png"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/sw.js",
+      "bytes": 14700,
+      "sha256": "7042358b2fcb7e442236c10aa20655e8d58129a6c628f919d8d7dc53db040543",
+      "matches": [],
+      "noticeMarkers": [],
+      "status": "generated/configuration: review applicable source and dependency notices"
+    },
+    {
+      "path": "dist/ui/hero-boy.webp",
+      "bytes": 20804,
+      "sha256": "a7b100325c9f1c395eb75c2d8af2602f0455aa46c9ca825a14dba55b9ee07eb7",
+      "matches": [
+        "public/ui/hero-boy.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/hero-girl.webp",
+      "bytes": 23178,
+      "sha256": "042a3d51672e531d70e1b95872f12dabb96f00633a2e04f0148691c08853891b",
+      "matches": [
+        "public/ui/hero-girl.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/logo-full-dark.webp",
+      "bytes": 82572,
+      "sha256": "286e5fe01ddd5de77199534113d112b9cc5c1fbbfd730bf5f6a74b484fe7920a",
+      "matches": [
+        "public/ui/logo-full-dark.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/logo-full-light.webp",
+      "bytes": 168206,
+      "sha256": "d8d2f057fd00a654e70be242dd82909dc83bf018ee7c53f37421467efac192fe",
+      "matches": [
+        "public/ui/logo-full-light.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/logo.png",
+      "bytes": 166282,
+      "sha256": "b5cfa0959dfd6153d5e769b2e60736b527323c900ff100ef29f343bf88a5da4d",
+      "matches": [
+        "public/ui/logo.png"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-boy-neon.webp",
+      "bytes": 77046,
+      "sha256": "5a7bed8ce52d6997e169b62b239fa6572e8766c46a82226a64d1cdcd5f434b18",
+      "matches": [
+        "public/ui/portrait-boy-neon.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-boy-ocean.webp",
+      "bytes": 65312,
+      "sha256": "778ea5d49cd63cc475d87568ffe5fa4ea46de0025147383209d56c3bf74ec275",
+      "matches": [
+        "public/ui/portrait-boy-ocean.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-boy-paper.webp",
+      "bytes": 86452,
+      "sha256": "f5e28040c1a8f2b58e23742b1ef30adfc838530a3ce97008926a186337cc8e17",
+      "matches": [
+        "public/ui/portrait-boy-paper.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-boy-robots.webp",
+      "bytes": 59586,
+      "sha256": "3dea7c608e33e079da9fe08b3856ff59ed1ce4aceb14ed10e86172f7d63a645f",
+      "matches": [
+        "public/ui/portrait-boy-robots.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-boy-story.webp",
+      "bytes": 68536,
+      "sha256": "4e18d23461a547c7122157de9327c4bb0352dedaee943fe55b2ea01e6a22c9e1",
+      "matches": [
+        "public/ui/portrait-boy-story.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-farida-neon.webp",
+      "bytes": 72328,
+      "sha256": "0dbd6bad3a94f3896f7632386b5d9e4aa591baf06165d0aa5f60f28bd54ebcb5",
+      "matches": [
+        "public/ui/portrait-farida-neon.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-farida-ocean.webp",
+      "bytes": 62262,
+      "sha256": "007c73089c3495a659c016f7f465f42253d4c638992d54f290013b008a0e9cd3",
+      "matches": [
+        "public/ui/portrait-farida-ocean.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-farida-paper.webp",
+      "bytes": 74958,
+      "sha256": "0d6dce0f264013bb9b4b4a916a25d55136fa529f5310988ef1703bf163b3bc76",
+      "matches": [
+        "public/ui/portrait-farida-paper.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-farida-robots.webp",
+      "bytes": 57026,
+      "sha256": "23b137701199a75f8703a1482335f2567e990750ea86a67c2f30fd1a4c935c8d",
+      "matches": [
+        "public/ui/portrait-farida-robots.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-farida-story.webp",
+      "bytes": 69112,
+      "sha256": "6a734ac4ff7c88a48b0000e8dd6753c8cd04fe11744ce4cf79e1adbfe4d60855",
+      "matches": [
+        "public/ui/portrait-farida-story.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-girl-neon.webp",
+      "bytes": 83890,
+      "sha256": "3d880ce7cae651b9e82cb21852e308927b1de1dc8ae756cb9bd19f4f396752f7",
+      "matches": [
+        "public/ui/portrait-girl-neon.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-girl-ocean.webp",
+      "bytes": 66950,
+      "sha256": "58de52487eaae8333d2c5be4d3dd870cda3fa1c4b7aa6278a01715c24a515e76",
+      "matches": [
+        "public/ui/portrait-girl-ocean.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-girl-paper.webp",
+      "bytes": 93936,
+      "sha256": "626791f3adf408eff76652d2044495c3637bfbefc571255a086b22b4ae03dbfa",
+      "matches": [
+        "public/ui/portrait-girl-paper.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-girl-robots.webp",
+      "bytes": 61398,
+      "sha256": "6c561b9cd446d4f034fe1bbd469882440290d53ec0d9887382075187c45d7938",
+      "matches": [
+        "public/ui/portrait-girl-robots.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-girl-story.webp",
+      "bytes": 71188,
+      "sha256": "99cf71f3a9bb05681df3486f3f770ce65c48bb5116065a3abc0fca0c39195929",
+      "matches": [
+        "public/ui/portrait-girl-story.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-haku-neon.webp",
+      "bytes": 77550,
+      "sha256": "c9717ac7bfcac77cb1bd019153547d6d0c7518b3cac929a37c932515e44ff02e",
+      "matches": [
+        "public/ui/portrait-haku-neon.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-haku-ocean.webp",
+      "bytes": 53682,
+      "sha256": "285ac57c6ff65c8daf0aac916ec80dc2b4fb6b88411baf54e481a5d516ec7ca1",
+      "matches": [
+        "public/ui/portrait-haku-ocean.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-haku-paper.webp",
+      "bytes": 67404,
+      "sha256": "ad7a2d59064fc7c868878cf3657c7dacfd37a1633ba4011efa22c6bec2956a5a",
+      "matches": [
+        "public/ui/portrait-haku-paper.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-haku-robots.webp",
+      "bytes": 48296,
+      "sha256": "5715efc70d2e429673c075ce069d72aee51fdfb3abfbd0f7a3d3deed4f164248",
+      "matches": [
+        "public/ui/portrait-haku-robots.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-haku-story.webp",
+      "bytes": 55488,
+      "sha256": "4861d316cc5093e2e6dd11dff290c40fb45ae090d528c37f54d3346f56a536c7",
+      "matches": [
+        "public/ui/portrait-haku-story.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-rafeeq-neon.webp",
+      "bytes": 66984,
+      "sha256": "6b4e8dd3b1227bbdcd16adb1665ef8216f1a4d5d4c4286091549feb0d92ae4a0",
+      "matches": [
+        "public/ui/portrait-rafeeq-neon.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-rafeeq-ocean.webp",
+      "bytes": 70354,
+      "sha256": "d805a5fe8c8bdac6738696a6f9fa98fad460dead1ea32fb792d5fa491208a803",
+      "matches": [
+        "public/ui/portrait-rafeeq-ocean.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-rafeeq-paper.webp",
+      "bytes": 59208,
+      "sha256": "094bd7dbaaee2ee621d5a5a828a5e9c0f42e211cc16698349a850543d6f363d4",
+      "matches": [
+        "public/ui/portrait-rafeeq-paper.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-rafeeq-robots.webp",
+      "bytes": 62750,
+      "sha256": "2c2b4fd2c8d8c25ed25278d21999d66792983f2170e132d4616ebdc59bb2b71b",
+      "matches": [
+        "public/ui/portrait-rafeeq-robots.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-rafeeq-story.webp",
+      "bytes": 74384,
+      "sha256": "8bbbdf778d023d6eccb9bd96f834b268f76ff5c513b09fe864947ca3a87fc968",
+      "matches": [
+        "public/ui/portrait-rafeeq-story.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-salma-neon.webp",
+      "bytes": 53504,
+      "sha256": "21b2bcd28d36caaa33271d71967edc8eba7fccbb190350e27007cd0850b19b5b",
+      "matches": [
+        "public/ui/portrait-salma-neon.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-salma-ocean.webp",
+      "bytes": 41058,
+      "sha256": "5c3a956517af9cb2e74a2490ad658901a965f591f0c8c6c6650ea996bf18ed96",
+      "matches": [
+        "public/ui/portrait-salma-ocean.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-salma-paper.webp",
+      "bytes": 57352,
+      "sha256": "02c6ae0b7d1233b6e1a43bdfd8fac913379c5caaa9126edfb24e2f7d50d1c3ae",
+      "matches": [
+        "public/ui/portrait-salma-paper.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-salma-robots.webp",
+      "bytes": 37744,
+      "sha256": "88b12f7d58b835b6668adb3166bd3944629452f6eba7168a218741ec9772a8cc",
+      "matches": [
+        "public/ui/portrait-salma-robots.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-salma-story.webp",
+      "bytes": 47272,
+      "sha256": "97b00043e94e122d69bb343cf607c66ca5ec6972c352ed12e8ca69959d48b9aa",
+      "matches": [
+        "public/ui/portrait-salma-story.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-younes-neon.webp",
+      "bytes": 57334,
+      "sha256": "2ae5c2738886daa13127bc472291256f148b64175ae7efaa4bd61aedbdf07724",
+      "matches": [
+        "public/ui/portrait-younes-neon.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-younes-ocean.webp",
+      "bytes": 44854,
+      "sha256": "4cb3bdf6a9946bf09c474d3a75a72d0066da1dcc623292ab8df146e56c9883c3",
+      "matches": [
+        "public/ui/portrait-younes-ocean.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-younes-paper.webp",
+      "bytes": 60946,
+      "sha256": "0d3521f22b07496948eeaa2e648839b93f494d29141fac9bfc2cea2e06c83302",
+      "matches": [
+        "public/ui/portrait-younes-paper.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-younes-robots.webp",
+      "bytes": 41004,
+      "sha256": "d89b59e636f49becb432fa400cf28ba8166f175c4aeea2d5464c607c14e19d5c",
+      "matches": [
+        "public/ui/portrait-younes-robots.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/portrait-younes-story.webp",
+      "bytes": 51366,
+      "sha256": "bc5d5f693fb08223094465e3698d62d58dea790a060bf2c00bfd55a939b83679",
+      "matches": [
+        "public/ui/portrait-younes-story.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/theme-neon.webp",
+      "bytes": 55940,
+      "sha256": "f8764ee5a39cfc870cc45671d546be221540d246d319178dc5358b29e638cfb0",
+      "matches": [
+        "public/ui/theme-neon.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/theme-ocean.webp",
+      "bytes": 17848,
+      "sha256": "5623608d6bffb40a10659e3faa60acbdfacfa8e261b92c51f9d48a5830102238",
+      "matches": [
+        "public/ui/theme-ocean.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/theme-paper.webp",
+      "bytes": 53948,
+      "sha256": "63ec14836d55d8b439d6b7531084069b3d2d6d14abb1ed57d6b4e71e5b8d4e8d",
+      "matches": [
+        "public/ui/theme-paper.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/theme-robots.webp",
+      "bytes": 37060,
+      "sha256": "4ab086fc75995e9edb8409553228643cb61fe420e144b65a861327d3900fd1ae",
+      "matches": [
+        "public/ui/theme-robots.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    },
+    {
+      "path": "dist/ui/theme-story.webp",
+      "bytes": 41976,
+      "sha256": "f9b9bc68c4142258a9f42a9b9055f853d3182e4bac17dc9e57a76a32ed45a3fc",
+      "matches": [
+        "public/ui/theme-story.webp"
+      ],
+      "noticeMarkers": [],
+      "status": "media: rights evidence unresolved"
+    }
+  ],
+  "sourceMedia": [
+    {
+      "path": "public/fonts/BalooBhaijaan2-arabic.woff2",
+      "bytes": 38424,
+      "sha256": "643bd83b53ec8f25db2428e338673ddc85c345b976c449ccdad4d2b394f719e7",
+      "matchingArtifacts": [
+        "dist/fonts/BalooBhaijaan2-arabic.woff2"
+      ]
+    },
+    {
+      "path": "public/fonts/BalooBhaijaan2-latin.woff2",
+      "bytes": 34868,
+      "sha256": "332a4fc624d786925f03d480df6eb051aca5fb9f2a8f105f8300dcfac201425c",
+      "matchingArtifacts": [
+        "dist/fonts/BalooBhaijaan2-latin.woff2"
+      ]
+    },
+    {
+      "path": "public/fonts/NotoKufiArabic-arabic.woff2",
+      "bytes": 123688,
+      "sha256": "01290c72f7179c551d8eef0b5e190615b082a5876e3abacca88e341e0e1fafe9",
+      "matchingArtifacts": [
+        "dist/fonts/NotoKufiArabic-arabic.woff2"
+      ]
+    },
+    {
+      "path": "public/fonts/NotoKufiArabic-latin.woff2",
+      "bytes": 30724,
+      "sha256": "61b046636e1d155cb7b48d924fad2299e0099efaca67a50b4d3cc3b7a07e9b86",
+      "matchingArtifacts": [
+        "dist/fonts/NotoKufiArabic-latin.woff2"
+      ]
+    },
+    {
+      "path": "public/icons/icon-192.png",
+      "bytes": 26082,
+      "sha256": "3f7be86254d42afe148ad1ea3a172b5a7d9c525a28d8d58aca05fd175489704a",
+      "matchingArtifacts": [
+        "dist/icons/icon-192.png"
+      ]
+    },
+    {
+      "path": "public/icons/icon-512.png",
+      "bytes": 127598,
+      "sha256": "66c49741582848cf594c32dff18d996077e1ffa3bd6ea315622d27ea96b62e10",
+      "matchingArtifacts": [
+        "dist/icons/icon-512.png"
+      ]
+    },
+    {
+      "path": "public/ui/hero-boy.webp",
+      "bytes": 20804,
+      "sha256": "a7b100325c9f1c395eb75c2d8af2602f0455aa46c9ca825a14dba55b9ee07eb7",
+      "matchingArtifacts": [
+        "dist/ui/hero-boy.webp"
+      ]
+    },
+    {
+      "path": "public/ui/hero-girl.webp",
+      "bytes": 23178,
+      "sha256": "042a3d51672e531d70e1b95872f12dabb96f00633a2e04f0148691c08853891b",
+      "matchingArtifacts": [
+        "dist/ui/hero-girl.webp"
+      ]
+    },
+    {
+      "path": "public/ui/logo-full-dark.webp",
+      "bytes": 82572,
+      "sha256": "286e5fe01ddd5de77199534113d112b9cc5c1fbbfd730bf5f6a74b484fe7920a",
+      "matchingArtifacts": [
+        "dist/ui/logo-full-dark.webp"
+      ]
+    },
+    {
+      "path": "public/ui/logo-full-light.webp",
+      "bytes": 168206,
+      "sha256": "d8d2f057fd00a654e70be242dd82909dc83bf018ee7c53f37421467efac192fe",
+      "matchingArtifacts": [
+        "dist/ui/logo-full-light.webp"
+      ]
+    },
+    {
+      "path": "public/ui/logo.png",
+      "bytes": 166282,
+      "sha256": "b5cfa0959dfd6153d5e769b2e60736b527323c900ff100ef29f343bf88a5da4d",
+      "matchingArtifacts": [
+        "dist/ui/logo.png"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-boy-neon.webp",
+      "bytes": 77046,
+      "sha256": "5a7bed8ce52d6997e169b62b239fa6572e8766c46a82226a64d1cdcd5f434b18",
+      "matchingArtifacts": [
+        "dist/ui/portrait-boy-neon.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-boy-ocean.webp",
+      "bytes": 65312,
+      "sha256": "778ea5d49cd63cc475d87568ffe5fa4ea46de0025147383209d56c3bf74ec275",
+      "matchingArtifacts": [
+        "dist/ui/portrait-boy-ocean.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-boy-paper.webp",
+      "bytes": 86452,
+      "sha256": "f5e28040c1a8f2b58e23742b1ef30adfc838530a3ce97008926a186337cc8e17",
+      "matchingArtifacts": [
+        "dist/ui/portrait-boy-paper.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-boy-robots.webp",
+      "bytes": 59586,
+      "sha256": "3dea7c608e33e079da9fe08b3856ff59ed1ce4aceb14ed10e86172f7d63a645f",
+      "matchingArtifacts": [
+        "dist/ui/portrait-boy-robots.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-boy-story.webp",
+      "bytes": 68536,
+      "sha256": "4e18d23461a547c7122157de9327c4bb0352dedaee943fe55b2ea01e6a22c9e1",
+      "matchingArtifacts": [
+        "dist/ui/portrait-boy-story.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-farida-neon.webp",
+      "bytes": 72328,
+      "sha256": "0dbd6bad3a94f3896f7632386b5d9e4aa591baf06165d0aa5f60f28bd54ebcb5",
+      "matchingArtifacts": [
+        "dist/ui/portrait-farida-neon.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-farida-ocean.webp",
+      "bytes": 62262,
+      "sha256": "007c73089c3495a659c016f7f465f42253d4c638992d54f290013b008a0e9cd3",
+      "matchingArtifacts": [
+        "dist/ui/portrait-farida-ocean.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-farida-paper.webp",
+      "bytes": 74958,
+      "sha256": "0d6dce0f264013bb9b4b4a916a25d55136fa529f5310988ef1703bf163b3bc76",
+      "matchingArtifacts": [
+        "dist/ui/portrait-farida-paper.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-farida-robots.webp",
+      "bytes": 57026,
+      "sha256": "23b137701199a75f8703a1482335f2567e990750ea86a67c2f30fd1a4c935c8d",
+      "matchingArtifacts": [
+        "dist/ui/portrait-farida-robots.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-farida-story.webp",
+      "bytes": 69112,
+      "sha256": "6a734ac4ff7c88a48b0000e8dd6753c8cd04fe11744ce4cf79e1adbfe4d60855",
+      "matchingArtifacts": [
+        "dist/ui/portrait-farida-story.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-girl-neon.webp",
+      "bytes": 83890,
+      "sha256": "3d880ce7cae651b9e82cb21852e308927b1de1dc8ae756cb9bd19f4f396752f7",
+      "matchingArtifacts": [
+        "dist/ui/portrait-girl-neon.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-girl-ocean.webp",
+      "bytes": 66950,
+      "sha256": "58de52487eaae8333d2c5be4d3dd870cda3fa1c4b7aa6278a01715c24a515e76",
+      "matchingArtifacts": [
+        "dist/ui/portrait-girl-ocean.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-girl-paper.webp",
+      "bytes": 93936,
+      "sha256": "626791f3adf408eff76652d2044495c3637bfbefc571255a086b22b4ae03dbfa",
+      "matchingArtifacts": [
+        "dist/ui/portrait-girl-paper.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-girl-robots.webp",
+      "bytes": 61398,
+      "sha256": "6c561b9cd446d4f034fe1bbd469882440290d53ec0d9887382075187c45d7938",
+      "matchingArtifacts": [
+        "dist/ui/portrait-girl-robots.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-girl-story.webp",
+      "bytes": 71188,
+      "sha256": "99cf71f3a9bb05681df3486f3f770ce65c48bb5116065a3abc0fca0c39195929",
+      "matchingArtifacts": [
+        "dist/ui/portrait-girl-story.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-haku-neon.webp",
+      "bytes": 77550,
+      "sha256": "c9717ac7bfcac77cb1bd019153547d6d0c7518b3cac929a37c932515e44ff02e",
+      "matchingArtifacts": [
+        "dist/ui/portrait-haku-neon.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-haku-ocean.webp",
+      "bytes": 53682,
+      "sha256": "285ac57c6ff65c8daf0aac916ec80dc2b4fb6b88411baf54e481a5d516ec7ca1",
+      "matchingArtifacts": [
+        "dist/ui/portrait-haku-ocean.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-haku-paper.webp",
+      "bytes": 67404,
+      "sha256": "ad7a2d59064fc7c868878cf3657c7dacfd37a1633ba4011efa22c6bec2956a5a",
+      "matchingArtifacts": [
+        "dist/ui/portrait-haku-paper.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-haku-robots.webp",
+      "bytes": 48296,
+      "sha256": "5715efc70d2e429673c075ce069d72aee51fdfb3abfbd0f7a3d3deed4f164248",
+      "matchingArtifacts": [
+        "dist/ui/portrait-haku-robots.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-haku-story.webp",
+      "bytes": 55488,
+      "sha256": "4861d316cc5093e2e6dd11dff290c40fb45ae090d528c37f54d3346f56a536c7",
+      "matchingArtifacts": [
+        "dist/ui/portrait-haku-story.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-rafeeq-neon.webp",
+      "bytes": 66984,
+      "sha256": "6b4e8dd3b1227bbdcd16adb1665ef8216f1a4d5d4c4286091549feb0d92ae4a0",
+      "matchingArtifacts": [
+        "dist/ui/portrait-rafeeq-neon.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-rafeeq-ocean.webp",
+      "bytes": 70354,
+      "sha256": "d805a5fe8c8bdac6738696a6f9fa98fad460dead1ea32fb792d5fa491208a803",
+      "matchingArtifacts": [
+        "dist/ui/portrait-rafeeq-ocean.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-rafeeq-paper.webp",
+      "bytes": 59208,
+      "sha256": "094bd7dbaaee2ee621d5a5a828a5e9c0f42e211cc16698349a850543d6f363d4",
+      "matchingArtifacts": [
+        "dist/ui/portrait-rafeeq-paper.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-rafeeq-robots.webp",
+      "bytes": 62750,
+      "sha256": "2c2b4fd2c8d8c25ed25278d21999d66792983f2170e132d4616ebdc59bb2b71b",
+      "matchingArtifacts": [
+        "dist/ui/portrait-rafeeq-robots.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-rafeeq-story.webp",
+      "bytes": 74384,
+      "sha256": "8bbbdf778d023d6eccb9bd96f834b268f76ff5c513b09fe864947ca3a87fc968",
+      "matchingArtifacts": [
+        "dist/ui/portrait-rafeeq-story.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-salma-neon.webp",
+      "bytes": 53504,
+      "sha256": "21b2bcd28d36caaa33271d71967edc8eba7fccbb190350e27007cd0850b19b5b",
+      "matchingArtifacts": [
+        "dist/ui/portrait-salma-neon.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-salma-ocean.webp",
+      "bytes": 41058,
+      "sha256": "5c3a956517af9cb2e74a2490ad658901a965f591f0c8c6c6650ea996bf18ed96",
+      "matchingArtifacts": [
+        "dist/ui/portrait-salma-ocean.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-salma-paper.webp",
+      "bytes": 57352,
+      "sha256": "02c6ae0b7d1233b6e1a43bdfd8fac913379c5caaa9126edfb24e2f7d50d1c3ae",
+      "matchingArtifacts": [
+        "dist/ui/portrait-salma-paper.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-salma-robots.webp",
+      "bytes": 37744,
+      "sha256": "88b12f7d58b835b6668adb3166bd3944629452f6eba7168a218741ec9772a8cc",
+      "matchingArtifacts": [
+        "dist/ui/portrait-salma-robots.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-salma-story.webp",
+      "bytes": 47272,
+      "sha256": "97b00043e94e122d69bb343cf607c66ca5ec6972c352ed12e8ca69959d48b9aa",
+      "matchingArtifacts": [
+        "dist/ui/portrait-salma-story.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-younes-neon.webp",
+      "bytes": 57334,
+      "sha256": "2ae5c2738886daa13127bc472291256f148b64175ae7efaa4bd61aedbdf07724",
+      "matchingArtifacts": [
+        "dist/ui/portrait-younes-neon.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-younes-ocean.webp",
+      "bytes": 44854,
+      "sha256": "4cb3bdf6a9946bf09c474d3a75a72d0066da1dcc623292ab8df146e56c9883c3",
+      "matchingArtifacts": [
+        "dist/ui/portrait-younes-ocean.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-younes-paper.webp",
+      "bytes": 60946,
+      "sha256": "0d3521f22b07496948eeaa2e648839b93f494d29141fac9bfc2cea2e06c83302",
+      "matchingArtifacts": [
+        "dist/ui/portrait-younes-paper.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-younes-robots.webp",
+      "bytes": 41004,
+      "sha256": "d89b59e636f49becb432fa400cf28ba8166f175c4aeea2d5464c607c14e19d5c",
+      "matchingArtifacts": [
+        "dist/ui/portrait-younes-robots.webp"
+      ]
+    },
+    {
+      "path": "public/ui/portrait-younes-story.webp",
+      "bytes": 51366,
+      "sha256": "bc5d5f693fb08223094465e3698d62d58dea790a060bf2c00bfd55a939b83679",
+      "matchingArtifacts": [
+        "dist/ui/portrait-younes-story.webp"
+      ]
+    },
+    {
+      "path": "public/ui/theme-neon.webp",
+      "bytes": 55940,
+      "sha256": "f8764ee5a39cfc870cc45671d546be221540d246d319178dc5358b29e638cfb0",
+      "matchingArtifacts": [
+        "dist/ui/theme-neon.webp"
+      ]
+    },
+    {
+      "path": "public/ui/theme-ocean.webp",
+      "bytes": 17848,
+      "sha256": "5623608d6bffb40a10659e3faa60acbdfacfa8e261b92c51f9d48a5830102238",
+      "matchingArtifacts": [
+        "dist/ui/theme-ocean.webp"
+      ]
+    },
+    {
+      "path": "public/ui/theme-paper.webp",
+      "bytes": 53948,
+      "sha256": "63ec14836d55d8b439d6b7531084069b3d2d6d14abb1ed57d6b4e71e5b8d4e8d",
+      "matchingArtifacts": [
+        "dist/ui/theme-paper.webp"
+      ]
+    },
+    {
+      "path": "public/ui/theme-robots.webp",
+      "bytes": 37060,
+      "sha256": "4ab086fc75995e9edb8409553228643cb61fe420e144b65a861327d3900fd1ae",
+      "matchingArtifacts": [
+        "dist/ui/theme-robots.webp"
+      ]
+    },
+    {
+      "path": "public/ui/theme-story.webp",
+      "bytes": 41976,
+      "sha256": "f9b9bc68c4142258a9f42a9b9055f853d3182e4bac17dc9e57a76a32ed45a3fc",
+      "matchingArtifacts": [
+        "dist/ui/theme-story.webp"
+      ]
+    },
+    {
+      "path": "assets/share/favicon.png",
+      "bytes": 1431940,
+      "sha256": "7a79300c38dfd62927b976173523496eaa5fa6bc62b8710f692db60181690ad8",
+      "matchingArtifacts": [
+        "dist/share/favicon.png"
+      ]
+    },
+    {
+      "path": "assets/share/og.png",
+      "bytes": 2428671,
+      "sha256": "7896409d89031b1ffde0e3a2e2553533022d83475ec41e5f3eb1dbd5ae05f5a6",
+      "matchingArtifacts": [
+        "dist/share/og.png"
+      ]
+    },
+    {
+      "path": "design/NEXO-progress-report.pdf",
+      "bytes": 181016,
+      "sha256": "8373ab437c35800b6c439b6112c7658a78df3304f6a8726e655d9ae5f0b324a9",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/boy-neon.jpg",
+      "bytes": 389677,
+      "sha256": "f19088b050aa14315730fc319c1f6d9eec619e9b169d6fa1cdf9721eef92fabc",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/boy-paper.jpg",
+      "bytes": 450611,
+      "sha256": "99e2cfb3e821049b7c729d7eae977d83cee3c157b23f1781ef47c011efe33471",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/boy-sheet.jpg",
+      "bytes": 185018,
+      "sha256": "3fe605b4b85912e408d4e104d85fbce794cbd21b751e065f25b7ad40a23ab0ad",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/boy-story.jpg",
+      "bytes": 357086,
+      "sha256": "0dcf2261822f9fc9f9af762884d39cd6f706b6fdddaa71666524f354e12d9a60",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/brand-sheet.jpg",
+      "bytes": 186024,
+      "sha256": "7eefd441b669631bd6bf089024f1d567718af085cf111fb8ca8201aaa22fade5",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/girl-neon.jpg",
+      "bytes": 417703,
+      "sha256": "15412fa61c8ecb7b15e6e386f4038dc2f53ed800ec2f920b2a3a85ea48f20d24",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/girl-paper.jpg",
+      "bytes": 479160,
+      "sha256": "a2d1c72d6644b6f1d23d74deaaa0cc63c11f40895233d32e9c0433905d921417",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/girl-sheet.jpg",
+      "bytes": 203260,
+      "sha256": "286c0f55762b835022c1546811d22179027c993c971716b5250c21956a803b27",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/girl-story.jpg",
+      "bytes": 376808,
+      "sha256": "bfe7ce41b2ad67625f9f39753484a0ea0d756bf7c6999bc5e19e5fe161184bdf",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/haku-neon-brows.jpg",
+      "bytes": 258494,
+      "sha256": "89a88fad9c9a31f436e2a94ca3840fe1b4ce3ef08083ffbfedf4d715c10eda81",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/haku-neon.jpg",
+      "bytes": 349569,
+      "sha256": "d18ee061756ae10b23ed0630de9eba4de36057f9f31be2ec90026e81ea1d5602",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/haku-paper-brows.jpg",
+      "bytes": 250912,
+      "sha256": "e8d0f99ed4bc089d0b8b6a7c82937bb14c5731d7907cb9ff879293ba8550e5fd",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/haku-paper.jpg",
+      "bytes": 345114,
+      "sha256": "ad7c075257ddc128e436d2e9665a0200ea5e151bf8c20e75b6a7d1535ea97923",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/haku-sheet.jpg",
+      "bytes": 181710,
+      "sha256": "611990abd753364f4804c6963afb1fa1fb05e78e9d0678dcc26e23fcbd3b3cc3",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/haku-story-brows.jpg",
+      "bytes": 207355,
+      "sha256": "34fa5272546912ab9f0cf72193dfde053cd89a5f92e113f53f05fc8649c57f30",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/haku-story.jpg",
+      "bytes": 284953,
+      "sha256": "499acde36515d3fef73f45c922e3462cacfe15a35177d5d6c6a3434dbadbcc48",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/icon.jpg",
+      "bytes": 244442,
+      "sha256": "bbae59d98eb4fe5e4ddd35c2972afd1eaaffd564bea4e17018287f6a9c89c9ed",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/logo-exploration-4.jpg",
+      "bytes": 216003,
+      "sha256": "627ea3b7d803844fd3dfa2d82e675d4594423684d529f1f800908e75330ca0f9",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/logo-wide.jpg",
+      "bytes": 147179,
+      "sha256": "864bd9c293a97a1ed4b0c98a937a31c3a4b901c289033a1f2131dff9233e6a19",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/rafeeq-neon.jpg",
+      "bytes": 300432,
+      "sha256": "bf4e79e8d2d7a440bb343aa958a7df2d23108a00fd75e6d5f706057a83eefb8d",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/rafeeq-paper.jpg",
+      "bytes": 307226,
+      "sha256": "3ae04851d27e7d8307c9c49cc9c93ba7e4c18ccb11710aa110a8e05477f6bae4",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/rafeeq-sheet.jpg",
+      "bytes": 143456,
+      "sha256": "0bfb418f5def60b63c01ca64a045de2de4d9ce01982d3c7677bac254bfbde972",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/brand/rafeeq-story.jpg",
+      "bytes": 317819,
+      "sha256": "50f97c9a151e84ff0451abf317b0f268660b80e53fe63d3cabc0f41964bc3dc6",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/favicon.jpg",
+      "bytes": 224403,
+      "sha256": "589793c708ff9eed5f8d313480d8b16b65dc296618ece043262b113a07c3774e",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/hero-boy.jpg",
+      "bytes": 237304,
+      "sha256": "26b92064fb7186f1dce76e7fe546c86ce027b6190135cb4f21a0ed9a2dd8689f",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/hero-girl.jpg",
+      "bytes": 250581,
+      "sha256": "5e4d51e470bb91aa9bd72ad026a961115380b24d75d122341fb980cd657ea6c5",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/mockups/title-screen-A-storybook.jpg",
+      "bytes": 271507,
+      "sha256": "90b7f44bb216748ad23b96ab83f300c7d16635bec5fb8567bd199ad718c42fee",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/mockups/title-screen-B-neon.jpg",
+      "bytes": 356881,
+      "sha256": "8ad6b77dddc8f184da554f41b323908dab70f062767f1341e09f1fb14b0a272f",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/mockups/title-screen-C-papercraft.jpg",
+      "bytes": 314217,
+      "sha256": "0179c9151c3610a8c57d92b45b99409c85d470d202ca6bcde1ac32b1299b0b89",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/og.jpg",
+      "bytes": 390199,
+      "sha256": "99f5e70db792e30e065f24f3040900ac2eb2ba5d67240fb2c07252da9b3695fd",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/style-a-storybook.jpg",
+      "bytes": 269783,
+      "sha256": "31d641552e8346c2ddd76db7cd34f4cafe06578e7067b221aa570d2de532c3b8",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/style-b-neon.jpg",
+      "bytes": 384964,
+      "sha256": "ce9a4edfdc0065762cc42d19391460658cd381282e58945ad4b47ec0082d04ec",
+      "matchingArtifacts": []
+    },
+    {
+      "path": "design/style-c-papercraft.jpg",
+      "bytes": 362997,
+      "sha256": "ea3c669c4336fc5c7b91431cfec4bab3651263851b29fa078c9d1ebb6f3ac3da",
+      "matchingArtifacts": []
+    }
+  ],
+  "runtime": [
+    {
+      "name": "three",
+      "version": "0.187.0",
+      "declaredLicense": "MIT",
+      "notices": [
+        {
+          "path": "node_modules/three/LICENSE",
+          "bytes": 1081,
+          "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+        }
+      ],
+      "shippedNoticePaths": []
+    },
+    {
+      "name": "@dimforge/rapier3d-compat",
+      "version": "0.21.0",
+      "declaredLicense": "Apache-2.0",
+      "notices": [
+        {
+          "path": "node_modules/@dimforge/rapier3d-compat/LICENSE",
+          "bytes": 11343,
+          "sha256": "4c05555705e3efde601fb1252ae48f1d63992af8a8fb8947745b7fa834e8f519"
+        }
+      ],
+      "shippedNoticePaths": []
+    }
+  ],
+  "rootLicensePresent": false,
+  "note": "Hash equality identifies checked-in copies, not creators or distribution permission. Marker scan is not legal clearance."
+}
