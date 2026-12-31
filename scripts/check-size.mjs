@@ -1,29 +1,36 @@
-// Checks JS and font budgets while reporting the total shipped bundle size.
-// Game assets do not have an aggregate transfer-size limit. JS/CSS are measured gzipped;
-// TTF/WOFF2 fonts are measured as shipped and budgeted separately because CJK coverage is large.
+// Check the entire final precache set, not only Vite output before social metadata/PWA emission.
+// Gzip text at a fixed level; already-compressed binary assets count as shipped. These are
+// deterministic file estimates, not measured HTTP transfer or browser storage quota.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
+import { createHash } from 'node:crypto'
 
-const MB = 1024 * 1024
-const BUDGET = { js: 2.0 * MB, fonts: 2.2 * MB }
+const KiB = 1024
+const MiB = 1024 * KiB
+const BUDGET = { js: 2 * MiB, css: 24 * KiB, fonts: 250 * KiB, share: 4 * MiB, transfer: 9.5 * MiB, raw: 13 * MiB }
+const root = resolve(process.argv[2] || 'dist')
 const walk = dir => readdirSync(dir).flatMap(name => {
-  const p = join(dir, name)
-  return statSync(p).isDirectory() ? walk(p) : [p]
+  const path = join(dir, name)
+  return statSync(path).isDirectory() ? walk(path) : [path]
 })
-const files = walk('dist').map(path => {
+const files = walk(root).map(path => {
   const raw = readFileSync(path)
-  const text = /\.(js|css|html|json|svg)$/.test(path)
-  return { path, size: raw.length, wire: text ? gzipSync(raw).length : raw.length }
+  const text = /\.(js|css|html|json|svg|webmanifest)$/.test(path)
+  return { path, size: raw.length, wire: text ? gzipSync(raw, { level: 9 }).length : raw.length,
+    fontHash: /\.(ttf|woff2)$/.test(path) ? createHash('sha256').update(raw).digest('hex') : null }
 })
 const sum = pred => files.filter(pred).reduce((n, f) => n + f.wire, 0)
 const js = sum(f => f.path.endsWith('.js'))
-const fonts = sum(f => /\.(ttf|woff2)$/.test(f.path))
-const transfer = sum(f => !f.path.endsWith('.txt'))
-const mb = n => `${(n / MB).toFixed(2)} MB`
-console.log(`bundle (gzip): js ${mb(js)} / fonts ${mb(fonts)} / transfer ${mb(transfer)}`)
-const over = Object.entries({ js, fonts }).filter(([k, v]) => v > BUDGET[k])
-if (over.length) {
-  for (const [k, v] of over) console.error(`over budget: ${k} ${mb(v)} > ${mb(BUDGET[k])}`)
-  process.exit(1)
-}
+const css = sum(f => f.path.endsWith('.css'))
+const fonts = sum(f => f.fontHash)
+const share = sum(f => f.path.startsWith(join(root, 'share') + '/'))
+const transfer = sum(() => true)
+const raw = files.reduce((n, f) => n + f.size, 0)
+const totals = { js, css, fonts, share, transfer, raw }
+console.log('bundle bytes (gzip level 9 for text; raw binary): ' + JSON.stringify(totals))
+const duplicateFonts = files.filter(f => f.fontHash).filter((f, i, all) => all.findIndex(other => other.fontHash === f.fontHash) !== i)
+const over = Object.entries(totals).filter(([name, value]) => value > BUDGET[name])
+for (const [name, value] of over) console.error(`over budget: ${name} ${value} bytes > ${BUDGET[name]} bytes`)
+for (const f of duplicateFonts) console.error('duplicate font body: ' + f.path)
+if (over.length || duplicateFonts.length) process.exit(1)

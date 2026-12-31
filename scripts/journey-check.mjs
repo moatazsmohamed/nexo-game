@@ -5,11 +5,10 @@
 import { createServer } from 'node:http'
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, extname } from 'node:path'
-import ts from 'typescript'
+import { loadBrowserContent } from './browser-content.mjs'
 import { chromium } from 'playwright'
 
-const content = ts.transpileModule(readFileSync('src/game/content.en.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText
-const { ISLANDS } = await import(`data:text/javascript;base64,${Buffer.from(content).toString('base64')}`)
+const { en: { ISLANDS } } = await loadBrowserContent()
 const fixtures = ISLANDS.map(({ id, x, z, top, r, decisions }) => ({ id, x, z, top, r, decisions: decisions.map(d => d.id) }))
 const root = resolve('dist')
 const out = resolve(process.env.JOURNEY_SHOTS_DIR || 'shots/journey')
@@ -74,7 +73,7 @@ async function layout() {
   })
 }
 try {
-  browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   for (const definition of definitions) {
     const { lang, width, height, mobile } = definition
     const name = `${lang}-${width}x${height}`

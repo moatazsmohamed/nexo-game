@@ -54,6 +54,8 @@ pnpm test:safety-lab     # تدريب الرسائل من غير مؤقت، شر
 pnpm test:world-navigation # التوجيه والعلامة على الخرائط الخمس الفعلية بعد البناء
 ```
 
+[Browser CI setup, exact regression commands and measured bundle budgets](docs/browser-ci-and-bundle.md).
+
 مفيش أي خطوة بناء محتاجة مانوس أو أي تخزين خارجي: صور اللعبة بتتحمّل من `public/`. صور المشاركة في `assets/share/` اختيارية، ولو مش موجودة اللعبة بتستخدم أيقونتها العادية. لو عايز وسوم المشاركة تطلع برابط كامل، ابنِ بـ
 `PUBLIC_ORIGIN=https://your-domain pnpm build`.
 

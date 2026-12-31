@@ -170,7 +170,9 @@ try{
         for(const name of names)for(const req of await (await caches.open(name)).keys())if(new URL(req.url).pathname.endsWith('.woff2'))result.push(new URL(req.url).pathname)
         return result
       })
-      for(const file of ['BalooBhaijaan2-arabic.woff2','BalooBhaijaan2-latin.woff2','NotoKufiArabic-arabic.woff2','NotoKufiArabic-latin.woff2'])assert(cachePaths.some(x=>x.endsWith('/'+file)),'font missing from verified cache '+file)
+      const expectedFonts=['BalooBhaijaan2-arabic.woff2','BalooBhaijaan2-latin.woff2','NotoKufiArabic-arabic.woff2','NotoKufiArabic-latin.woff2'].map(file=>'/fonts/'+file).sort()
+      assert(JSON.stringify(cachePaths.sort())===JSON.stringify(expectedFonts),'expected exactly four unique public font URLs in verified cache: '+JSON.stringify(cachePaths))
+      console.log(locale+': verified exactly four unique font URLs (no hashed duplicates)')
       const cdp=await ctx.newCDPSession(p)
       await cdp.send('DOM.enable');await cdp.send('CSS.enable');await cdp.send('Network.enable');await cdp.send('Network.setCacheDisabled',{cacheDisabled:true})
       disconnected=true;await ctx.setOffline(true)

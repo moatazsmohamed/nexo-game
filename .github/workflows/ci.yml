@@ -23,9 +23,23 @@ jobs:
       - name: Run required unit tests
         run: pnpm test
       - run: pnpm run build
-      - name: Prepare Chromium and PDF utilities for classroom regression
+      - name: Prepare Chromium and PDF utilities for browser regression
         run: |
           pnpm exec playwright install --with-deps chromium
           command -v pdfinfo >/dev/null && command -v pdftotext >/dev/null || sudo apt-get install -y poppler-utils
       - name: Verify cached classroom, private reports and reference cards offline
         run: node scripts/classroom-check.mjs
+      - name: Verify PWA updates and existing timed challenge
+        timeout-minutes: 10
+        run: |
+          pnpm test:pwa
+          SAFETY_LAB_TIMED_ONLY=1 pnpm test:safety-lab
+      - name: Verify native TypeScript fixture loaders in real journey and practice
+        timeout-minutes: 20
+        run: |
+          JOURNEY_SIZES='[[1280,720],[320,568]]' pnpm test:journey
+          SAFETY_LAB_SKIP_TIMED=1 SAFETY_LAB_LOCALE=ar SAFETY_LAB_WIDTH=1280 pnpm test:safety-lab
+          SAFETY_LAB_SKIP_TIMED=1 SAFETY_LAB_LOCALE=en SAFETY_LAB_WIDTH=390 pnpm test:safety-lab
+      - name: Verify deduplicated fonts render in all offline worlds
+        timeout-minutes: 15
+        run: node scripts/offline-fonts-reset-check.mjs
