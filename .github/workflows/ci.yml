@@ -43,3 +43,10 @@ jobs:
       - name: Verify deduplicated fonts render in all offline worlds
         timeout-minutes: 15
         run: node scripts/offline-fonts-reset-check.mjs
+      - name: Measure real low-quality software-rendered scene and map
+        timeout-minutes: 5
+        run: node scripts/low-quality-benchmark.mjs
+      - name: Generate and validate per-artifact media and notice inventory
+        run: |
+          node scripts/artifact-inventory.mjs > /tmp/nexo-artifacts.json
+          node -e "const x=require('/tmp/nexo-artifacts.json'); console.log(x.artifacts.length+' artifacts; '+x.sourceMedia.length+' source media; '+x.runtime.length+' runtime packages')"

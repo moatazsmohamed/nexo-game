@@ -1,0 +1,17 @@
+# Release artifact and provenance review (#96)
+
+31 December 2026. Frozen pnpm lock, reviewed source main e8b4aa3fd74f89d30fecd7601595cda94ab2ca7f; Vite 8.4.2, Node 24.24.0. This is an audit, not an OSS license, approval to distribute, or compliance determination. The prior #80 inventory covered dependency declarations/advisories, not actual shipped bytes.
+
+Reproduce: `pnpm install --frozen-lockfile && pnpm run build && node scripts/artifact-inventory.mjs > /tmp/nexo-artifacts.json`. [Snapshot](artifact-inventory-2026-12-31.json) records 67 final files (66 precache entries plus service worker), 87 checked-in media files (including non-shipped design references), individual SHA-256, byte count, every byte-identical input candidate, marker scan and unresolved status. 55 outputs match checked-in source bytes. Script refuses unmatched shipped media. Different build tools/config/host metadata can legitimately change fingerprints; compare exact build inputs. Hash matches do not identify authors or establish permission.
+
+| Shipped surface | Actual source or package evidence | Open action before redistribution |
+|---|---|---|
+| Portraits, themes, heroes, brand logos (public/ui), PWA icons, social images | Individual exact byte match in snapshot to public/ or assets/share/; historical brand design files are separately indexed, not treated as matching original art unless hashes agree | Owner must establish creator, generation/source history, permissions and any third-party rights. Do not relicense on the basis of repository visibility. |
+| Four WOFF2 subsets | Exact public/fonts bytes; copied OFL.txt is only 141-byte attribution + link; full font license not embedded | Verify exact upstream font/subset provenance, full OFL 1.1 text and notices, and any Reserved Font Name obligations. |
+| Three.js runtime | Installed three@0.187.0 full MIT LICENSE hashed; emitted three.module and other related chunks; no exact full notice copy in dist and no searched notice markers in JS | Review combined chunk/module origins and provide required copyright/license notices with distribution. |
+| Rapier runtime | Installed @dimforge/rapier3d-compat@0.21.0 full Apache-2.0 LICENSE hashed; rapier chunk (embedded binary in compatibility JS) plus physics integration; no exact full notice copy in dist; no searched JS markers | Review generated/embedded Wasm and upstream distribution notice requirements; retain applicable license and any NOTICE. |
+| Sound and narration | Checked-in src/engine/audio.ts uses Web Audio synthesis; src/ui/ui.ts invokes device speech synthesis; no standalone audio media in output inventory | Source/composition ownership and speech device/provider terms remain separate; no blanket assertion about rights. |
+| Game source and generated HTML/CSS/JS/worker | No root LICENSE; root package private; generated chunks from checked-in sources and build graph | Owner chooses project license only after source/media rights and upstream notices resolved. Do not add a license from this audit. |
+| Design references/preview exports | 36 checked-in design files, not emitted as an explicit design directory; individual media hashes in the inventory | Full-size sources excluded by gitignore. A design reference is not proof of authorship or redistribution permission. |
+
+The marker scan only searches limited textual strings, not legal statements or all transitive code. Absence of a marker does not prove no notice obligation; presence is not certification. No licenses or production artifacts were changed.
