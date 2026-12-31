@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/check-size.mjs && node scripts/share-meta.mjs && node scripts/build-pwa.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/share-meta.mjs && node scripts/build-pwa.mjs && node scripts/check-size.mjs",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

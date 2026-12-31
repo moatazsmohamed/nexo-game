@@ -242,18 +242,18 @@ PR #71 merged normally to main `a2a43bcc48010a2609dd0b708550d8dbab01e780`; [post
 | 83 | Merged (PR #84; main c7e7e85d, CI 52876285133) | Bilingual, age-appropriate child and adult conversation guidance on classroom outline and discussion screen; stop, seek trusted adult, listen without blame, keep individual concerns private; offline and not scored. |
 | 84 | Merged (PR #84; main c7e7e85d, CI 52876285133) | A4 progress-only layout with print-safe typography and logical direction; omit names, account details, storage-status details and signature lines from both report/whole guide; no hidden report print from unrelated screens. |
 | 85 | Merged (PR #84; main c7e7e85d, CI 52876285133) | Explain attempt-based accuracy including retries, best quiz result, exploration rewards, distinguish no attempts from zero accuracy and suggest an unscored fictional transfer conversation. |
-| 86 | Candidate | Nine semantic lesson reference cards from actual localized glossary and decision tips, three A4 print sheets, no saved inputs or progress. |
-| 87 | Candidate | Bilingual school/device-owner permission, online setup, cache readiness, offline reopen and shared-device privacy steps; existing app controls and paper fallback. |
+| 86 | Merged (PR #85; main 5af52cde, CI 52906944616) | Nine semantic lesson reference cards from actual localized glossary and decision tips, three A4 print sheets, no saved inputs or progress. |
+| 87 | Merged (PR #85; main 5af52cde, CI 52906944616) | Bilingual school/device-owner permission, online setup, cache readiness, offline reopen and shared-device privacy steps; existing app controls and paper fallback. |
 | 88 | Planned | Conduct consent-based educator usability review if owner arranges it; results are not assumed. |
 
 ## Engineering, validation and deployment (89–100)
 
 | Update | State | Scope and acceptance |
 |---:|---|---|
-| 89 | Candidate | Required unit-test step in existing build CI job, same frozen lock and existing production build; no branch-protection policy change. |
-| 90 | Planned | Make focused browser regression reproducible in CI with compatible Chromium and documented resources. |
-| 91 | Planned | Update older browser fixture loaders for native TypeScript compatibility; rerun affected suites. |
-| 92 | Planned | Add bundle budgets with named reductions and measured before/after transfer sizes. |
+| 89 | Merged (PR #85; main 5af52cde, CI 52906944616) | Required unit-test step in existing build CI job, same frozen lock and existing production build; no branch-protection policy change. |
+| 90 | Candidate | CI executes real PWA update and original timed-challenge regression beyond existing classroom checks, with documented setup and bounded job times. |
+| 91 | Candidate | Replace removed TypeScript 7 transpileModule API and brittle regex/VM extraction with installed Vite fixture-module loader; run real journey and AR/EN practice. |
+| 92 | Candidate | Deduplicate four identical fonts, enforce final output budgets and duplicate detection, verify actual cache/font rendering in both locales and five themes. |
 | 93 | Planned | Profile scene and UI performance on low-quality mode; record reproducible benchmark, no fake FPS claims. |
 | 94 | Planned | Test actual Android device installation, touch, offline and progress save; device required. |
 | 95 | Planned | Test actual iPhone Safari/PWA installation, orientation, touch and offline; device required. |
@@ -315,3 +315,10 @@ PR #81 merged normally to main `9dd39c43abdbf5905dea6e09aadd5e7c79532441`; [post
 - #86: [Classroom reference sheets](classroom-guide.md#lesson-reference-sheets). Actual nine island definitions and two tips per island, validated against both original content bundles; all cards are independent of game progress. New dedicated screen and print-only scope. Actual Chromium fixture exercises keyboard and touch controls, 320px at 150% text scale, separate three-page A4 PDF per locale, visible semantic headings and no private guide/report, controls or identifiers.
 - #87: [School offline setup](classroom-guide.md#school-offline-setup). Guide explicitly requests permission from school IT/device owner and does not bypass installed app or storage restrictions. Existing PWA cache readiness and app panel are reused instead of promising installation. Controlled local fixture caches production assets, closes network access, reloads, exercises both locales' steps and existing install/download panel and paper fallback; no player inputs, saved progression or remote calls. No OS-level installation, actual school device/policy or teacher usability is claimed. #88 remains planned and uncounted pending owner-arranged educator consent.
 - #89: existing frozen-lock GitHub CI build job now gates production build on successful `pnpm test`; focused classroom/offline browser regression after build. Job success is not a claim that branch-protection rules changed. No dependencies, licenses, schema, deployment, real data, or native printer/device tests.
+
+
+### Batch 90–92 candidate acceptance
+
+- #90: Required CI browser step executes `pnpm test:pwa` and `SAFETY_LAB_TIMED_ONLY=1 pnpm test:safety-lab`, plus existing classroom checks. See [browser CI and bundle verification](browser-ci-and-bundle.md). Prior unit/build/classroom checks retained.
+- #91: Current locked TypeScript 7.0.2 exposes no `transpileModule`. Vite's existing module transform reads only checked-in source fixture modules in middleware mode and closes before regression servers start. Journey and both practice locale flows run from production output with synthetic local records; no raw-source VM or regex fixture extraction.
+- #92: Actual fresh locked build: four duplicate hashed font copies removed by referencing their existing public URLs in CSS, matching preloads and preserving font source bytes/notices. Final output gzip-9 estimate 9,324,247 → 9,096,429 bytes (−227,818); font bytes 455,408 → 227,704 (−50%); raw output 12,941,136 → 12,712,853 bytes; PWA entries 70 → 66. Final script checks aggregate JS/CSS, fonts, share, full transfer and raw size and identifies identical font bodies. Unit fixtures reject duplicate bodies and over-budget final share output. Browser acceptance requires verified cache exactly four original font URLs, custom rendered glyphs AR/EN in all five themes and existing guest reset. No dependency/license/schema/live-account/production deployment changes. These are file-based estimates, not real HTTP/CDN bandwidth measurements or physical device/browser storage tests.

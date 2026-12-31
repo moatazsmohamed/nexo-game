@@ -1,9 +1,10 @@
 // Local production build; two languages x desktop/mobile; entirely synthetic local saves.
 // All practice entry, answers, retries and exits use the actual visible game UI.
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
-import { runInNewContext } from 'node:vm'
+import { loadBrowserContent } from './browser-content.mjs'
+const fixtures = await loadBrowserContent()
 const port = 4921 + Math.floor(Math.random() * 500)
 const url = `http://127.0.0.1:${port}/`
 const out = process.env.SAFETY_LAB_SHOTS_DIR || 'shots/safety-lab'
@@ -12,27 +13,9 @@ const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'previe
 const assert = (ok, message) => { if (!ok) throw Error(message) }
 let browser
 const cases = process.env.SAFETY_LAB_TIMED_ONLY === '1' ? [] : ['ar','en'].flatMap(locale => [[locale,1280,720],[locale,390,844]]).filter(([locale,width])=>(!process.env.SAFETY_LAB_LOCALE || process.env.SAFETY_LAB_LOCALE===locale) && (!process.env.SAFETY_LAB_WIDTH || Number(process.env.SAFETY_LAB_WIDTH)===width))
-const source = async locale => {
-  // The challenge block contains only checked-in object literals; read the independent fixture
-  // without relying on TS's discontinued transpileModule interface in native TypeScript 7.
-  const source = readFileSync(`src/game/content.${locale}.ts`, 'utf8')
-  const block = source.match(/export const CHALLENGE: ChallengeMessage\[\] = (\[[\s\S]*?\n\])/)
-  assert(block,'challenge fixtures missing')
-  return runInNewContext(block[1], Object.create(null), {timeout:1000,codeGeneration:{strings:false,wasm:false}})
-}
-const practiceSource = async locale => {
-  const base = await source(locale)
-  const file = readFileSync('src/game/practice-catalog.ts', 'utf8')
-  const metadata = file.match(/const TIMED_CARD_METADATA:[^=]+ = (\[[\s\S]*?\n\])/)
-  const extras = file.match(new RegExp('export const EXTRA_PRACTICE_' + locale.toUpperCase() + ': PracticeCard\\[\\] = (\\[[\\s\\S]*?\\n\\])'))
-  assert(metadata && extras, 'practice catalog fixtures missing')
-  const parse = raw => runInNewContext(raw, Object.create(null), {timeout:1000, codeGeneration:{strings:false,wasm:false}})
-  const attrs = parse(metadata[1])
-  const actions = file.match(/export const PRACTICE_ACTIONS:[^=]+ = (\{[\s\S]*?\n\})/)
-  assert(actions,'practice actions missing')
-  const actionMap = parse('('+actions[1]+')')
-  return [...base.map((card,index)=>({...card,...attrs[index]})), ...parse(extras[1])].map(card=>({...card,action:actionMap[card.id][locale]}))
-}
+// Expectations are loaded from the checked-in locale bundles, not from the browser.
+const source = async locale => fixtures[locale].CHALLENGE
+const practiceSource = async locale => fixtures[locale].practice
 const snapshot = page => page.evaluate(() => {
   const d = window.__game.save.data
   return JSON.stringify({ xp:d.xp,badges:d.badges,challengeBest:d.challengeBest,islands:d.islands,answered:d.answered,correct:d.correct,activities:d.activities })
