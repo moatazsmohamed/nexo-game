@@ -828,3 +828,53 @@ html[dir='ltr'] .learn-list li { text-align: left; }
   .classroom .safety-conversation { border: 1px solid #777; border-radius: 0; margin-block: 5pt; padding: 5pt; break-inside: avoid; font-size: 10pt; }
   .classroom .safety-conversation p { font-size: 9pt; line-height: 1.4; }
 }
+
+/* Read-only lesson reference cards and school setup instructions. */
+.lesson-cards, .school-offline { overflow-wrap: anywhere; }
+:is(.classroom, .lesson-cards, .school-offline) .menu .btn { min-width: 0; max-width: 100%; min-height: 44px; padding-inline: .7rem; white-space: normal; overflow-wrap: anywhere; }
+:is(.classroom, .lesson-cards, .school-offline) .menu .btn > span { display: block; }
+.lesson-card-sheets { display: grid; gap: 1rem; }
+.lesson-card-sheet { display: grid; gap: .65rem; }
+.lesson-card-sheet > h3 { font-size: 1.05em; margin: .25em 0; }
+.lesson-reference-card { border: 2px solid var(--line); border-radius: 10px; padding: .8rem; }
+.lesson-reference-card h4, .lesson-reference-card h5 { margin: 0 0 .5rem; font-size: 1em; }
+.lesson-reference-card dl, .lesson-reference-card ul { margin-block: .5em; }
+.lesson-reference-card dt { font-weight: 700; margin-block-start: .5em; }
+.lesson-reference-card dd { margin: 0; margin-inline-start: 1em; line-height: 1.45; }
+.lesson-reference-card ul { padding-inline-start: 1.3em; line-height: 1.45; }
+.school-offline-steps { list-style: none; padding: 0; margin: 0; }
+.school-offline-steps li { margin-block-end: 1rem; }
+.school-offline-steps h3 { font-size: 1em; margin-block: 0 .35em; }
+.school-offline-steps p { margin: 0; line-height: 1.55; }
+
+/* Reference sheets are static, separately scoped, high-contrast text. Do not
+   print any personal report, discussion state, controls or installation status. */
+@media print {
+  #ui[data-active-screen='lesson-cards'] .screen.screen-lesson-cards {
+    display: block !important; position: static; inset: auto; padding: 0;
+    opacity: 1; visibility: visible; background: #fff !important; backdrop-filter: none;
+  }
+  #ui[data-active-screen='lesson-cards'] .lesson-cards {
+    display: block; width: 100%; max-width: none; height: auto; max-height: none;
+    overflow: visible; margin: 0; padding: 0; background: #fff !important; color: #111 !important;
+    border: 0; outline: 0; box-shadow: none; clip-path: none; animation: none; transform: none;
+    font-size: 11pt; line-height: 1.4; text-align: start;
+  }
+  #ui[data-active-screen='lesson-cards'] .lesson-cards * {
+    color: #111 !important; text-shadow: none; background: none !important;
+  }
+  .lesson-cards .menu, .lesson-cards > .modal-title { display: none !important; }
+  .lesson-card-intro { margin: 0 0 8pt; font-size: 10pt; }
+  .lesson-card-sheets, .lesson-card-sheet { display: block; }
+  .lesson-card-sheet + .lesson-card-sheet { break-before: page; }
+  .lesson-card-sheet > h3 { margin: 0 0 8pt; font-size: 15pt; break-after: avoid; }
+  .lesson-reference-card {
+    border: 1pt solid #666; border-radius: 0; padding: 8pt;
+    margin-block-end: 10pt; break-inside: avoid;
+  }
+  .lesson-reference-card h4 { margin-block: 0 5pt; font-size: 13pt; }
+  .lesson-reference-card h5 { margin-block: 6pt 3pt; font-size: 11pt; }
+  .lesson-reference-card dl, .lesson-reference-card ul { margin: 0; }
+  .lesson-reference-card dt { margin-block-start: 4pt; }
+  .lesson-reference-card dd, .lesson-reference-card ul { line-height: 1.4; }
+}

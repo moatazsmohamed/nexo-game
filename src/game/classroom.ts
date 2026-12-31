@@ -1,4 +1,6 @@
 import type { Locale } from '../engine/save'
+import { contentFor } from './content'
+import { islandReference } from './island-reference'
 
 type Localized = Readonly<Record<Locale, string>>
 export type ClassroomPrompt = Readonly<{
@@ -51,3 +53,18 @@ export const CLASSROOM_PROMPTS: readonly ClassroomPrompt[] = [
     question: { en: 'What does the app need to colour a picture? What could you do about extra permissions?', ar: 'التطبيق محتاج إيه عشان تلون صورة؟ تعمل إيه مع الأذونات الزيادة؟' },
     takeaway: { en: 'Decline permissions that are not needed. If unsure, stop and ask a trusted adult to review them with you.', ar: 'ارفض الأذونات اللي مش لازمة. لو محتار، قف واسأل شخص كبير موثوق يراجعها معاك.' } },
 ]
+
+/** Static reference cards are projections of the actual bilingual lesson content.
+ * No progress, identities, counters, unlocks or account information are read. */
+export function classroomReferenceCards(locale: Locale) {
+  return contentFor(locale).ISLANDS.map(island => {
+    const reference = islandReference(island, locale)
+    return {
+      id: island.id,
+      name: island.name,
+      topic: island.topic,
+      glossary: reference.glossary.map(entry => ({ ...entry })),
+      tips: [reference.tips[0], reference.tips[reference.tips.length - 1]],
+    }
+  })
+}

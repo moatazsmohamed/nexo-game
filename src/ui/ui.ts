@@ -13,7 +13,7 @@ import { ACTIVITY_THEME, activityStationId, islandStationId } from '../game/stat
 import { practiceSelection, recordPracticeMiss, type PracticeMiss } from '../game/practice-review'
 import { quizReview, type QuizReview } from '../game/quiz-review'
 import { islandReference } from '../game/island-reference'
-import { CLASSROOM_STEPS, CLASSROOM_PROMPTS } from '../game/classroom'
+import { CLASSROOM_STEPS, CLASSROOM_PROMPTS, classroomReferenceCards } from '../game/classroom'
 import { BADGES, BONUS_XP, BOSS, CHALLENGE, CHALLENGE_SECONDS, GUIDE_TIPS, ISLANDS, LETTERS_PER_ISLAND, NICKS, OWL_JOIN_LEVEL, OWL_TIPS, SHIELDS_PER_ISLAND, XP, type Option, type Question } from '../game/content'
 import { ACTIVITIES, cardAnswer, cardView, CARD_ACTIVITIES, isCardActivity, isEnding, LANTERN, otherEnding } from '../game/activities'
 import { COMPANIONS, getCompanion, isCompanionId, type CompanionId } from '../game/companions'
@@ -27,7 +27,7 @@ import { challengeUnlocked, challengeXp, formatClock, islandStars, levelInfo, qu
 import { THEME_ORDER, THEMES } from '../game/themes'
 import type { Station } from '../game/world'
 
-export type Screen = 'boot' | 'title' | 'hero' | 'hud' | 'pause' | 'settings' | 'heroes' | 'map' | 'guide' | 'dialog' | 'account' | 'app' | 'companions' | 'classroom' | 'discussion'
+export type Screen = 'boot' | 'title' | 'hero' | 'hud' | 'pause' | 'settings' | 'heroes' | 'map' | 'guide' | 'dialog' | 'account' | 'app' | 'companions' | 'classroom' | 'discussion' | 'lesson-cards' | 'school-offline'
 
 export type UiActions = {
   /** Play a short emote on the hero (wave, cheer, spin). */
@@ -262,6 +262,7 @@ export class Ui {
     if (screen === 'map') this.renderMap()
     if (screen === 'guide') this.renderGuide()
     if (screen === 'classroom') this.renderClassroom()
+    if (screen === 'lesson-cards') this.renderLessonCards()
     if (screen === 'discussion') { this.discussionIndex = 0; this.discussionRevealed = false; this.renderDiscussion() }
     if (screen === 'settings') this.refreshSettings()
     if (screen === 'account') this.renderAccount()
@@ -1527,6 +1528,51 @@ export class Ui {
     }
   }
 
+  /** Three static sheets, each with three real lesson cards. No learner data. */
+  private renderLessonCards(): void {
+    const host = this.q('.lesson-card-sheets')
+    host.replaceChildren()
+    const cards = classroomReferenceCards(this.i18n.locale)
+    const total = Math.ceil(cards.length / 3)
+    for (let offset = 0; offset < cards.length; offset += 3) {
+      const sheet = document.createElement('section')
+      sheet.className = 'lesson-card-sheet'
+      const heading = document.createElement('h3')
+      heading.id = `lesson-sheet-${offset}`
+      heading.textContent = this.t('classroom.referenceSheet', { n: this.i18n.n(offset / 3 + 1), total: this.i18n.n(total) })
+      sheet.setAttribute('aria-labelledby', heading.id)
+      sheet.append(heading)
+      for (const card of cards.slice(offset, offset + 3)) {
+        const item = document.createElement('article')
+        item.className = 'lesson-reference-card'
+        item.dataset.lesson = card.id
+        const title = document.createElement('h4')
+        title.id = `lesson-card-${card.id}`
+        title.textContent = card.name + ' · ' + card.topic
+        item.setAttribute('aria-labelledby', title.id)
+        const vocabulary = document.createElement('dl')
+        for (const entry of card.glossary) {
+          const term = document.createElement('dt')
+          term.textContent = entry.term
+          const meaning = document.createElement('dd')
+          meaning.textContent = entry.meaning
+          vocabulary.append(term, meaning)
+        }
+        const tipTitle = document.createElement('h5')
+        tipTitle.textContent = this.t('classroom.referenceHabits')
+        const tips = document.createElement('ul')
+        for (const tip of card.tips) {
+          const li = document.createElement('li')
+          li.textContent = tip
+          tips.append(li)
+        }
+        item.append(title, vocabulary, tipTitle, tips)
+        sheet.append(item)
+      }
+      host.append(sheet)
+    }
+  }
+
   private renderDiscussion(focusCard = false): void {
     const card = CLASSROOM_PROMPTS[this.discussionIndex]
     this.q('.discussion-position').textContent = this.t('classroom.position', {n: this.i18n.n(this.discussionIndex + 1), total: this.i18n.n(CLASSROOM_PROMPTS.length)})
@@ -2064,6 +2110,9 @@ export class Ui {
       case 'guide': this.push('guide',target); break
       case 'classroom': if (this.screen === 'guide') this.push('classroom',target); break
       case 'discussion': if (this.screen === 'classroom') this.push('discussion',target); break
+      case 'lesson-cards': if (this.screen === 'classroom' || this.screen === 'school-offline') this.push('lesson-cards',target); break
+      case 'lesson-cards-print': if (this.screen === 'lesson-cards') window.print(); break
+      case 'school-offline': if (this.screen === 'classroom') this.push('school-offline',target); break
       case 'classroom-print': if (this.screen === 'classroom') window.print(); break
       case 'discussion-prev': this.changeDiscussion(this.discussionIndex - 1); break
       case 'discussion-next': this.changeDiscussion(this.discussionIndex + 1); break
@@ -2662,6 +2711,44 @@ export class Ui {
     <nav class="menu menu-row">
       <button type="button" data-nav class="btn btn-primary" data-action="classroom-print"><span data-i18n="classroom.print"></span></button>
       <button type="button" data-nav class="btn" data-action="discussion"><span data-i18n="classroom.discussion"></span></button>
+      <button type="button" data-nav class="btn" data-action="lesson-cards"><span data-i18n="classroom.referenceOpen"></span></button>
+      <button type="button" data-nav class="btn" data-action="school-offline"><span data-i18n="classroom.schoolOpen"></span></button>
+      <button type="button" data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button>
+    </nav>
+  </div>
+</section>
+
+<section class="screen screen-lesson-cards screen-modal" data-screen="lesson-cards">
+  <div class="modal modal-wide lesson-cards">
+    <h2 class="modal-title" data-i18n="classroom.referenceTitle"></h2>
+    <p class="lesson-card-intro" data-i18n="classroom.referenceIntro"></p>
+    <div class="lesson-card-sheets"></div>
+    <nav class="menu menu-row">
+      <button type="button" data-nav class="btn btn-primary" data-action="lesson-cards-print"><span data-i18n="classroom.referencePrint"></span></button>
+      <button type="button" data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button>
+    </nav>
+  </div>
+</section>
+
+<section class="screen screen-school-offline screen-modal" data-screen="school-offline">
+  <div class="modal modal-wide school-offline">
+    <h2 class="modal-title" data-i18n="classroom.schoolTitle"></h2>
+    <p data-i18n="classroom.schoolIntro"></p>
+    <ol class="school-offline-steps">
+      <li><h3 data-i18n="classroom.schoolPermissionTitle"></h3><p data-i18n="classroom.schoolPermission"></p></li>
+      <li><h3 data-i18n="classroom.schoolPrepareTitle"></h3><p data-i18n="classroom.schoolPrepare"></p></li>
+      <li><h3 data-i18n="classroom.schoolCheckTitle"></h3><p data-i18n="classroom.schoolCheck"></p></li>
+      <li><h3 data-i18n="classroom.schoolStorageTitle"></h3><p data-i18n="classroom.schoolStorage"></p></li>
+    </ol>
+    <section class="control-instructions" aria-labelledby="school-offline-status-title">
+      <h3 id="school-offline-status-title" data-i18n="classroom.schoolStatus"></h3>
+      <div class="offline-chip" data-offline-status role="status" aria-live="polite"></div>
+      <p data-i18n="classroom.schoolStatusNote"></p>
+    </section>
+    <p class="note" data-i18n="classroom.schoolFallback"></p>
+    <nav class="menu menu-row">
+      <button type="button" data-nav class="btn btn-primary" data-action="app"><span data-i18n="classroom.schoolApp"></span></button>
+      <button type="button" data-nav class="btn" data-action="lesson-cards"><span data-i18n="classroom.referenceOpen"></span></button>
       <button type="button" data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button>
     </nav>
   </div>
