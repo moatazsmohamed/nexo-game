@@ -50,3 +50,9 @@ jobs:
         run: |
           node scripts/artifact-inventory.mjs > /tmp/nexo-artifacts.json
           node -e "const x=require('/tmp/nexo-artifacts.json'); console.log(x.artifacts.length+' artifacts; '+x.sourceMedia.length+' source media; '+x.runtime.length+' runtime packages')"
+      - name: Record exact release candidate and unresolved release gates
+        run: |
+          node --test scripts/release-readiness.test.mjs
+          node scripts/release-readiness.mjs > /tmp/nexo-release-readiness.json
+          node scripts/release-readiness.mjs --verify /tmp/nexo-release-readiness.json
+          node -e "const x=require('/tmp/nexo-release-readiness.json'); if(!x.checkoutClean || x.checkoutSha !== process.env.GITHUB_SHA) throw Error('Unexpected CI checkout'); console.log(JSON.stringify(x,null,2))"
