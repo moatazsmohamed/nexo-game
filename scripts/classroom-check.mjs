@@ -80,6 +80,57 @@ async function pdf(page, locale, screen, label){
   await page.emulateMedia({media:'screen'})
   return file
 }
+async function lessonCardsPdf(page, locale, dictionary) {
+  const root=page.locator('.screen-lesson-cards')
+  assert.equal(await root.getByRole('article').count(),9)
+  assert.equal(await root.locator('.lesson-card-sheet').count(),3)
+  assert.deepEqual(await root.locator('.lesson-reference-card').evaluateAll(cards=>cards.map(c=>c.dataset.lesson)),['mail','locks','privacy','friends','lab','strangers','images','screentime','permissions'])
+  for (const card of await root.getByRole('article').all()) {
+    assert.ok((await card.locator('h4').innerText()).trim().length>5)
+    assert.equal(await card.locator('dt').count(),2)
+    assert.equal(await card.locator('dd').count(),2)
+    assert.equal(await card.locator('li').count(),2)
+    assert.equal(await card.getByRole('heading',{name:dictionary['classroom.referenceHabits']}).count(),1)
+    assert.equal(await card.evaluate(el=>document.getElementById(el.getAttribute('aria-labelledby')).tagName),'H4')
+  }
+  assert.equal(await root.locator('input, textarea, select').count(),0)
+  verifyNoIdentifiers(await root.innerText())
+  await auditActions(page,'lesson-cards')
+  await page.evaluate(()=>{window.lessonPrintCalls=0;window.print=()=>window.lessonPrintCalls++})
+  const print=root.getByRole('button',{name:dictionary['classroom.referencePrint']})
+  await print.focus();await page.keyboard.press('Enter')
+  assert.equal(await page.evaluate(()=>window.lessonPrintCalls),1)
+  await page.emulateMedia({media:'print'})
+  const layout=await page.evaluate(()=>{
+    const visible=e=>!!e&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden'&&e.getBoundingClientRect().height>0
+    const screen=document.querySelector('.screen-lesson-cards'), modal=screen.querySelector('.modal')
+    const cards=[...screen.querySelectorAll('.lesson-reference-card')]
+    return {shown:visible(screen), other:[...document.querySelectorAll('[data-screen]')].filter(e=>e!==screen&&visible(e)).map(e=>e.dataset.screen),nav:visible(screen.querySelector('nav')),text:modal.innerText,dir:getComputedStyle(modal).direction,readable:cards.every(e=>e.scrollWidth<=e.clientWidth+2&&getComputedStyle(e).breakInside==='avoid'&&getComputedStyle(e).color==='rgb(17, 17, 17)')}
+  })
+  assert.deepEqual(layout.other,[]);assert.equal(layout.shown,true);assert.equal(layout.nav,false)
+  assert.equal(layout.dir,locale==='ar'?'rtl':'ltr');assert.equal(layout.readable,true)
+  verifyNoIdentifiers(layout.text)
+  const file=join(artifacts,locale+'-lesson-cards.pdf')
+  await page.pdf({path:file,preferCSSPageSize:true,printBackground:false})
+  const info=execFileSync('pdfinfo',[file],{encoding:'utf8'})
+  assert.match(info,/Pages:\s+3\b/)
+  assert.match(info,/Page size:\s+[\d.]+ x [\d.]+ pts \(A4\)/)
+  // Each sheet must contain text, not empty overflow pages. Arabic text extraction
+  // ordering varies across PDF readers, so the DOM assertions cover exact structure.
+  const sheets=locale==='en'?[['Mail Bay','Password Castle','Secret Oasis'],['Kindness Square','Update Workshop','New Friends Garden'],['Image Factory','Screen Time','Permission Port']]:null
+  for(let i=1;i<=3;i++){
+    const extracted=execFileSync('pdftotext',['-f',String(i),'-l',String(i),file,'-'],{encoding:'utf8'})
+    verifyNoIdentifiers(extracted)
+    assert.ok(extracted.trim().length>300,'empty or incomplete reference sheet')
+    if(locale==='ar')assert.ok(/[\u0600-\u06ff]{2,}/.test(extracted),'missing Arabic sheet text')
+    else {
+      assert.ok(extracted.includes('Sheet '+i+' of 3'))
+      for(const term of sheets[i-1])assert.ok(extracted.toLowerCase().includes(term.toLowerCase()),'missing '+term)
+    }
+  }
+  await page.emulateMedia({media:'screen'})
+  return file
+}
 async function reportPdf(page,locale,dictionary,reportOnly){
   // Verify the actual button decides scope, then inspect the retained dialog state
   // for headless Chromium's PDF API (the native dialog itself is not available).
@@ -166,6 +217,33 @@ try {
     await action(p,'classroom','classroom-print')
     assert.equal(await p.evaluate(()=>window.classroomPrintCalls),1)
     const file=await pdf(p,locale,'classroom','outline')
+    const launcher=p.locator('[data-screen="classroom"] [data-action="lesson-cards"]')
+    await launcher.focus();await p.keyboard.press('Enter');await active(p,'lesson-cards')
+    const cardFile=await lessonCardsPdf(p,locale,dictionary)
+    await p.keyboard.press('Escape');await active(p,'classroom')
+    await p.waitForFunction(()=>document.activeElement?.dataset.action==='lesson-cards')
+    await action(p,'classroom','school-offline');await active(p,'school-offline')
+    const school=p.locator('.screen-school-offline')
+    assert.equal(await school.getByRole('heading',{name:dictionary['classroom.schoolTitle']}).count(),1)
+    assert.equal(await school.locator('.school-offline-steps li').count(),4)
+    for(const key of ['classroom.schoolPermission','classroom.schoolPrepare','classroom.schoolCheck','classroom.schoolStorage','classroom.schoolStatusNote','classroom.schoolFallback'])
+      assert.ok((await school.innerText()).includes(dictionary[key]),'missing '+key)
+    await p.waitForFunction(()=>document.querySelector('.school-offline [data-offline-status]')?.dataset.pwaState==='ready')
+    assert.equal(await school.getByRole('status').count(),1)
+    assert.equal(await school.locator('input,textarea,select').count(),0)
+    verifyNoIdentifiers(await school.innerText())
+    await auditActions(p,'school-offline')
+    await action(p,'school-offline','app');await active(p,'app')
+    assert.equal(await p.locator('.screen-app [data-offline-status]').getAttribute('data-pwa-state'),'ready')
+    await p.keyboard.press('Escape');await active(p,'school-offline')
+    await action(p,'school-offline','lesson-cards');await active(p,'lesson-cards')
+    assert.equal(await p.locator('.screen-lesson-cards article').count(),9)
+    await p.keyboard.press('Escape');await active(p,'school-offline')
+    await p.emulateMedia({media:'print'})
+    assert.equal(await p.locator('.screen-lesson-cards').isVisible(),false)
+    assert.equal(await p.locator('.screen-guide').isVisible(),false)
+    await p.emulateMedia({media:'screen'})
+    await p.keyboard.press('Escape');await active(p,'classroom')
     await action(p,'classroom','discussion');await active(p,'discussion')
     for(const key of ['classroom.safetyTitle','classroom.safetyChild','classroom.safetyAdult','classroom.safetyPrivacy'])assert.ok((await p.locator('.discussion .safety-conversation').innerText()).includes(dictionary[key]),key)
     const prompt=()=>p.locator('.discussion-prompt').innerText()
@@ -207,7 +285,7 @@ try {
     assert.equal(await getState(p),offlineBefore,'classroom or discussion changed a saved record or hold')
     assert.ok(!requests.some(x=>!x.startsWith(url)),'unexpected remote request');assert.equal(requests.filter(x=>/\/api\//.test(x)).length,0,'unexpected account calls')
     assert.deepEqual(errors,[])
-    console.log(locale+': cached offline classroom; 1-page A4 '+file+'; private report A4 '+report+'; discussion 6 bilingual cards, safety escalation, reveal, keyboard, boundaries, re-entry, no personal inputs, no changes to progress/hold/account')
+    console.log(locale+': cached offline classroom; 1-page A4 '+file+'; private report A4 '+report+'; reference 3-sheet A4 '+cardFile+'; school permissions/readiness/install-panel/fallback; discussion 6 bilingual cards, safety escalation, reveal, keyboard, boundaries, re-entry, no personal inputs, no changes to progress/hold/account')
     await ctx.close()
   }
   assert.ok(rejected.every(x=>x==='/sw.js'),'offline assets requested: '+JSON.stringify(rejected))
