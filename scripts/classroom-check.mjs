@@ -8,7 +8,9 @@ import { resolve, extname, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { chromium } from 'playwright'
 
-const dir = resolve('dist')
+const accountDist=process.env.NEXO_REPORT_TEST_DIST
+if(accountDist&&!accountDist.startsWith('/tmp/nexo-report-'))throw Error('Use dedicated /tmp/nexo-report-* build with VITE_ACCOUNTS_API=/synthetic')
+const dir = resolve(accountDist||'dist')
 const artifacts = mkdtempSync(join(tmpdir(), 'nexo-classroom-'))
 const mime = { '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.woff2':'font/woff2', '.webmanifest':'application/manifest+json', '.png':'image/png', '.webp':'image/webp', '.wasm':'application/wasm' }
 const rejected = []
@@ -28,7 +30,7 @@ const account = JSON.stringify({nickname:'PRIVATE_ACCT_1', code:'SYNTHETIC-CODE'
 const active = (p,s) => p.waitForSelector('#ui[data-active-screen="'+s+'"]')
 const action = (p,s,a) => p.locator('[data-screen="'+s+'"] [data-action="'+a+'"]').click()
 const getState = p => p.evaluate(()=>JSON.stringify({save:window.__game.save.data, raw:localStorage.getItem('nexo.save'), account:localStorage.getItem('nexo.account'), unrelated:localStorage.getItem('synthetic-unrelated'), held:window.__game.save.cloudRecoveryBlocked}))
-const privateMarkers = ['PRIVATE_PLAYER_1','PRIVATE_ACCT_1','PRIVATE_BOARD_1','SYNTHETIC-CODE','987654']
+const privateMarkers = ['PRIVATE_PLAYER_1','PRIVATE_ACCT_1','PRIVATE_BOARD_1','SYNTHETIC-CODE','a'.repeat(64),'987654']
 function verifyNoIdentifiers(text){for (const marker of privateMarkers) assert.ok(!text.includes(marker),'private identifier leaked: '+marker)}
 async function auditActions(page, screen) {
   const problems=await page.evaluate(screen=>{
@@ -78,6 +80,44 @@ async function pdf(page, locale, screen, label){
   await page.emulateMedia({media:'screen'})
   return file
 }
+async function reportPdf(page,locale,dictionary,reportOnly){
+  // Verify the actual button decides scope, then inspect the retained dialog state
+  // for headless Chromium's PDF API (the native dialog itself is not available).
+  await page.evaluate(()=>{window.reportPrintScope=null;window.print=()=>{window.reportPrintScope=document.body.classList.contains('print-report-only')}})
+  await action(page,'guide',reportOnly?'print':'print-guide')
+  assert.equal(await page.evaluate(()=>window.reportPrintScope),reportOnly)
+  assert.equal(await page.evaluate(()=>document.body.classList.contains('print-report-only')),reportOnly)
+  await page.emulateMedia({media:'print'})
+  const projection=await page.evaluate(()=>{
+    const visible=e=>!!e&&getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>0
+    const root=document.querySelector('.screen-guide'), sheet=root.querySelector('.report-sheet')
+    return {title:visible(root.querySelector('.modal-title')),report:visible(sheet),guide:visible(root.querySelector('.guide-learning')),name:visible(root.querySelector('.report-identity')),privacy:visible(root.querySelector('.guide-privacy')),account:visible(root.querySelector('.rp-account')),rows:root.querySelectorAll('.report-table tbody tr').length,text:sheet.innerText, width:sheet.clientWidth,scrollWidth:sheet.scrollWidth,dir:getComputedStyle(sheet).direction}
+  })
+  assert.equal(projection.title,!reportOnly)
+  assert.equal(projection.guide,!reportOnly)
+  assert.equal(projection.report,true)
+  assert.equal(projection.name,false)
+  assert.equal(projection.account,false)
+  assert.equal(projection.privacy,false)
+  assert.equal(projection.rows,9)
+  assert.equal(projection.dir,locale==='ar'?'rtl':'ltr')
+  assert.ok(projection.scrollWidth<=projection.width+2)
+  for(const marker of privateMarkers.filter(m=>m!=='987654'))assert.ok(!projection.text.includes(marker))
+  for(const key of ['guide.metricAccuracy','guide.metricQuiz','guide.metricXp','guide.transferIntro','guide.transferFooter','guide.printPrivacy'])assert.ok(projection.text.includes(dictionary[key]),key)
+  const file=join(artifacts,locale+(reportOnly?'-report':'-whole-guide')+'.pdf')
+  await page.pdf({path:file,preferCSSPageSize:true,printBackground:false})
+  const info=execFileSync('pdfinfo',[file],{encoding:'utf8'})
+  if(reportOnly)assert.match(info,/Pages:\s+1\b/)
+  assert.match(info,/Page size:\s+[\d.]+ x [\d.]+ pts \(A4\)/)
+  const extracted=execFileSync('pdftotext',[file,'-'],{encoding:'utf8'})
+  for(const marker of privateMarkers.filter(m=>m!=='987654'))assert.ok(!extracted.includes(marker),'print identifier leaked')
+  if(locale==='en'){assert.ok(extracted.includes('How to read these numbers'));assert.ok(extracted.includes('Try explaining, not just scoring'));assert.ok(extracted.includes('Progress report'));assert.ok(extracted.includes('92% (11/12)'))}
+  else assert.ok(/[\u0600-\u06ff]{2,}/.test(extracted))
+  await page.emulateMedia({media:'screen'})
+  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')))
+  assert.equal(await page.evaluate(()=>document.body.classList.contains('print-report-only')),false)
+  return file
+}
 let browser
 try {
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
@@ -95,7 +135,7 @@ try {
         localStorage.setItem('synthetic-unrelated','keep')
         sessionStorage.setItem('fixture','yes')
       }
-    },{save:{...fixture,locale},account})
+    },{save:{...fixture,locale,theme:'neon',answered:locale==='ar'?0:12,correct:locale==='ar'?0:11},account})
     await p.goto(url);await p.waitForFunction(()=>!!window.__game?.game,null,{timeout:60000});await active(p,'title')
     await p.waitForFunction(()=>document.documentElement.dataset.pwaState==='ready')
     await p.reload();await active(p,'title')
@@ -109,17 +149,25 @@ try {
     const offlineBefore=await getState(p);assert.equal(offlineBefore,before)
     await action(p,'title','guide');await active(p,'guide')
     assert.equal(await p.locator('.rp-name').innerText(),fixture.playerName) // private report populated, printable outline must exclude it
+    if(accountDist)assert.equal(await p.locator('.rp-account').innerText(),dictionary['account.connected'].replace('{name}','PRIVATE_ACCT_1'))
+    const accuracy=await p.locator('.report-grid > div').filter({hasText:dictionary['guide.accuracy']}).innerText()
+    if(locale==='ar')assert.ok(accuracy.includes(dictionary['guide.noAnswers']))
+    else assert.match(accuracy,/92% \(11\/12\)/)
+    const report=await reportPdf(p,locale,dictionary,true)
+    await reportPdf(p,locale,dictionary,false)
     await action(p,'guide','classroom');await active(p,'classroom')
     assert.equal(await p.locator('[data-screen="classroom"] .modal-title').innerText(),dictionary['classroom.title'])
     assert.equal(await p.locator('.classroom-steps li').count(),4)
     assert.equal(await p.evaluate(()=>document.documentElement.dir),locale==='ar'?'rtl':'ltr')
     verifyNoIdentifiers(await p.locator('.classroom').innerText())
+    for(const key of ['classroom.safetyTitle','classroom.safetyChild','classroom.safetyAdult','classroom.safetyPrivacy'])assert.ok((await p.locator('.classroom .safety-conversation').innerText()).includes(dictionary[key]),key)
     await auditActions(p,'classroom')
     await p.evaluate(()=>{window.classroomPrintCalls=0;window.print=()=>window.classroomPrintCalls++})
     await action(p,'classroom','classroom-print')
     assert.equal(await p.evaluate(()=>window.classroomPrintCalls),1)
     const file=await pdf(p,locale,'classroom','outline')
     await action(p,'classroom','discussion');await active(p,'discussion')
+    for(const key of ['classroom.safetyTitle','classroom.safetyChild','classroom.safetyAdult','classroom.safetyPrivacy'])assert.ok((await p.locator('.discussion .safety-conversation').innerText()).includes(dictionary[key]),key)
     const prompt=()=>p.locator('.discussion-prompt').innerText()
     const next=p.locator('[data-action="discussion-next"]'),prev=p.locator('[data-action="discussion-prev"]')
     const reveal=p.locator('[data-action="discussion-reveal"]')
@@ -153,10 +201,13 @@ try {
     await p.keyboard.press('Escape');await active(p,'classroom')
     await action(p,'classroom','back');await active(p,'guide')
     await action(p,'guide','back');await active(p,'title')
+    await p.emulateMedia({media:'print'})
+    assert.equal(await p.locator('.screen-guide').isVisible(),false,'hidden populated report must not print from title')
+    await p.emulateMedia({media:'screen'})
     assert.equal(await getState(p),offlineBefore,'classroom or discussion changed a saved record or hold')
-    assert.ok(!requests.some(x=>/\/api\//.test(x)||!x.startsWith(url)),'unexpected remote/API request')
+    assert.ok(!requests.some(x=>!x.startsWith(url)),'unexpected remote request');assert.equal(requests.filter(x=>/\/api\//.test(x)).length,0,'unexpected account calls')
     assert.deepEqual(errors,[])
-    console.log(locale+': cached offline classroom; 1-page A4 '+file+'; discussion 6 bilingual cards, reveal, keyboard, boundaries, re-entry, no personal inputs, no changes to progress/hold/account')
+    console.log(locale+': cached offline classroom; 1-page A4 '+file+'; private report A4 '+report+'; discussion 6 bilingual cards, safety escalation, reveal, keyboard, boundaries, re-entry, no personal inputs, no changes to progress/hold/account')
     await ctx.close()
   }
   assert.ok(rejected.every(x=>x==='/sw.js'),'offline assets requested: '+JSON.stringify(rejected))
