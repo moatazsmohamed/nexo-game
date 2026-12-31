@@ -249,6 +249,7 @@ export class Ui {
         }
       }
     }
+    if (screen !== 'guide') document.body.classList.remove('print-report-only')
     this.root.dataset.activeScreen = screen
     if (screen === 'hud' && this.pendingGateText) {
       this.pendingGateText = false
@@ -454,8 +455,8 @@ export class Ui {
     const done = () => document.body.classList.remove('print-report-only')
     window.addEventListener('afterprint', done, { once: true })
     window.print()
-    // Safari fires afterprint late or not at all; clear it on the next task as well.
-    window.setTimeout(done, 0)
+    // Keep scope until the dialog closes or the guide is left. A zero-delay timer
+    // can clear it before an asynchronous print renderer captures the page.
   }
 
   private confirmHero(): void {
@@ -1552,7 +1553,7 @@ export class Ui {
 
   private renderGuide(): void {
     const d = this.save.data
-    const acc = d.answered ? Math.round((d.correct / d.answered) * 100) : 0
+    const accuracy = d.answered ? `${this.i18n.pct(Math.round((d.correct / d.answered) * 100))} (${this.i18n.n(d.correct)}/${this.i18n.n(d.answered)})` : this.t('guide.noAnswers')
     this.q('.guide-journey-totals').textContent = this.t('guide.journeyTotals',{done:this.i18n.n(ISLANDS.filter((_,i)=>this.progress.island(i).done).length),total:this.i18n.n(ISLANDS.length),stars:this.i18n.n(totalStars(this.save.data)),max:this.i18n.n(ISLANDS.length*3)})
     this.q('.guide-lessons').innerHTML = ISLANDS.map((s,i) => {
       const p=this.progress.island(i)
@@ -1602,15 +1603,17 @@ export class Ui {
     }).join('')
     const r = this.q('.guide-report')
     r.innerHTML = `<dl class="report-grid">
-      <div><dt>${this.t('guide.player')}</dt><dd class="rp-name"></dd></div>
+      <div class="report-identity"><dt>${this.t('guide.player')}</dt><dd class="rp-name"></dd></div>
       <div><dt>${this.t('guide.level')}</dt><dd>${this.i18n.n(levelInfo(d.xp).level)} (${this.i18n.n(d.xp)} XP)</dd></div>
-      <div><dt>${this.t('guide.accuracy')}</dt><dd>${this.i18n.pct(acc)} (${this.i18n.n(d.correct)}/${this.i18n.n(d.answered)})</dd></div>
+      <div><dt>${this.t('guide.accuracy')}</dt><dd>${accuracy}</dd></div>
       <div><dt>${this.t('guide.time')}</dt><dd>${formatClock(d.playSeconds)}</dd></div>
       <div><dt>${this.t('guide.badges')}</dt><dd>${this.i18n.n(d.badges.length)}/${this.i18n.n(BADGES.length)}</dd></div>
-      ${accountsReady() ? `<div><dt>${this.t('account.row')}</dt><dd>${this.accounts.account ? this.t('account.connected', { name: this.accounts.account.nickname }) : this.t('account.none')}</dd></div>` : ''}
+      ${accountsReady() ? `<div class="report-identity"><dt>${this.t('account.row')}</dt><dd class="rp-account"></dd></div>` : ''}
     </dl>
     <table class="report-table"><thead><tr><th>${this.t('guide.islands')}</th><th>${this.t('map.decisions')}</th><th>${this.t('map.quiz')}</th><th>${this.t('hud.stars')}</th></tr></thead><tbody>${rows}</tbody></table>`
     r.querySelector('.rp-name')!.textContent = d.playerName || '—'
+    const account = r.querySelector('.rp-account')
+    if (account) account.textContent = this.accounts.account ? this.t('account.connected', { name: this.accounts.account.nickname }) : this.t('account.none')
     // A printed sheet needs its own date; Latin digits keep it unambiguous on paper.
     const stamp = new Date().toLocaleDateString(document.documentElement.lang.startsWith('en') ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' })
     this.q('.rp-date').textContent = stamp
@@ -2649,6 +2652,12 @@ export class Ui {
     <p data-i18n="classroom.intro"></p>
     <p data-i18n="classroom.materials"></p>
     <ol class="classroom-steps"></ol>
+    <aside class="safety-conversation control-instructions">
+      <h3 data-i18n="classroom.safetyTitle"></h3>
+      <p data-i18n="classroom.safetyChild"></p>
+      <p data-i18n="classroom.safetyAdult"></p>
+      <p data-i18n="classroom.safetyPrivacy"></p>
+    </aside>
     <p class="classroom-footer" data-i18n="classroom.footer"></p>
     <nav class="menu menu-row">
       <button type="button" data-nav class="btn btn-primary" data-action="classroom-print"><span data-i18n="classroom.print"></span></button>
@@ -2662,6 +2671,12 @@ export class Ui {
   <div class="modal modal-wide discussion">
     <h2 class="modal-title" data-i18n="classroom.discussionTitle"></h2>
     <p data-i18n="classroom.discussionIntro"></p>
+    <aside class="safety-conversation control-instructions">
+      <h3 data-i18n="classroom.safetyTitle"></h3>
+      <p data-i18n="classroom.safetyChild"></p>
+      <p data-i18n="classroom.safetyAdult"></p>
+      <p data-i18n="classroom.safetyPrivacy"></p>
+    </aside>
     <section class="discussion-card control-instructions" aria-labelledby="discussion-topic">
       <p class="discussion-position" role="status"></p>
       <h3 class="discussion-topic" id="discussion-topic" tabindex="-1"></h3>
@@ -2699,8 +2714,20 @@ export class Ui {
       <p class="report-meta"><span data-i18n="guide.reportDate"></span>: <span class="rp-date"></span></p>
       <div class="guide-report"></div>
       <p class="note score-limits" data-i18n="guide.scoreLimits"></p>
+      <section class="report-interpretation">
+        <h4 data-i18n="guide.metricTitle"></h4>
+        <ul>
+          <li data-i18n="guide.metricAccuracy"></li>
+          <li data-i18n="guide.metricQuiz"></li>
+          <li data-i18n="guide.metricXp"></li>
+        </ul>
+        <h4 data-i18n="guide.transferTitle"></h4>
+        <p data-i18n="guide.transferIntro"></p>
+        <p data-i18n="guide.transferFooter"></p>
+      </section>
+      <p class="note report-print-privacy" data-i18n="guide.printPrivacy"></p>
       <p class="note guide-privacy" data-i18n="guide.privacy"></p>
-      <p class="report-foot"><span data-i18n="guide.reportFoot"></span><span class="report-sign"><span data-i18n="guide.reportSign"></span>: ........................</span></p>
+      <p class="report-foot" data-i18n="guide.reportFoot"></p>
     </section>
     <nav class="menu menu-row"><button data-nav class="btn btn-primary" data-action="print"><span data-i18n="guide.print"></span></button><button data-nav class="btn" data-action="print-guide"><span data-i18n="guide.printAll"></span></button><button data-nav class="btn" data-action="back"><span data-i18n="menu.back"></span></button></nav>
   </div>
